@@ -33,10 +33,7 @@ export function useStartupStatus() {
   )
 
   React.useEffect(() => {
-    if (!status?.active || !status.deadline) {
-      setRemainingSec(0)
-      return
-    }
+    if (!status?.active || !status.deadline) return
     const deadlineMs = Date.parse(status.deadline)
     if (Number.isNaN(deadlineMs)) return
 
@@ -44,9 +41,12 @@ export function useStartupStatus() {
       const rem = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000))
       setRemainingSec(rem)
     }
-    update()
+    const kick = window.setTimeout(update, 0)
     const id = window.setInterval(update, 1000)
-    return () => window.clearInterval(id)
+    return () => {
+      window.clearTimeout(kick)
+      window.clearInterval(id)
+    }
   }, [status?.active, status?.deadline])
 
   const waitingRuleIds = React.useMemo(
@@ -64,7 +64,7 @@ export function useStartupStatus() {
 
   return {
     status,
-    remainingSec,
+    remainingSec: status?.active ? remainingSec : 0,
     waitingRuleIds,
     waitingSceneIds,
     ruleErrors,

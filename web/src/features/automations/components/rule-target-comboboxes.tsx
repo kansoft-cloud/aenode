@@ -50,14 +50,18 @@ export function IOPointCombobox({
   const [fetchedSelected, setFetchedSelected] =
     React.useState<SimpleIOPoint | null>(null)
 
-  React.useEffect(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed) {
+  const updateQuery = (next: string) => {
+    setQuery(next)
+    if (!next.trim()) {
       setSearchResults(null)
       setNextCursor(undefined)
       setHasMore(false)
-      return
     }
+  }
+
+  React.useEffect(() => {
+    const trimmed = debouncedQuery.trim()
+    if (!trimmed) return
     let cancelled = false
     void searchIOPoints(trimmed, undefined, undefined, undefined, accessMode)
       .then((page) => {
@@ -157,14 +161,14 @@ export function IOPointCombobox({
         if (val) {
           onSelect(val)
           onHydrate?.(val)
-          setQuery("")
+          updateQuery("")
         }
       }}
       onInputValueChange={(inputVal, details) => {
         if (details.reason === "input-change") {
-          setQuery(inputVal)
+          updateQuery(inputVal)
         } else if (details.reason === "item-press") {
-          setQuery("")
+          updateQuery("")
         }
       }}
     >
@@ -219,14 +223,18 @@ export function SceneCombobox({
   const [hasMore, setHasMore] = React.useState(false)
   const [loadingMore, setLoadingMore] = React.useState(false)
 
-  React.useEffect(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed) {
+  const updateQuery = (next: string) => {
+    setQuery(next)
+    if (!next.trim()) {
       setSearchResults(null)
       setNextCursor(undefined)
       setHasMore(false)
-      return
     }
+  }
+
+  React.useEffect(() => {
+    const trimmed = debouncedQuery.trim()
+    if (!trimmed) return
     let cancelled = false
     void listAvailableScenes({ ruleId, sceneId, search: trimmed })
       .then((page) => {
@@ -300,14 +308,14 @@ export function SceneCombobox({
       onValueChange={(val) => {
         if (val) {
           onSelect(val)
-          setQuery("")
+          updateQuery("")
         }
       }}
       onInputValueChange={(inputVal, details) => {
         if (details.reason === "input-change") {
-          setQuery(inputVal)
+          updateQuery(inputVal)
         } else if (details.reason === "item-press") {
-          setQuery("")
+          updateQuery("")
         }
       }}
     >

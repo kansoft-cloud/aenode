@@ -37,7 +37,9 @@ export function ControlTab() {
     hasPermission(user?.role?.permissions, "controller", "operate")
   const canManageDevice = hasPermission(user?.role?.permissions, "device", "manage")
   const tErrorRef = React.useRef(tError)
-  tErrorRef.current = tError
+  React.useEffect(() => {
+    tErrorRef.current = tError
+  }, [tError])
   const wsStatus = useWsStatus()
   const valueLabels = useOperationValueLabels()
   const [selectedZone, setSelectedZone] = React.useState("")

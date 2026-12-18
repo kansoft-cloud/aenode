@@ -91,7 +91,9 @@ export function OverviewPage() {
   const [hardwareOpen, setHardwareOpen] = React.useState(false)
   const debounceTimerRef = React.useRef<number | null>(null)
   const tErrorRef = React.useRef(tError)
-  tErrorRef.current = tError
+  React.useEffect(() => {
+    tErrorRef.current = tError
+  }, [tError])
 
   const handleManualRefresh = async () => {
     setIsRefreshing(true)

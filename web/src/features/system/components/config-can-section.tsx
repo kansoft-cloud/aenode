@@ -19,6 +19,10 @@ import { CANSignalSheet } from "./config-can-sheet"
 import { ConfigSectionCard, type PointRequestTarget } from "./config-io-sections"
 import { ChannelTile } from "./config-section-card"
 
+function nextCanId() {
+  return `can_${Date.now()}`
+}
+
 interface CANConfigSectionProps {
   visible: boolean
   defaultOpen?: boolean
@@ -84,7 +88,7 @@ export function CANConfigSection({
 
   const addCanBus = () => {
     const idx = buses.length + 1
-    const newId = `can_${Date.now()}`
+    const newId = nextCanId()
     const next: AdapterConfig = {
       id: newId,
       name: `${cfgT.canChannelDefault} ${idx}`,
@@ -122,7 +126,7 @@ export function CANConfigSection({
     onChangeSignals([
       ...signals,
       {
-        id: `can_${Date.now()}`,
+        id: nextCanId(),
         adapter_id: activeId,
         name: `${cfgT.signalDefaultName} ${nextIdx}`,
         can_id: "0x100",

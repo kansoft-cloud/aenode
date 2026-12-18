@@ -317,9 +317,11 @@ function LevelControlRow({
   const [popoverOpen, setPopoverOpen] = React.useState(false)
   const [inputVal, setInputVal] = React.useState("")
 
-  React.useEffect(() => {
+  const [prevCurrent, setPrevCurrent] = React.useState<number | null>(current)
+  if (current !== prevCurrent) {
+    setPrevCurrent(current)
     setDraft(current)
-  }, [current])
+  }
 
   const sliderValue = Math.min(max, Math.max(min, draft ?? min))
 

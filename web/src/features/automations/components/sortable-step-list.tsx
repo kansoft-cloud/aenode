@@ -123,24 +123,18 @@ export function SortableStepCardList<T>({
   onCreateItem,
   renderItem,
 }: SortableStepCardListProps<T>) {
-  const nextIdRef = React.useRef(0)
-  const mintId = React.useCallback(() => {
-    nextIdRef.current += 1
-    return `step-${nextIdRef.current}`
-  }, [])
-
   const listRef = React.useRef<HTMLDivElement>(null)
   const [activeIdx, setActiveIdx] = React.useState<number | null>(null)
-  const [itemIds, setItemIds] = React.useState<string[]>(() =>
-    items.map((_, i) => `step-init-${i}`)
-  )
-
-  React.useEffect(() => {
-    setItemIds((prev) => {
-      if (prev.length === items.length) return prev
-      return items.map((_, i) => prev[i] ?? mintId())
-    })
-  }, [items, mintId])
+  const [idState, setIdState] = React.useState(() => ({
+    ids: items.map((_, i) => `step-init-${i}`),
+    seq: 0,
+  }))
+  if (idState.ids.length !== items.length) {
+    let seq = idState.seq
+    const ids = items.map((_, i) => idState.ids[i] ?? `step-${++seq}`)
+    setIdState({ ids, seq })
+  }
+  const itemIds = idState.ids
 
   const sensors = useSensors(
     useSensor(SmartMouseSensor, { activationConstraint: { distance: 6 } }),
@@ -171,7 +165,7 @@ export function SortableStepCardList<T>({
     const oldIndex = itemIds.indexOf(String(active.id))
     const newIndex = itemIds.indexOf(String(over.id))
     if (oldIndex < 0 || newIndex < 0) return
-    setItemIds((prev) => arrayMove(prev, oldIndex, newIndex))
+    setIdState((prev) => ({ ...prev, ids: arrayMove(prev.ids, oldIndex, newIndex) }))
     onChange((prev) => arrayMove(prev, oldIndex, newIndex))
   }
 
@@ -182,7 +176,7 @@ export function SortableStepCardList<T>({
       variant="outline"
       disabled={disabled}
       onClick={() => {
-        setItemIds((prev) => [...prev, mintId()])
+        setIdState((prev) => ({ ids: [...prev.ids, `step-${prev.seq + 1}`], seq: prev.seq + 1 }))
         onChange((prev) => [...prev, onCreateItem()])
         scrollToBottom()
       }}
@@ -222,7 +216,7 @@ export function SortableStepCardList<T>({
               >
                 {renderItem(item, idx, () => {
                   if (disabled) return
-                  setItemIds((prev) => prev.filter((_, i) => i !== idx))
+                  setIdState((prev) => ({ ...prev, ids: prev.ids.filter((_, i) => i !== idx) }))
                   onChange((prev) => prev.filter((_, i) => i !== idx))
                 })}
               </SortableStepRow>

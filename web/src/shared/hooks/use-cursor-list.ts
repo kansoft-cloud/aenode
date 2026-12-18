@@ -35,9 +35,11 @@ export function useCursorList<T>(
   const loadingMoreRef = React.useRef(false)
   const abortRef = React.useRef<AbortController | null>(null)
   const fetcherRef = React.useRef(fetcher)
-  fetcherRef.current = fetcher
   const tErrorRef = React.useRef(tError)
-  tErrorRef.current = tError
+  React.useEffect(() => {
+    fetcherRef.current = fetcher
+    tErrorRef.current = tError
+  }, [fetcher, tError])
 
   const reload = React.useCallback(async (opts?: ReloadOptions) => {
     const silent = Boolean(opts?.silent)
@@ -80,8 +82,12 @@ export function useCursorList<T>(
   }, [enabled])
 
   React.useEffect(() => {
-    void reload()
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) void reload()
+    })
     return () => {
+      cancelled = true
       abortRef.current?.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,7 +136,9 @@ export function useInfiniteScrollTrigger(
   enabled: boolean
 ): (node: HTMLElement | null) => void {
   const onLoadMoreRef = React.useRef(onLoadMore)
-  onLoadMoreRef.current = onLoadMore
+  React.useEffect(() => {
+    onLoadMoreRef.current = onLoadMore
+  }, [onLoadMore])
   const observerRef = React.useRef<IntersectionObserver | null>(null)
 
   React.useEffect(() => {

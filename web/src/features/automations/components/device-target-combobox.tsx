@@ -82,14 +82,18 @@ export function DeviceTargetPicker({
   const [fetchedSelected, setFetchedSelected] =
     React.useState<AutomationDeviceOption | null>(null)
 
-  React.useEffect(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed) {
+  const updateQuery = (next: string) => {
+    setQuery(next)
+    if (!next.trim()) {
       setSearchResults(null)
       setNextCursor(undefined)
       setHasMore(false)
-      return
     }
+  }
+
+  React.useEffect(() => {
+    const trimmed = debouncedQuery.trim()
+    if (!trimmed) return
     let cancelled = false
     void searchAutomationDevices(purpose, trimmed)
       .then((page) => {
@@ -193,13 +197,13 @@ export function DeviceTargetPicker({
             const defPt = getDefaultDevicePoint(dev, purpose)
             onHydrateDevice?.(dev)
             onSelect(dev, defPt, true)
-            setQuery("")
+            updateQuery("")
           }}
           onInputValueChange={(inputVal, details) => {
             if (details.reason === "input-change") {
-              setQuery(inputVal)
+              updateQuery(inputVal)
             } else if (details.reason === "item-press") {
-              setQuery("")
+              updateQuery("")
             }
           }}
         >

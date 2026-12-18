@@ -51,12 +51,14 @@ export function AttachIOSheet({
     open
   )
 
-  React.useEffect(() => {
+  const [prevOpen, setPrevOpen] = React.useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
     if (open) {
       setSearch("")
       setDraftMap({})
     }
-  }, [open])
+  }
 
   const filtered = excludedIds.length > 0
     ? availableIO.filter((pt) => !excludedIds.includes(pt.id))

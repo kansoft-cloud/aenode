@@ -97,13 +97,18 @@ export function ControllerDetailPage() {
     )
   }, [])
 
+  const [prevControllerId, setPrevControllerId] = React.useState(controllerId)
+  if (controllerId !== prevControllerId) {
+    setPrevControllerId(controllerId)
+    setLoading(true)
+  }
+
   React.useEffect(() => {
     if (!controllerId) {
       navigate("/controllers", { replace: true })
       return
     }
     const controller = new AbortController()
-    setLoading(true)
     void getController(controllerId, controller.signal)
       .catch((err) => {
         if (isAbortError(err)) throw err
@@ -183,9 +188,12 @@ export function ControllerDetailPage() {
   const shouldTickUptime = Boolean(controller?.is_online && telemetry?.uptimeSec != null)
   React.useEffect(() => {
     if (!shouldTickUptime) return
-    setNowMs(Date.now())
+    const kick = setTimeout(() => setNowMs(Date.now()), 0)
     const id = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => clearInterval(id)
+    return () => {
+      clearTimeout(kick)
+      clearInterval(id)
+    }
   }, [shouldTickUptime])
 
   const currentSnapshot = React.useMemo(

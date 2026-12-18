@@ -62,14 +62,19 @@ export function IoPointUpsertSheet({
   )
   const [submitting, setSubmitting] = React.useState(false)
 
-  React.useEffect(() => {
-    if (!open) return
-    if (point) {
-      setForm(formStateFromPoint(point, ioT.defaultAlarmActive, ioT.defaultAlarmInactive))
-    } else {
-      setForm(buildDefaultFormState(ioT.defaultAlarmActive, ioT.defaultAlarmInactive))
+  const [prevOpen, setPrevOpen] = React.useState(false)
+  const [prevPoint, setPrevPoint] = React.useState(point)
+  if (open !== prevOpen || point !== prevPoint) {
+    setPrevOpen(open)
+    setPrevPoint(point)
+    if (open) {
+      setForm(
+        point
+          ? formStateFromPoint(point, ioT.defaultAlarmActive, ioT.defaultAlarmInactive)
+          : buildDefaultFormState(ioT.defaultAlarmActive, ioT.defaultAlarmInactive)
+      )
     }
-  }, [open, point, ioT.defaultAlarmActive, ioT.defaultAlarmInactive])
+  }
 
   const rule = getRoleRule(form.role)
 

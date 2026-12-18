@@ -180,9 +180,12 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
 
   React.useEffect(() => {
     if (!hasOnlineVisible) return
-    setNowMs(Date.now())
+    const kick = setTimeout(() => setNowMs(Date.now()), 0)
     const timer = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => clearInterval(timer)
+    return () => {
+      clearTimeout(kick)
+      clearInterval(timer)
+    }
   }, [hasOnlineVisible])
 
   const handleEnterReorder = async () => {
@@ -256,8 +259,20 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
   }, [reloadControllers, loadMeta])
 
   React.useEffect(() => {
-    void loadMeta()
-  }, [loadMeta])
+    let cancelled = false
+    void listPairings()
+      .then((r) => r.items)
+      .catch(() => [] as PairingRequestItem[])
+      .then((pairRes) => {
+        if (cancelled) return
+        const pending = pairRes.filter((p) => p.status === "pending")
+        setPairings(pending)
+        onPendingPairingsChange?.(pending.length)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [onPendingPairingsChange])
 
   React.useEffect(() => {
     const prev = prevWsStatusRef.current

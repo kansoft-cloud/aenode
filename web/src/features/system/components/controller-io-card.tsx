@@ -89,7 +89,9 @@ export function ControllerIOCard({ controllerId, headerTabs }: ControllerIOCardP
     hasPermission(perms, "controller", "operate") ||
     hasPermission(perms, "device", "operate")
   const tErrorRef = React.useRef(tError)
-  tErrorRef.current = tError
+  React.useEffect(() => {
+    tErrorRef.current = tError
+  }, [tError])
   const [loading, setLoading] = React.useState(true)
   const [ioPoints, setIoPoints] = React.useState<IOPointItem[]>([])
   const [nextCursor, setNextCursor] = React.useState<string | undefined>(undefined)
@@ -210,9 +212,34 @@ export function ControllerIOCard({ controllerId, headerTabs }: ControllerIOCardP
     [activeDragId, reorderItems]
   )
 
+  const loadKey = `${controllerId}:${debouncedSearch}`
+  const [prevLoadKey, setPrevLoadKey] = React.useState(loadKey)
+  if (loadKey !== prevLoadKey) {
+    setPrevLoadKey(loadKey)
+    setLoading(true)
+  }
+
   React.useEffect(() => {
-    void loadIOPoints()
-  }, [loadIOPoints])
+    let cancelled = false
+    void listControllerIOPoints(controllerId, undefined, debouncedSearch)
+      .then((page) => {
+        if (cancelled) return
+        syncPoints(page.items)
+        setIoPoints(page.items)
+        setNextCursor(page.next_cursor)
+        setHasMore(page.has_more)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        toast.error(tErrorRef.current(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [controllerId, debouncedSearch, syncPoints])
 
   const handlePointState = React.useCallback((msg: WsMessage) => {
     if (msg.type !== "event" && msg.type !== "snapshot") return

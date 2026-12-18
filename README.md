@@ -91,7 +91,10 @@ File `.env` và thư mục dữ liệu `data/` nằm ngay trong thư mục `aeno
 
 ### Cập nhật bản mới nhất
 
-Chạy lại lệnh cài đặt ở **Bước 1**. Bộ cài sẽ tải binary mới, kiểm tra SHA256 và **giữ nguyên `.env` cùng thư mục `data/`**.
+Chạy lại lệnh cài đặt ở **Bước 1**. Trên macOS / Linux, bộ cài sẽ:
+- Tự phát hiện thư mục `aenode` đã cài (thư mục hiện tại, `/usr/local/bin/aenode`, hoặc trong `PATH`). Dùng `AE_INSTALL_DIR=...` nếu muốn cài bản mới ở thư mục khác.
+- So sánh SHA256 trước khi tải và bỏ qua nếu đã ở bản mới nhất (dùng `AE_FORCE=1` để ép ghi đè).
+- **Giữ nguyên `.env` cùng thư mục `data/`**; tự dừng và khởi động lại service nếu đang chạy (tự khôi phục binary cũ nếu khởi động lại thất bại).
 
 ### Cài phiên bản cụ thể
 

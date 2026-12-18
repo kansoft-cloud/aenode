@@ -1,0 +1,107 @@
+name: Release Automation Engine Node
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (ví dụ: v1.0.0)"
+        required: true
+        type: string
+      prerelease:
+        description: "Đánh dấu pre-release (không cập nhật /releases/latest)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish Release Assets
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate tag and release
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -z "${TAG}" || "${TAG}" =~ [[:space:]] ]]; then
+            echo "Tag không hợp lệ: '${TAG}'" >&2
+            exit 1
+          fi
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Release ${TAG} đã tồn tại trên ${GITHUB_REPOSITORY}. Không hỗ trợ ghi đè." >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Git tag ${TAG} đã tồn tại trên remote." >&2
+            exit 1
+          fi
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Check Go
+        run: go vet ./... && go test ./...
+
+      - name: Check Web
+        run: |
+          cd web
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+
+      - name: Build web embed and binaries
+        run: |
+          rm -rf build
+          bash ./build.sh all
+          test -f web/dist/index.html || { echo "Thiếu web/dist/index.html sau khi build web embed" >&2; exit 1; }
+
+      - name: Prepare env.example and checksums
+        run: |
+          cp build/.env.example build/env.example
+          (
+            cd build
+            sha256sum aenode-* env.example > checksums.txt
+            cat checksums.txt
+          )
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          args=(
+            "${TAG}"
+            build/aenode-*
+            build/env.example
+            build/checksums.txt
+            --repo "${GITHUB_REPOSITORY}"
+            --title "${TAG}"
+            --generate-notes
+            --target "${GITHUB_SHA}"
+          )
+          if [[ "${PRERELEASE}" == "true" ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "${args[@]}"

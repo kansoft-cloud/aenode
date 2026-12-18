@@ -1,0 +1,16 @@
+.git
+.github/
+.codegraph/
+.DS_Store
+.env
+data/
+build/
+docs/
+build.sh
+release.sh
+install.sh
+install.ps1
+README.md
+templates/
+web/node_modules/
+*.log

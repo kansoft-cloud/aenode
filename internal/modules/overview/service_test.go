@@ -1,0 +1,199 @@
+package overview
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	sysmetrics "github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
+	_ "modernc.org/sqlite"
+)
+
+type mockMetricsProvider struct {
+	snapshot sysmetrics.Snapshot
+}
+
+func (m *mockMetricsProvider) GetSnapshot() sysmetrics.Snapshot {
+	return m.snapshot
+}
+
+func setupTestDB(t *testing.T) *sql.DB {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatalf("failed to open sqlite in memory: %v", err)
+	}
+
+	schema := `
+	CREATE TABLE controllers (
+		id TEXT PRIMARY KEY,
+		is_online INTEGER NOT NULL DEFAULT 0
+	);
+
+	CREATE TABLE devices (
+		id TEXT PRIMARY KEY,
+		is_enabled INTEGER NOT NULL DEFAULT 1
+	);
+
+	CREATE TABLE rules (
+		id TEXT PRIMARY KEY,
+		is_enabled INTEGER NOT NULL DEFAULT 1
+	);
+
+	CREATE TABLE scenes (
+		id TEXT PRIMARY KEY,
+		is_running INTEGER NOT NULL DEFAULT 0
+	);
+
+	CREATE TABLE activity_logs (
+		id TEXT PRIMARY KEY,
+		source_type TEXT NOT NULL,
+		source_id TEXT,
+		source_name TEXT NOT NULL,
+		action_type TEXT NOT NULL,
+		target_type TEXT NOT NULL,
+		target_id TEXT,
+		target_name TEXT,
+		details TEXT NOT NULL,
+		status TEXT NOT NULL,
+		error_message TEXT,
+		duration_ms INTEGER NOT NULL,
+		created_at TEXT NOT NULL
+	);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		t.Fatalf("failed to create tables: %v", err)
+	}
+
+	return db
+}
+
+func TestOverviewService_GetOverview(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	now := time.Now().UTC()
+	nowRFC := now.Format(time.RFC3339)
+
+	// Seed controllers: 2 total, 1 online
+	_, _ = db.Exec(`INSERT INTO controllers (id, is_online) VALUES ('c1', 1), ('c2', 0);`)
+
+	// Seed devices: 3 total, 2 enabled
+	_, _ = db.Exec(`INSERT INTO devices (id, is_enabled) VALUES ('d1', 1), ('d2', 1), ('d3', 0);`)
+
+	// Seed rules: 2 total, 1 enabled
+	_, _ = db.Exec(`INSERT INTO rules (id, is_enabled) VALUES ('r1', 1), ('r2', 0);`)
+
+	// Seed scenes: 2 total, 1 active
+	_, _ = db.Exec(`INSERT INTO scenes (id, is_running) VALUES ('s1', 1), ('s2', 0);`)
+
+	// Seed activity logs: 1 failure within 24h, 1 rule fire, 1 io write
+	_, _ = db.Exec(`
+		INSERT INTO activity_logs (id, source_type, source_name, action_type, target_type, target_name, details, status, duration_ms, created_at)
+		VALUES
+		('a1', 'rule', 'Quạt hút Auto', 'rule_fire', 'device', 'Quạt hút', '{}', 'success', 10, ?),
+		('a2', 'manual', 'Khoa Admin', 'iopoint_write', 'io_point', 'Relay 1', '{}', 'failure', 5, ?);
+	`, nowRFC, nowRFC)
+
+	mockMetrics := &mockMetricsProvider{
+		snapshot: sysmetrics.Snapshot{
+			System: sysmetrics.SystemInfoMetrics{
+				UptimeSec: 3600,
+			},
+			Health: sysmetrics.HealthMetrics{
+				Score:  95,
+				Status: "good",
+			},
+			CPU: sysmetrics.CPUMetrics{
+				Percent: 12.5,
+			},
+			Memory: sysmetrics.MemoryMetrics{
+				Percent:    45.0,
+				UsedBytes:  450000000,
+				TotalBytes: 1000000000,
+			},
+			Disk: sysmetrics.DiskMetrics{
+				Percent:    30.0,
+				UsedBytes:  300000000,
+				TotalBytes: 1000000000,
+			},
+			Network: sysmetrics.NetworkMetrics{
+				RxBytesPerSec: 1024,
+				TxBytesPerSec: 2048,
+			},
+		},
+	}
+
+	svc := NewService(db, mockMetrics)
+	data, err := svc.GetOverview(context.Background())
+	if err != nil {
+		t.Fatalf("GetOverview error: %v", err)
+	}
+
+	// Verify Health
+	if data.Health.Score != 95 || data.Health.Status != "good" || data.Health.UptimeSec != 3600 {
+		t.Errorf("unexpected health data: %+v", data.Health)
+	}
+
+	// Verify KPIs
+	if data.KPIs.Controllers.Total != 2 || data.KPIs.Controllers.Active != 1 {
+		t.Errorf("unexpected controller KPIs: %+v", data.KPIs.Controllers)
+	}
+	if data.KPIs.Devices.Total != 3 || data.KPIs.Devices.Active != 2 {
+		t.Errorf("unexpected device KPIs: %+v", data.KPIs.Devices)
+	}
+	if data.KPIs.Rules.Total != 2 || data.KPIs.Rules.Active != 1 {
+		t.Errorf("unexpected rule KPIs: %+v", data.KPIs.Rules)
+	}
+	if data.KPIs.Scenes.Total != 2 || data.KPIs.Scenes.Active != 1 {
+		t.Errorf("unexpected scene KPIs: %+v", data.KPIs.Scenes)
+	}
+	if data.KPIs.Alerts.Active != 1 || data.KPIs.Alerts.Total != 1 {
+		t.Errorf("unexpected alert KPIs: %+v", data.KPIs.Alerts)
+	}
+
+	// Verify Chart
+	if len(data.Chart24h) != 24 {
+		t.Errorf("expected 24 chart points, got %d", len(data.Chart24h))
+	}
+
+	// Verify Recent Activities
+	if len(data.RecentActivities) != 2 {
+		t.Errorf("expected 2 recent activities, got %d", len(data.RecentActivities))
+	}
+}
+
+func TestOverviewHandler_GetOverview(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	svc := NewService(db, &mockMetricsProvider{})
+	handler := NewHandler(svc)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/overview", nil)
+	rec := httptest.NewRecorder()
+
+	handler.GetOverview(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d. Body: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		Success bool         `json:"success"`
+		Data    OverviewData `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+
+	if !resp.Success {
+		t.Errorf("expected success: true")
+	}
+	if len(resp.Data.Chart24h) != 24 {
+		t.Errorf("expected 24 chart points, got %d", len(resp.Data.Chart24h))
+	}
+}

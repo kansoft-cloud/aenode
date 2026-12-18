@@ -1,0 +1,172 @@
+package automation
+
+import (
+	"context"
+	"testing"
+	"time"
+)
+
+func TestSceneRepository_CRUD(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	repo := NewSceneRepository(db)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	scene := &Scene{
+		ID:             "scene-1",
+		Name:           "Morning Watering",
+		ResumeOnReboot: true,
+		Actions: []Action{
+			{Type: ActionTypeIOWrite, TargetID: "valve_1", Value: true},
+			{Type: ActionTypeDelay, DurationSec: 10},
+			{Type: ActionTypeIOWrite, TargetID: "valve_1", Value: false},
+		},
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+
+	// 1. Create
+	if err := repo.Create(ctx, scene); err != nil {
+		t.Fatalf("create scene failed: %v", err)
+	}
+
+	// 2. GetByID
+	fetched, err := repo.GetByID(ctx, "scene-1")
+	if err != nil {
+		t.Fatalf("get scene failed: %v", err)
+	}
+	if fetched.Name != "Morning Watering" || len(fetched.Actions) != 3 || !fetched.ResumeOnReboot {
+		t.Fatalf("unexpected fetched scene: %+v", fetched)
+	}
+
+	// 3. Update
+	fetched.Name = "Morning Watering Updated"
+	fetched.Actions = append(fetched.Actions, Action{Type: ActionTypeDelay, DurationSec: 5})
+	if err := repo.Update(ctx, fetched); err != nil {
+		t.Fatalf("update scene failed: %v", err)
+	}
+	updated, err := repo.GetByID(ctx, "scene-1")
+	if err != nil || updated.Name != "Morning Watering Updated" || len(updated.Actions) != 4 {
+		t.Fatalf("unexpected updated scene: %+v, err: %v", updated, err)
+	}
+
+	// 4. List
+	list, err := repo.List(ctx)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("expected 1 scene in list, got %d, err: %v", len(list), err)
+	}
+
+	// 5. Running State
+	startedAt := time.Now().UTC().Format(time.RFC3339)
+	if err := repo.SetRunningState(ctx, "scene-1", true, 2, &startedAt); err != nil {
+		t.Fatalf("set running state failed: %v", err)
+	}
+	runningScenes, err := repo.ListRunningScenes(ctx)
+	if err != nil || len(runningScenes) != 1 {
+		t.Fatalf("expected 1 running scene, got %d, err: %v", len(runningScenes), err)
+	}
+	if runningScenes[0].CurrentStep != 2 || !runningScenes[0].IsRunning {
+		t.Fatalf("unexpected running state: %+v", runningScenes[0])
+	}
+
+	// Reset running state
+	if err := repo.SetRunningState(ctx, "scene-1", false, 0, nil); err != nil {
+		t.Fatalf("reset running state failed: %v", err)
+	}
+	runningScenes, err = repo.ListRunningScenes(ctx)
+	if err != nil || len(runningScenes) != 0 {
+		t.Fatalf("expected 0 running scenes, got %d", len(runningScenes))
+	}
+
+	// 6. Delete
+	if err := repo.Delete(ctx, "scene-1"); err != nil {
+		t.Fatalf("delete scene failed: %v", err)
+	}
+	_, err = repo.GetByID(ctx, "scene-1")
+	if err == nil {
+		t.Fatalf("expected not found error after delete")
+	}
+}
+
+func TestSceneRepository_FindRulesReferencingScene(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	sceneRepo := NewSceneRepository(db)
+	ruleRepo := NewRepository(db)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	rule := &Rule{
+		ID:        "rule-1",
+		Name:      "Daily Irrigation Rule",
+		IsEnabled: true,
+		Conditions: []Condition{
+			{
+				Type: ConditionTypeSchedule,
+				Value: ScheduleSpec{
+					Mode: ScheduleModeCron,
+					Time: "06:00",
+				},
+			},
+		},
+		Actions: []Action{
+			{Type: ActionTypeRunScene, TargetID: "scene-xyz"},
+		},
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := ruleRepo.Create(ctx, rule); err != nil {
+		t.Fatalf("create rule failed: %v", err)
+	}
+
+	referencing, err := sceneRepo.FindRulesReferencingScene(ctx, "scene-xyz")
+	if err != nil {
+		t.Fatalf("FindRulesReferencingScene failed: %v", err)
+	}
+	if len(referencing) != 1 || referencing[0] != "Daily Irrigation Rule" {
+		t.Fatalf("expected ['Daily Irrigation Rule'], got %v", referencing)
+	}
+
+	// Non-referenced scene
+	referencingEmpty, err := sceneRepo.FindRulesReferencingScene(ctx, "other-scene")
+	if err != nil || len(referencingEmpty) != 0 {
+		t.Fatalf("expected 0 referencing rules for other-scene, got %v", referencingEmpty)
+	}
+}
+
+func TestSceneRepository_OrderAndCursor(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	repo := NewSceneRepository(db)
+	ctx := context.Background()
+
+	for i, id := range []string{"scene-a", "scene-b", "scene-c"} {
+		err := repo.Create(ctx, &Scene{
+			ID:           id,
+			Name:         "Scene " + id,
+			DisplayOrder: i,
+			Actions:      []Action{{Type: ActionTypeDelay, DurationSec: 1}},
+			CreatedAt:    "2026-10-14T10:00:00Z",
+			UpdatedAt:    "2026-10-14T10:00:00Z",
+		})
+		if err != nil {
+			t.Fatalf("create %s: %v", id, err)
+		}
+	}
+
+	if err := repo.UpdateOrder(ctx, []string{"scene-b", "scene-c", "scene-a"}, "2026-10-14T11:00:00Z"); err != nil {
+		t.Fatalf("UpdateOrder: %v", err)
+	}
+
+	list, err := repo.ListCursor(ctx, "", 10)
+	if err != nil {
+		t.Fatalf("ListCursor: %v", err)
+	}
+	if len(list) != 3 || list[0].ID != "scene-b" || list[1].ID != "scene-c" || list[2].ID != "scene-a" {
+		t.Fatalf("unexpected scene order: %v", []string{list[0].ID, list[1].ID, list[2].ID})
+	}
+}

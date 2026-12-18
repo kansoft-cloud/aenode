@@ -1,0 +1,217 @@
+[
+  {
+    "id": "custom",
+    "name": "Custom",
+    "description": "Tự cấu hình driver rơ-le, chân GPIO, RS485 và CAN",
+    "is_custom": true,
+    "has_rs485": true,
+    "has_can": true,
+    "default_config": {
+      "schema_version": "3.0",
+      "board_profile": "custom",
+      "is_custom": true,
+      "test_mode": false,
+      "adapters": [],
+      "relays": {
+        "count": 0,
+        "channels": []
+      },
+      "digital_inputs": {
+        "count": 0,
+        "channels": []
+      },
+      "i2c_expanders": [],
+      "shift_registers": [],
+      "analog_inputs": [],
+      "analog_outputs": [],
+      "pulse_counters": [],
+      "onewire_sensors": [],
+      "rs485_slaves": [],
+      "can_signals": []
+    }
+  },
+  {
+    "id": "esp32s3_eth_8di_8ro",
+    "aliases": ["waveshare_esp32_s3_8ch_rs485"],
+    "name": "Waveshare ESP32-S3 8CH Relay & 8 DI",
+    "description": "8 Rơ-le I2C TCA9554, 8 ngõ vào số GPIO, RS485 Modbus RTU",
+    "has_rs485": true,
+    "has_can": false,
+    "default_config": {
+      "schema_version": "3.0",
+      "board_profile": "esp32s3_eth_8di_8ro",
+      "is_custom": false,
+      "test_mode": false,
+      "adapters": [
+        {
+          "id": "rs485_main",
+          "type": "rs485",
+          "enabled": true,
+          "baud": 9600,
+          "framing": "8N1",
+          "poll_interval_ms": 1000,
+          "tx_pin": 17,
+          "rx_pin": 18
+        }
+      ],
+      "i2c_bus": { "sda_pin": 42, "scl_pin": 41 },
+      "i2c_expanders": [
+        { "id": "exp_relay", "name": "TCA9554", "chip": "tca9554", "address": 32 }
+      ],
+      "relays": {
+        "count": 8,
+        "channels": [
+          { "index": 0, "source": "exp_relay", "pin": 0, "failsafe": "keep", "auto_create_point": true },
+          { "index": 1, "source": "exp_relay", "pin": 1, "failsafe": "keep", "auto_create_point": true },
+          { "index": 2, "source": "exp_relay", "pin": 2, "failsafe": "keep", "auto_create_point": true },
+          { "index": 3, "source": "exp_relay", "pin": 3, "failsafe": "keep", "auto_create_point": true },
+          { "index": 4, "source": "exp_relay", "pin": 4, "failsafe": "keep", "auto_create_point": true },
+          { "index": 5, "source": "exp_relay", "pin": 5, "failsafe": "keep", "auto_create_point": true },
+          { "index": 6, "source": "exp_relay", "pin": 6, "failsafe": "keep", "auto_create_point": true },
+          { "index": 7, "source": "exp_relay", "pin": 7, "failsafe": "keep", "auto_create_point": true }
+        ]
+      },
+      "digital_inputs": {
+        "count": 8,
+        "channels": [
+          { "index": 0, "source": "gpio", "pin": 4, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true },
+          { "index": 1, "source": "gpio", "pin": 5, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true },
+          { "index": 2, "source": "gpio", "pin": 6, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true },
+          { "index": 3, "source": "gpio", "pin": 7, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true },
+          { "index": 4, "source": "gpio", "pin": 8, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true },
+          { "index": 5, "source": "gpio", "pin": 9, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true },
+          { "index": 6, "source": "gpio", "pin": 10, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true },
+          { "index": 7, "source": "gpio", "pin": 11, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true }
+        ]
+      },
+      "rs485_slaves": [],
+      "can_signals": []
+    }
+  },
+  {
+    "id": "esp32s3_relay_1ch",
+    "name": "Waveshare ESP32-S3 1CH Relay",
+    "description": "1 Rơ-le GPIO 21, 1 ngõ vào số GPIO 14",
+    "has_rs485": false,
+    "has_can": false,
+    "default_config": {
+      "schema_version": "3.0",
+      "board_profile": "esp32s3_relay_1ch",
+      "is_custom": false,
+      "test_mode": false,
+      "adapters": [],
+      "relays": {
+        "count": 1,
+        "channels": [
+          { "index": 0, "source": "gpio", "pin": 21, "failsafe": "keep", "auto_create_point": true }
+        ]
+      },
+      "digital_inputs": {
+        "count": 1,
+        "channels": [
+          { "index": 0, "source": "gpio", "pin": 14, "pull_mode": "pullup", "invert": false, "debounce_ms": 50, "auto_create_point": true }
+        ]
+      },
+      "rs485_slaves": [],
+      "can_signals": []
+    }
+  },
+  {
+    "id": "esp32s3_can_2ch",
+    "aliases": ["waveshare_esp32_s3_can_2ch"],
+    "name": "Waveshare ESP32-S3 2CH CAN Bus",
+    "description": "2 kênh CAN Bus TWAI cách ly, 2 rơ-le terminator",
+    "has_rs485": false,
+    "has_can": true,
+    "default_config": {
+      "schema_version": "3.0",
+      "board_profile": "esp32s3_can_2ch",
+      "is_custom": false,
+      "test_mode": false,
+      "adapters": [
+        {
+          "id": "can_1",
+          "name": "CAN 1",
+          "type": "can",
+          "driver": "can_twai",
+          "enabled": true,
+          "baud": 500000,
+          "mode": "normal",
+          "tx_pin": 20,
+          "rx_pin": 21
+        },
+        {
+          "id": "can_2",
+          "name": "CAN 2",
+          "type": "can",
+          "driver": "can_mcp2515",
+          "enabled": true,
+          "baud": 500000,
+          "mode": "normal",
+          "cs_pin": 10,
+          "sck_pin": 12,
+          "mosi_pin": 11,
+          "miso_pin": 13,
+          "int_pin": 9,
+          "crystal_mhz": 8
+        }
+      ],
+      "relays": {
+        "count": 0,
+        "channels": []
+      },
+      "digital_inputs": {
+        "count": 0,
+        "channels": []
+      },
+      "rs485_slaves": [],
+      "can_signals": []
+    }
+  },
+  {
+    "id": "esp32s3_rs485_can",
+    "name": "Waveshare ESP32-S3 RS485 & CAN",
+    "description": "Cổng RS485 Modbus RTU (TX 15/RX 16) & CAN Bus TWAI (TX 20/RX 21)",
+    "has_rs485": true,
+    "has_can": true,
+    "default_config": {
+      "schema_version": "3.0",
+      "board_profile": "esp32s3_rs485_can",
+      "is_custom": false,
+      "test_mode": false,
+      "adapters": [
+        {
+          "id": "rs485_main",
+          "type": "rs485",
+          "enabled": true,
+          "baud": 9600,
+          "framing": "8N1",
+          "poll_interval_ms": 1000,
+          "tx_pin": 15,
+          "rx_pin": 16
+        },
+        {
+          "id": "can_1",
+          "name": "CAN 1",
+          "type": "can",
+          "driver": "can_twai",
+          "enabled": true,
+          "baud": 500000,
+          "mode": "normal",
+          "tx_pin": 20,
+          "rx_pin": 21
+        }
+      ],
+      "relays": {
+        "count": 0,
+        "channels": []
+      },
+      "digital_inputs": {
+        "count": 0,
+        "channels": []
+      },
+      "rs485_slaves": [],
+      "can_signals": []
+    }
+  }
+]

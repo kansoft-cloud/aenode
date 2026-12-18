@@ -1,0 +1,53 @@
+/* Prevent iOS Safari auto-zoom when focusing form controls with font-size < 16px */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  [data-slot="select-trigger"] {
+    font-size: 16px;
+  }
+}
+
+@keyframes step-border-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.step-icon-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.step-icon-ring::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 220deg,
+    var(--step-ring-color, var(--primary)) 300deg 360deg
+  );
+  animation: step-border-spin 1.15s linear infinite;
+}
+
+.step-icon-ring::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: calc(var(--radius) - 2px);
+  background: color-mix(in oklab, var(--step-ring-color, var(--primary)) 12%, var(--background));
+}
+
+.step-icon-ring-sky {
+  --step-ring-color: var(--color-sky-500);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-icon-ring::before {
+    animation: none;
+  }
+}

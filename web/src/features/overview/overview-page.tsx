@@ -1,0 +1,291 @@
+import * as React from "react"
+import { AlertCircle, AlertTriangle, ChevronRight, RefreshCw } from "lucide-react"
+import { useNavigate } from "react-router"
+import { toast } from "sonner"
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/shared/components/empty-state"
+import { OverviewSkeleton } from "@/shared/components/skeletons"
+import { useAuth } from "@/features/auth/auth-context"
+import { useI18n } from "@/i18n"
+import { isAbortError } from "@/shared/lib/api-client"
+import { useWsStatus, useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
+import { Chart24h } from "./components/chart-24h"
+import { HardwareDialog } from "./components/hardware-dialog"
+import { HealthCard } from "./components/health-card"
+import { KpiGrid } from "./components/kpi-grid"
+import { RecentActivities } from "./components/recent-activities"
+import { fetchOverview } from "./overview-api"
+import type { OverviewData, OverviewHealth } from "./types"
+
+const FALLBACK_POLL_MS = 30_000
+const EVENT_DEBOUNCE_MS = 1_500
+
+interface MetricsSnapshotPayload {
+  health?: { score?: number; status?: string }
+  cpu?: { percent?: number }
+  memory?: { used_bytes?: number; total_bytes?: number; percent?: number }
+  disk?: { used_bytes?: number; total_bytes?: number; percent?: number }
+  network?: { rx_bytes_per_sec?: number; tx_bytes_per_sec?: number }
+  system?: { uptime_sec?: number }
+}
+
+function mapSnapshotToHealth(
+  snap: MetricsSnapshotPayload,
+  prev: OverviewHealth
+): OverviewHealth {
+  return {
+    score: snap.health?.score ?? prev.score,
+    status: snap.health?.status ?? prev.status,
+    uptime_sec: snap.system?.uptime_sec ?? prev.uptime_sec,
+    cpu_percent: snap.cpu?.percent ?? prev.cpu_percent,
+    memory_percent: snap.memory?.percent ?? prev.memory_percent,
+    memory_used_bytes: snap.memory?.used_bytes ?? prev.memory_used_bytes,
+    memory_total_bytes: snap.memory?.total_bytes ?? prev.memory_total_bytes,
+    disk_percent: snap.disk?.percent ?? prev.disk_percent,
+    disk_used_bytes: snap.disk?.used_bytes ?? prev.disk_used_bytes,
+    disk_total_bytes: snap.disk?.total_bytes ?? prev.disk_total_bytes,
+    network_rx_bytes_sec:
+      snap.network?.rx_bytes_per_sec ?? prev.network_rx_bytes_sec,
+    network_tx_bytes_sec:
+      snap.network?.tx_bytes_per_sec ?? prev.network_tx_bytes_sec,
+  }
+}
+
+const EMPTY_DATA: OverviewData = {
+  health: {
+    score: 0,
+    status: "good",
+    uptime_sec: 0,
+    cpu_percent: 0,
+    memory_percent: 0,
+    memory_used_bytes: 0,
+    memory_total_bytes: 0,
+    disk_percent: 0,
+    disk_used_bytes: 0,
+    disk_total_bytes: 0,
+    network_rx_bytes_sec: 0,
+    network_tx_bytes_sec: 0,
+  },
+  kpis: {
+    controllers: { active: 0, total: 0 },
+    devices: { active: 0, total: 0 },
+    rules: { active: 0, total: 0 },
+    scenes: { active: 0, total: 0 },
+    alerts: { active: 0, total: 0 },
+  },
+  chart_24h: [],
+  recent_activities: [],
+}
+
+export function OverviewPage() {
+  const { t, tError } = useI18n()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const wsStatus = useWsStatus()
+  const [data, setData] = React.useState<OverviewData>(EMPTY_DATA)
+  const [isLoading, setIsLoading] = React.useState(true)
+  const [isRefreshing, setIsRefreshing] = React.useState(false)
+  const [hasLoaded, setHasLoaded] = React.useState(false)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [hardwareOpen, setHardwareOpen] = React.useState(false)
+  const debounceTimerRef = React.useRef<number | null>(null)
+  const tErrorRef = React.useRef(tError)
+  tErrorRef.current = tError
+
+  const handleManualRefresh = async () => {
+    setIsRefreshing(true)
+    try {
+      const next = await fetchOverview()
+      setData(next)
+      setHasLoaded(true)
+      setLoadError(null)
+    } catch (err) {
+      const msg = tErrorRef.current(err)
+      toast.error(msg)
+      setLoadError(msg)
+    } finally {
+      setIsRefreshing(false)
+    }
+  }
+
+  const scheduleOverviewRefresh = React.useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current)
+    }
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null
+      void fetchOverview()
+        .then((next) => {
+          setData(next)
+          setHasLoaded(true)
+          setLoadError(null)
+        })
+        .catch(() => {
+          // Keep current view; WS status badge shows connection state
+        })
+    }, EVENT_DEBOUNCE_MS)
+  }, [])
+
+  React.useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current)
+      }
+    }
+  }, [])
+
+  React.useEffect(() => {
+    const controller = new AbortController()
+
+    const loadInitial = async () => {
+      try {
+        const next = await fetchOverview(controller.signal)
+        if (controller.signal.aborted) return
+        setData(next)
+        setHasLoaded(true)
+        setLoadError(null)
+      } catch (err) {
+        if (isAbortError(err) || controller.signal.aborted) return
+        const msg = tErrorRef.current(err)
+        toast.error(msg)
+        setLoadError(msg)
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false)
+      }
+    }
+
+    void loadInitial()
+    return () => {
+      controller.abort()
+    }
+  }, [])
+
+  React.useEffect(() => {
+    if (wsStatus === "connected") return
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      void fetchOverview()
+        .then((next) => {
+          setData(next)
+          setHasLoaded(true)
+          setLoadError(null)
+        })
+        .catch(() => {
+          // Keep current view; WS status badge shows connection state
+        })
+    }, FALLBACK_POLL_MS)
+
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [wsStatus])
+
+  useWsTopic("system.metrics", (msg: WsMessage) => {
+    if (msg.type !== "event" && msg.type !== "snapshot") return
+    const payload = msg.payload as MetricsSnapshotPayload | undefined
+    if (!payload) return
+    setData((prev) => ({
+      ...prev,
+      health: mapSnapshotToHealth(payload, prev.health),
+    }))
+  })
+
+  const handleDomainEvent = React.useCallback(
+    (msg: WsMessage) => {
+      if (msg.type !== "event") return
+      scheduleOverviewRefresh()
+    },
+    [scheduleOverviewRefresh]
+  )
+
+  useWsTopic("controller.status", handleDomainEvent)
+  useWsTopic("iopoint.state", handleDomainEvent)
+
+  const displayName = user?.display_name || user?.username || ""
+
+  return (
+    <div className="space-y-4 lg:space-y-5">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold tracking-tight lg:text-2xl">
+          {t.overview.title}
+        </h1>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isLoading || isRefreshing}
+          onClick={() => {
+            void handleManualRefresh()
+          }}
+        >
+          <RefreshCw
+            className={`size-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+          />
+          <span className="hidden sm:inline">{t.controls.refresh}</span>
+        </Button>
+      </div>
+
+      {isLoading || isRefreshing ? (
+        <OverviewSkeleton />
+      ) : !hasLoaded && loadError ? (
+        <EmptyState
+          icon={AlertCircle}
+          title={loadError}
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={() => void handleManualRefresh()}>
+              {t.common.retry}
+            </Button>
+          }
+        />
+      ) : (
+        <>
+
+          {data.kpis.alerts.active > 0 && (
+            <Alert
+              className="cursor-pointer border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+              onClick={() => navigate("/controllers")}
+            >
+              <AlertTriangle />
+              <AlertDescription>
+                {t.overview.alertBanner.replace(
+                  "{count}",
+                  String(data.kpis.alerts.active)
+                )}
+              </AlertDescription>
+              <AlertAction>
+                <ChevronRight className="size-4" />
+              </AlertAction>
+            </Alert>
+          )}
+
+          {/* Row 1: Health Card (inline hardware on desktop, tap dialog on mobile) */}
+          <HealthCard
+            userName={displayName}
+            health={data.health}
+            onOpenDetails={() => setHardwareOpen(true)}
+          />
+
+          {/* Row 2: 4 KPI Cards (2x2 mobile, 4-across desktop) */}
+          <KpiGrid kpis={data.kpis} />
+
+          {/* Row 3: 24h Chart + Recent Activities (stacked mobile, 2-col desktop) */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+            <div className="lg:col-span-7">
+              <Chart24h points={data.chart_24h} />
+            </div>
+            <div className="lg:col-span-5">
+              <RecentActivities activities={data.recent_activities} />
+            </div>
+          </div>
+
+          <HardwareDialog
+            open={hardwareOpen}
+            health={data.health}
+            onClose={() => setHardwareOpen(false)}
+          />
+        </>
+      )}
+    </div>
+  )
+}

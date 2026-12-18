@@ -1,0 +1,22 @@
+.DS_Store
+.env
+
+# Build & output
+.build/**
+artifacts/**
+bin/**
+!bin/
+!bin/.gitkeep
+build/**
+!build/
+!build/.gitkeep
+dist/**
+!web/dist/.gitkeep
+
+# Runtime data & logs
+data/
+logs/**
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

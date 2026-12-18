@@ -1,0 +1,48 @@
+import { resolve } from "node:path"
+import tailwindcss from "@tailwindcss/vite"
+import react from "@vitejs/plugin-react"
+import { createLogger, defineConfig } from "vite"
+
+const TRANSIENT_WS_ERROR_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EPIPE",
+  "EADDRNOTAVAIL",
+])
+
+function isTransientWsProxyError(msg: string, err: unknown): boolean {
+  if (!msg.includes("ws proxy") || typeof err !== "object" || err === null) {
+    return false
+  }
+  const code = (err as { code?: unknown }).code
+  return typeof code === "string" && TRANSIENT_WS_ERROR_CODES.has(code)
+}
+
+const logger = createLogger()
+const originalError = logger.error.bind(logger)
+logger.error = (msg, options) => {
+  // Ignore transient WS proxy drops during backend restarts or client sleep/network changes.
+  if (isTransientWsProxyError(msg, options?.error)) return
+  originalError(msg, options)
+}
+
+// https://vite.dev/config/
+export default defineConfig({
+  base: "./",
+  customLogger: logger,
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      "@": resolve(import.meta.dirname, "./src"),
+    },
+  },
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8080",
+        changeOrigin: true,
+        ws: true,
+      },
+    },
+  },
+})

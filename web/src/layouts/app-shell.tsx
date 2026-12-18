@@ -1,0 +1,406 @@
+import * as React from "react"
+import {
+  ChevronRight,
+  ChevronsUpDown,
+  Cpu,
+  FileText,
+  Layers,
+  LayoutGrid,
+  LogOut,
+  MapPin,
+  MoreHorizontal,
+  Router,
+  Settings,
+  SlidersHorizontal,
+  User,
+  Zap,
+} from "lucide-react"
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Separator } from "@/components/ui/separator"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from "@/components/ui/sidebar"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { useAuth } from "@/features/auth/auth-context"
+import { useI18n } from "@/i18n"
+import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
+import { TopControls } from "@/shared/components/top-controls"
+import { WsStatusBadge } from "@/shared/components/ws-status-badge"
+import { apiCursorRequest } from "@/shared/lib/api-client"
+import { hasPermission } from "@/shared/lib/permissions"
+import { useWsTopic } from "@/shared/lib/ws-client"
+
+interface NavItem {
+  to: string
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+  end?: boolean
+  badge?: number
+}
+
+function isRouteActive(pathname: string, to: string, end?: boolean): boolean {
+  if (end || to === "/") return pathname === to
+  return pathname === to || pathname.startsWith(`${to}/`)
+}
+
+export function AppShell() {
+  const { t } = useI18n()
+  const { user, signOut } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [pendingPairings, setPendingPairings] = React.useState(0)
+  const [userMenuOpen, setUserMenuOpen] = React.useState(false)
+  const [moreOpen, setMoreOpen] = React.useState(false)
+
+  const perms = user?.role?.permissions
+  const canViewOverview =
+    hasPermission(perms, "device", "read") ||
+    hasPermission(perms, "controller", "read") ||
+    hasPermission(perms, "zone", "read") ||
+    hasPermission(perms, "system", "read")
+  const canReadDevices = hasPermission(perms, "device", "read")
+  const canReadZones = hasPermission(perms, "zone", "read")
+  const canReadControllers = hasPermission(perms, "controller", "read")
+  const canReadAutomations = hasPermission(perms, "automation", "read")
+  const canViewLogs =
+    hasPermission(perms, "system", "read") ||
+    canReadAutomations ||
+    canReadDevices
+
+  const refreshPairings = React.useCallback(() => {
+    if (!canReadControllers) return
+    void apiCursorRequest<{ status: string }>("/api/v1/controllers/pairings")
+      .then((page) => {
+        setPendingPairings(page.items.filter((p) => p.status === "pending").length)
+      })
+      .catch(() => {
+        // Ignore if user has no controller:read permission or offline
+      })
+  }, [canReadControllers])
+
+  React.useEffect(() => {
+    refreshPairings()
+  }, [refreshPairings])
+
+  useWsTopic("controller.pairing", refreshPairings)
+
+  const groups: { label: string; items: NavItem[] }[] = [
+    {
+      label: t.nav.groups.operate,
+      items: [
+        ...(canViewOverview ? [{ to: "/", label: t.nav.overview, icon: LayoutGrid, end: true }] : []),
+        ...(canReadDevices ? [{ to: "/operations", label: t.nav.operations, icon: SlidersHorizontal }] : []),
+        ...(canReadAutomations
+          ? [
+              { to: "/automations", label: t.nav.rules, icon: Zap },
+              { to: "/scenes", label: t.nav.scenes, icon: Layers },
+            ]
+          : []),
+      ],
+    },
+    {
+      label: t.nav.groups.infra,
+      items: [
+        ...(canReadDevices ? [{ to: "/devices", label: t.nav.devices, icon: Cpu }] : []),
+        ...(canReadZones ? [{ to: "/zones", label: t.nav.zones, icon: MapPin }] : []),
+        ...(canReadControllers
+          ? [
+              {
+                to: "/controllers",
+                label: t.nav.controllers,
+                icon: Router,
+                badge: pendingPairings,
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      label: t.nav.groups.system,
+      items: [
+        ...(canViewLogs ? [{ to: "/logs", label: t.nav.logs, icon: FileText }] : []),
+        { to: "/settings", label: t.nav.settings, icon: Settings },
+      ],
+    },
+  ].filter((g) => g.items.length > 0)
+
+  const mobilePrimary: NavItem[] = [
+    ...(canViewOverview ? [{ to: "/", label: t.nav.overview, icon: LayoutGrid, end: true }] : []),
+    ...(canReadDevices ? [{ to: "/operations", label: t.nav.operations, icon: SlidersHorizontal }] : []),
+    ...(canReadAutomations ? [{ to: "/automations", label: t.nav.automations, icon: Zap }] : []),
+    ...(canReadControllers
+      ? [
+          {
+            to: "/controllers",
+            label: t.nav.controllers,
+            icon: Router,
+            badge: pendingPairings,
+          },
+        ]
+      : []),
+  ]
+
+  const mobileMore: NavItem[] = [
+    ...(canReadDevices ? [{ to: "/devices", label: t.nav.devices, icon: Cpu }] : []),
+    ...(canReadZones ? [{ to: "/zones", label: t.nav.zones, icon: MapPin }] : []),
+    ...(canViewLogs ? [{ to: "/logs", label: t.nav.logs, icon: FileText }] : []),
+    { to: "/settings", label: t.nav.settings, icon: Settings },
+  ]
+
+  const isMoreActive = mobileMore.some((item) =>
+    isRouteActive(location.pathname, item.to)
+  )
+
+  return (
+    <TooltipProvider>
+      <SidebarProvider className="h-dvh overflow-hidden">
+        {/* Desktop shadcn Sidebar (fixed height, no scroll) */}
+        <Sidebar collapsible="icon">
+          <SidebarHeader className="h-14 justify-center border-b">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton size="lg" asChild tooltip={t.appName}>
+                  <NavLink to="/">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <Cpu className="size-4" />
+                    </div>
+                    <span className="truncate font-semibold">{t.appName}</span>
+                  </NavLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarHeader>
+
+          <SidebarContent className="overflow-hidden">
+            {groups.map((group) => (
+              <SidebarGroup key={group.label}>
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {group.items.map((item) => {
+                      const Icon = item.icon
+                      const active = isRouteActive(
+                        location.pathname,
+                        item.to,
+                        item.end
+                      )
+                      return (
+                        <SidebarMenuItem key={item.to}>
+                          <SidebarMenuButton
+                            asChild
+                            isActive={active}
+                            tooltip={item.label}
+                          >
+                            <NavLink to={item.to} end={item.end}>
+                              <Icon />
+                              <span>{item.label}</span>
+                            </NavLink>
+                          </SidebarMenuButton>
+                          {item.badge !== undefined && item.badge > 0 && (
+                            <SidebarMenuBadge className="bg-amber-500/15 text-amber-600 tabular-nums dark:text-amber-400">
+                              {item.badge}
+                            </SidebarMenuBadge>
+                          )}
+                        </SidebarMenuItem>
+                      )
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
+          </SidebarContent>
+
+          <SidebarFooter className="border-t">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <Popover open={userMenuOpen} onOpenChange={setUserMenuOpen}>
+                  <PopoverTrigger asChild>
+                    <SidebarMenuButton
+                      size="lg"
+                      tooltip={user?.display_name || user?.username || t.settings.tabs.account}
+                    >
+                      <Avatar>
+                        <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+                          {(user?.display_name || user?.username || "U")
+                            .slice(0, 1)
+                            .toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+                        <span className="truncate font-semibold">
+                          {user?.display_name || user?.username || "-"}
+                        </span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          @{user?.username}
+                        </span>
+                      </div>
+                      <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                    </SidebarMenuButton>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side="top"
+                    align="start"
+                    className="w-56 gap-0.5 p-1.5"
+                  >
+                    <div className="px-2 py-1.5">
+                      <p className="truncate text-sm font-semibold">
+                        {user?.display_name || user?.username}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        @{user?.username}
+                      </p>
+                    </div>
+                    <Separator className="my-1" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false)
+                        navigate("/settings/profile")
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted"
+                    >
+                      <User className="size-4" />
+                      <span>{t.settings.tabs.account}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false)
+                        void signOut()
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-destructive transition-colors hover:bg-destructive/10"
+                    >
+                      <LogOut className="size-4" />
+                      <span>{t.session.logout}</span>
+                    </button>
+                  </PopoverContent>
+                </Popover>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarFooter>
+
+          <SidebarRail />
+        </Sidebar>
+
+        {/* Main Content Area: only <main> scrolls */}
+        <SidebarInset className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-6">
+            <div className="flex items-center gap-2">
+              <SidebarTrigger className="hidden md:inline-flex" />
+              <div className="flex items-center gap-2 md:hidden">
+                <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Cpu className="size-4" />
+                </div>
+                <span className="text-sm font-semibold">{t.appName}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <WsStatusBadge />
+              <TopControls />
+            </div>
+          </header>
+
+          <main className="min-h-0 flex-1 overflow-y-auto">
+            <div className="w-full px-4 pt-4 pb-24 md:px-6 md:py-6">
+              <Outlet />
+            </div>
+          </main>
+        </SidebarInset>
+
+        {/* Mobile Bottom Tab Bar (4 primary + More) */}
+        <nav
+          aria-label="Primary"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t bg-background/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden"
+        >
+          {mobilePrimary.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
+                    isActive ? "text-primary" : "text-muted-foreground"
+                  }`
+                }
+              >
+                <div className="relative">
+                  <Icon className="size-5" />
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="absolute -top-1 -right-2 flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="truncate">{item.label}</span>
+              </NavLink>
+            )
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
+              isMoreActive ? "text-primary" : "text-muted-foreground"
+            }`}
+          >
+            <MoreHorizontal className="size-5" />
+            <span className="truncate">{t.nav.more}</span>
+          </button>
+        </nav>
+
+        {/* Mobile "More" Hub Drawer */}
+        <ResponsiveSheet
+          open={moreOpen}
+          onClose={() => setMoreOpen(false)}
+          title={t.nav.more}
+          size="sm"
+        >
+          <div className="divide-y">
+            {mobileMore.map((item) => {
+              const Icon = item.icon
+              const active = isRouteActive(location.pathname, item.to)
+              return (
+                <button
+                  key={item.to}
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false)
+                    navigate(item.to)
+                  }}
+                  className={`flex w-full items-center justify-between py-3.5 text-left text-sm font-medium ${
+                    active ? "text-primary" : "text-foreground"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className="size-5 text-muted-foreground" />
+                    <span>{item.label}</span>
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </button>
+              )
+            })}
+          </div>
+        </ResponsiveSheet>
+      </SidebarProvider>
+    </TooltipProvider>
+  )
+}

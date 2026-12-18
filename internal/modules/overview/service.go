@@ -1,0 +1,307 @@
+package overview
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	sysmetrics "github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
+)
+
+// MetricsProvider interface lấy snapshot chỉ số hệ thống.
+type MetricsProvider interface {
+	GetSnapshot() sysmetrics.Snapshot
+}
+
+// Service tổng hợp dữ liệu cho màn hình Tổng quan (Overview).
+type Service struct {
+	db         *sql.DB
+	metricsSvc MetricsProvider
+}
+
+// NewService tạo mới Overview Service.
+func NewService(db *sql.DB, metricsSvc MetricsProvider) *Service {
+	return &Service{
+		db:         db,
+		metricsSvc: metricsSvc,
+	}
+}
+
+// GetOverview lấy toàn bộ dữ liệu tổng hợp tức thì.
+func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
+	data := &OverviewData{
+		Chart24h:         make([]OverviewChartPoint, 0, 24),
+		RecentActivities: make([]OverviewRecentActivity, 0, 4),
+	}
+
+	// 1. Health & Hardware Resources
+	if s.metricsSvc != nil {
+		snap := s.metricsSvc.GetSnapshot()
+		data.Health = OverviewHealth{
+			Score:                snap.Health.Score,
+			Status:               snap.Health.Status,
+			UptimeSec:            snap.System.UptimeSec,
+			CPUPercent:           snap.CPU.Percent,
+			MemoryPercent:        snap.Memory.Percent,
+			MemoryUsedBytes:      snap.Memory.UsedBytes,
+			MemoryTotalBytes:     snap.Memory.TotalBytes,
+			DiskPercent:          snap.Disk.Percent,
+			DiskUsedBytes:        snap.Disk.UsedBytes,
+			DiskTotalBytes:       snap.Disk.TotalBytes,
+			NetworkRxBytesPerSec: float64(snap.Network.RxBytesPerSec),
+			NetworkTxBytesPerSec: float64(snap.Network.TxBytesPerSec),
+		}
+	}
+
+	// 2. KPIs
+	kpis, err := s.queryKPIs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("query overview kpis: %w", err)
+	}
+	data.KPIs = kpis
+
+	// 3. 24h Activity Chart Points
+	chartPoints, err := s.query24hChart(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("query overview chart 24h: %w", err)
+	}
+	data.Chart24h = chartPoints
+
+	// 4. Recent Activities (Top 4)
+	recent, err := s.queryRecentActivities(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("query overview recent activities: %w", err)
+	}
+	data.RecentActivities = recent
+
+	return data, nil
+}
+
+func (s *Service) queryKPIs(ctx context.Context) (OverviewKPIs, error) {
+	var kpis OverviewKPIs
+
+	// Controllers: online / total
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_online = 1 THEN 1 ELSE 0 END), 0)
+		FROM controllers;
+	`).Scan(&kpis.Controllers.Total, &kpis.Controllers.Active)
+	if err != nil && err != sql.ErrNoRows {
+		return kpis, fmt.Errorf("count controllers: %w", err)
+	}
+
+	// Devices: active (is_enabled = 1) / total
+	err = s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_enabled = 1 THEN 1 ELSE 0 END), 0)
+		FROM devices;
+	`).Scan(&kpis.Devices.Total, &kpis.Devices.Active)
+	if err != nil && err != sql.ErrNoRows {
+		return kpis, fmt.Errorf("count devices: %w", err)
+	}
+
+	// Rules: active (is_enabled = 1) / total
+	err = s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_enabled = 1 THEN 1 ELSE 0 END), 0)
+		FROM rules;
+	`).Scan(&kpis.Rules.Total, &kpis.Rules.Active)
+	if err != nil && err != sql.ErrNoRows {
+		return kpis, fmt.Errorf("count rules: %w", err)
+	}
+
+	// Scenes: active (is_running = 1) / total
+	err = s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_running = 1 THEN 1 ELSE 0 END), 0)
+		FROM scenes;
+	`).Scan(&kpis.Scenes.Total, &kpis.Scenes.Active)
+	if err != nil && err != sql.ErrNoRows {
+		return kpis, fmt.Errorf("count scenes: %w", err)
+	}
+
+	// Alerts: failures in last 24h (active) / total failures in last 7 days
+	now := time.Now().UTC()
+	cutoff24h := now.Add(-24 * time.Hour).Format(time.RFC3339)
+	cutoff7d := now.Add(-7 * 24 * time.Hour).Format(time.RFC3339)
+
+	_ = s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM activity_logs
+		WHERE status IN ('failure', 'error') AND created_at >= ?;
+	`, cutoff24h).Scan(&kpis.Alerts.Active)
+
+	_ = s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM activity_logs
+		WHERE status IN ('failure', 'error') AND created_at >= ?;
+	`, cutoff7d).Scan(&kpis.Alerts.Total)
+
+	return kpis, nil
+}
+
+func (s *Service) query24hChart(ctx context.Context) ([]OverviewChartPoint, error) {
+	now := time.Now()
+	// Tạo trước 24 điểm giờ liên tục
+	points := make([]OverviewChartPoint, 24)
+	hourKeys := make([]string, 24)
+	ruleMap := make(map[string]int)
+	ioMap := make(map[string]int)
+
+	startTime := now.Add(-23 * time.Hour).Truncate(time.Hour)
+	for i := 0; i < 24; i++ {
+		t := startTime.Add(time.Duration(i) * time.Hour)
+		hourKey := t.UTC().Format("2006-01-02 15:00:00")
+		hourKeys[i] = hourKey
+		points[i] = OverviewChartPoint{
+			Hour:     t.Format("15:00"),
+			RuleRuns: 0,
+			IOEvents: 0,
+		}
+	}
+
+	startRFC := startTime.UTC().Format(time.RFC3339)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT
+			strftime('%Y-%m-%d %H:00:00', created_at) AS hour_slot,
+			CASE
+				WHEN source_type IN ('rule', 'automation_rule', 'scene')
+				     OR action_type IN ('rule_fire', 'scene_execute', 'run_scene') THEN 'rule'
+				ELSE 'io'
+			END AS cat,
+			COUNT(*) AS cnt
+		FROM activity_logs
+		WHERE created_at >= ?
+		GROUP BY hour_slot, cat;
+	`, startRFC)
+	if err != nil {
+		return points, fmt.Errorf("query activity aggregate: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var slot, cat string
+		var cnt int
+		if err := rows.Scan(&slot, &cat, &cnt); err == nil {
+			if cat == "rule" {
+				ruleMap[slot] = cnt
+			} else {
+				ioMap[slot] = cnt
+			}
+		}
+	}
+
+	for i, key := range hourKeys {
+		if cnt, ok := ruleMap[key]; ok {
+			points[i].RuleRuns = cnt
+		}
+		if cnt, ok := ioMap[key]; ok {
+			points[i].IOEvents = cnt
+		}
+	}
+
+	return points, nil
+}
+
+type rawActivityDetails struct {
+	PreviousLabel string `json:"previous_label"`
+	NewLabel      string `json:"new_label"`
+	PointCode     string `json:"point_code"`
+}
+
+func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentActivity, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, source_type, source_name, action_type, target_name, details, status, created_at
+		FROM activity_logs
+		ORDER BY created_at DESC
+		LIMIT 4;
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("query recent activity_logs: %w", err)
+	}
+	defer rows.Close()
+
+	list := make([]OverviewRecentActivity, 0, 4)
+	for rows.Next() {
+		var item OverviewRecentActivity
+		var sourceName, actionType string
+		var targetName sql.NullString
+		var detailsStr string
+
+		if err := rows.Scan(
+			&item.ID,
+			&item.SourceType,
+			&sourceName,
+			&actionType,
+			&targetName,
+			&detailsStr,
+			&item.Status,
+			&item.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan recent activity: %w", err)
+		}
+
+		item.SourceName = sourceName
+		item.ActionType = actionType
+		if targetName.Valid {
+			item.TargetName = targetName.String
+		}
+
+		var details rawActivityDetails
+		if detailsStr != "" {
+			_ = json.Unmarshal([]byte(detailsStr), &details)
+		}
+
+		switch item.SourceType {
+		case "manual":
+			if item.TargetName != "" {
+				item.Title = item.TargetName
+			} else if details.PointCode != "" {
+				item.Title = details.PointCode
+			} else if sourceName != "" {
+				item.Title = sourceName
+			} else {
+				item.Title = "Điều khiển"
+			}
+
+			if details.PreviousLabel != "" && details.NewLabel != "" {
+				item.Subtitle = fmt.Sprintf("%s → %s", details.PreviousLabel, details.NewLabel)
+			} else if details.NewLabel != "" {
+				item.Subtitle = details.NewLabel
+			} else if sourceName != "" {
+				item.Subtitle = sourceName
+			} else {
+				item.Subtitle = "Thủ công"
+			}
+		case "automation_rule", "rule":
+			if sourceName != "" {
+				item.Title = sourceName
+			} else {
+				item.Title = "Quy tắc tự động"
+			}
+			if item.TargetName != "" {
+				item.Subtitle = item.TargetName
+			} else {
+				item.Subtitle = "Quy tắc tự động"
+			}
+		case "scene":
+			if sourceName != "" {
+				item.Title = sourceName
+			} else {
+				item.Title = "Kịch bản"
+			}
+			item.Subtitle = "Kịch bản"
+		default:
+			if item.TargetName != "" {
+				item.Title = item.TargetName
+			} else if sourceName != "" {
+				item.Title = sourceName
+			} else {
+				item.Title = actionType
+			}
+			item.Subtitle = actionType
+		}
+
+		list = append(list, item)
+	}
+
+	return list, nil
+}

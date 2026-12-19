@@ -64,15 +64,27 @@ function getTokenStorageKey(): string {
 
 // shortcut: token in localStorage; switch to HttpOnly cookie when backend sets it for HTTPS cloud
 export function getStoredToken(): string | null {
-  return localStorage.getItem(getTokenStorageKey())
+  try {
+    return localStorage.getItem(getTokenStorageKey())
+  } catch {
+    return null
+  }
 }
 
 export function setStoredToken(token: string): void {
-  localStorage.setItem(getTokenStorageKey(), token)
+  try {
+    localStorage.setItem(getTokenStorageKey(), token)
+  } catch {
+    // Ignore storage errors in restricted/incognito contexts
+  }
 }
 
 export function clearStoredToken(): void {
-  localStorage.removeItem(getTokenStorageKey())
+  try {
+    localStorage.removeItem(getTokenStorageKey())
+  } catch {
+    // Ignore storage errors in restricted/incognito contexts
+  }
 }
 
 export async function apiRequest<T>(

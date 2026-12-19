@@ -2,8 +2,11 @@ package http
 
 import (
 	"bytes"
+	"compress/gzip"
 	"html"
+	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
@@ -36,6 +39,26 @@ func newSPAHandler(distFS fs.FS) http.HandlerFunc {
 				if strings.HasPrefix(cleanPath, "assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 				}
+				if isCompressibleAsset(cleanPath) {
+					w.Header().Add("Vary", "Accept-Encoding")
+					if acceptsGzip(r) {
+						f, err := distFS.Open(cleanPath)
+						if err == nil {
+							defer f.Close()
+							contentType := mime.TypeByExtension(path.Ext(cleanPath))
+							if contentType == "" {
+								contentType = "application/octet-stream"
+							}
+							w.Header().Set("Content-Type", contentType)
+							w.Header().Set("Content-Encoding", "gzip")
+							w.WriteHeader(http.StatusOK)
+							gz := gzip.NewWriter(w)
+							_, _ = io.Copy(gz, f)
+							_ = gz.Close()
+							return
+						}
+					}
+				}
 				fileServer.ServeHTTP(w, r)
 				return
 			}
@@ -61,10 +84,34 @@ func newSPAHandler(distFS fs.FS) http.HandlerFunc {
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Add("Vary", "Accept-Encoding")
+		if acceptsGzip(r) {
+			w.Header().Set("Content-Encoding", "gzip")
+			w.WriteHeader(http.StatusOK)
+			if r.Method != http.MethodHead {
+				gz := gzip.NewWriter(w)
+				_, _ = gz.Write(rendered)
+				_ = gz.Close()
+			}
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 		if r.Method != http.MethodHead {
 			_, _ = w.Write(rendered)
 		}
+	}
+}
+
+func acceptsGzip(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip")
+}
+
+func isCompressibleAsset(cleanPath string) bool {
+	switch strings.ToLower(path.Ext(cleanPath)) {
+	case ".js", ".mjs", ".css", ".svg", ".json", ".html", ".txt", ".xml":
+		return true
+	default:
+		return false
 	}
 }
 

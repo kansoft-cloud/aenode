@@ -9,8 +9,16 @@ Bộ cài đặt chính thức cho **Automation Engine Node** (macOS, Linux, Win
 macOS / Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | sh
 ```
+
+Alpine Linux (mặc định dùng `wget`):
+
+```sh
+wget -qO- https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | sh
+```
+
+*(Nếu Alpine tối giản chưa có chứng chỉ HTTPS, chạy `apk add --no-cache ca-certificates` trước.)*
 
 Windows (PowerShell):
 
@@ -91,14 +99,17 @@ File `.env` và thư mục dữ liệu `data/` nằm ngay trong thư mục `aeno
 
 ### Cập nhật bản mới nhất
 
-Chạy lại lệnh cài đặt ở **Bước 1**. Bộ cài sẽ tải binary mới, kiểm tra SHA256 và **giữ nguyên `.env` cùng thư mục `data/`**.
+Chạy lại lệnh cài đặt ở **Bước 1**. Trên macOS / Linux, bộ cài sẽ:
+- Tự phát hiện thư mục `aenode` đã cài (thư mục hiện tại, `/usr/local/bin/aenode`, hoặc trong `PATH`). Dùng `AE_INSTALL_DIR=...` nếu muốn cài bản mới ở thư mục khác.
+- So sánh SHA256 trước khi tải và bỏ qua nếu đã ở bản mới nhất (dùng `AE_FORCE=1` để ép ghi đè).
+- **Giữ nguyên `.env` cùng thư mục `data/`**; tự dừng và khởi động lại service nếu đang chạy (tự khôi phục binary cũ nếu khởi động lại thất bại).
 
 ### Cài phiên bản cụ thể
 
 - **macOS / Linux:**
 
 ```bash
-AE_VERSION=v1.0.0 curl -fsSL https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | AE_VERSION=v1.0.0 bash
+AE_VERSION=v1.0.0 curl -fsSL https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | AE_VERSION=v1.0.0 sh
 ```
 
 - **Windows (PowerShell):**

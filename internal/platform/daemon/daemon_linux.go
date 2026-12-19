@@ -6,10 +6,16 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
+)
+
+const (
+	openrcInitPath = "/etc/init.d/" + serviceName
+	openrcRunDir   = "/run/openrc"
 )
 
 func systemdUnitPath() (string, error) {
@@ -26,6 +32,71 @@ func hasSystemdUser() bool {
 	}
 	return exec.Command("systemctl", "--user", "status").Run() == nil ||
 		exec.Command("systemctl", "--user", "list-units").Run() == nil
+}
+
+func hasOpenRC() bool {
+	return commandExists("rc-service") &&
+		commandExists("rc-update") &&
+		fileExists(openrcRunDir) &&
+		canElevate()
+}
+
+func renderOpenRCScript(exe, dir, logFile, runUser string) string {
+	userLine := ""
+	if runUser != "" && runUser != "root" {
+		userLine = fmt.Sprintf("command_user=%q\n", runUser)
+	}
+	return fmt.Sprintf(`#!/sbin/openrc-run
+
+name=%q
+description="Automation Engine Node"
+command=%q
+directory=%q
+%ssupervisor="supervise-daemon"
+respawn_delay=5
+respawn_max=0
+output_log=%q
+error_log=%q
+
+depend() {
+	need net
+	after firewall
+}
+`, serviceName, exe, dir, userLine, logFile, logFile)
+}
+
+func installOpenRCScript(content string) error {
+	if os.Geteuid() == 0 {
+		return os.WriteFile(openrcInitPath, []byte(content), 0o755)
+	}
+	tmp, err := os.CreateTemp("", "aenode-openrc-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+
+	if _, err := tmp.WriteString(content); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := runPrivileged("cp", tmpPath, openrcInitPath); err != nil {
+		return err
+	}
+	return runPrivileged("chmod", "755", openrcInitPath)
+}
+
+func currentRunUser() string {
+	if os.Geteuid() == 0 {
+		return ""
+	}
+	if u, err := user.Current(); err == nil && u.Username != "" {
+		return u.Username
+	}
+	return os.Getenv("USER")
 }
 
 func pidFilePath(dir string) string {
@@ -84,7 +155,22 @@ WantedBy=default.target
 		return nil
 	}
 
-	// Fallback: background process + PID file when systemd --user is unavailable (e.g. WSL/container).
+	if hasOpenRC() {
+		script := renderOpenRCScript(exe, dir, logFile, currentRunUser())
+		if err := installOpenRCScript(script); err != nil {
+			return fmt.Errorf("install openrc script: %w", err)
+		}
+		if err := runPrivileged("rc-update", "add", serviceName, "default"); err != nil {
+			return fmt.Errorf("rc-update add: %w", err)
+		}
+		if err := runPrivileged("rc-service", serviceName, "start"); err != nil {
+			return fmt.Errorf("rc-service start: %w", err)
+		}
+		fmt.Printf("aenode đã khởi chạy dạng OpenRC service (log: %s)\n", logFile)
+		return nil
+	}
+
+	// Fallback: background process + PID file when systemd --user / OpenRC is unavailable (e.g. WSL/container).
 	pidPath := pidFilePath(dir)
 	if pid, alive := readAlivePID(pidPath); alive {
 		fmt.Printf("aenode đang chạy (PID %d).\n", pid)
@@ -122,6 +208,14 @@ func stopService() error {
 		return nil
 	}
 
+	if hasOpenRC() && fileExists(openrcInitPath) {
+		_ = runPrivileged("rc-service", serviceName, "stop")
+		_ = runPrivileged("rc-update", "del", serviceName, "default")
+		_ = runPrivileged("rm", "-f", openrcInitPath)
+		fmt.Println("aenode service đã dừng.")
+		return nil
+	}
+
 	_, dir, err := resolveExe()
 	if err != nil {
 		return err
@@ -140,6 +234,12 @@ func stopService() error {
 func statusService() error {
 	if hasSystemdUser() {
 		cmd := exec.Command("systemctl", "--user", "status", serviceName+".service", "--no-pager")
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		return cmd.Run()
+	}
+	if hasOpenRC() && fileExists(openrcInitPath) {
+		cmd := exec.Command("rc-service", serviceName, "status")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()

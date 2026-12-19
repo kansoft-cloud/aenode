@@ -31,17 +31,50 @@ func installService() error {
 	return fmt.Errorf("không thể tạo symlink %s hoặc cập nhật PATH", unixSymlinkPath)
 }
 
+func canElevate() bool {
+	if os.Geteuid() == 0 {
+		return true
+	}
+	if _, err := exec.LookPath("sudo"); err == nil {
+		return true
+	}
+	_, err := exec.LookPath("doas")
+	return err == nil
+}
+
+func runPrivileged(args ...string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	var cmd *exec.Cmd
+	switch {
+	case os.Geteuid() == 0:
+		cmd = exec.Command(args[0], args[1:]...)
+	case commandExists("sudo"):
+		cmd = exec.Command("sudo", args...)
+	case commandExists("doas"):
+		cmd = exec.Command("doas", args...)
+	default:
+		return fmt.Errorf("cần quyền root (sudo hoặc doas) để chạy: %s", strings.Join(args, " "))
+	}
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
+func commandExists(name string) bool {
+	_, err := exec.LookPath(name)
+	return err == nil
+}
+
 func symlinkBinary(exe, linkPath string) error {
 	_ = os.Remove(linkPath)
 	if err := os.Symlink(exe, linkPath); err == nil {
 		return nil
 	}
-	if _, err := exec.LookPath("sudo"); err == nil {
-		cmd := exec.Command("sudo", "ln", "-sf", exe, linkPath)
-		cmd.Stdin = os.Stdin
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		return cmd.Run()
+	if canElevate() {
+		return runPrivileged("ln", "-sf", exe, linkPath)
 	}
 	return fmt.Errorf("permission denied creating %s", linkPath)
 }
@@ -60,7 +93,7 @@ func addPathToShellProfile(installDir string) string {
 	case fileExists(filepath.Join(home, ".profile")):
 		profile = filepath.Join(home, ".profile")
 	default:
-		return ""
+		profile = filepath.Join(home, ".profile")
 	}
 
 	line := fmt.Sprintf(`export PATH="%s:$PATH"`, installDir)
@@ -89,10 +122,6 @@ func removeSymlinkIfOwned(linkPath, exePath string) {
 		return
 	}
 	if err := os.Remove(linkPath); err != nil && os.IsPermission(err) {
-		cmd := exec.Command("sudo", "rm", "-f", linkPath)
-		cmd.Stdin = os.Stdin
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		_ = cmd.Run()
+		_ = runPrivileged("rm", "-f", linkPath)
 	}
 }

@@ -3,6 +3,27 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="${ROOT_DIR}/build"
+VERSION_FILE="${ROOT_DIR}/VERSION"
+
+resolve_version() {
+	if [[ -n "${VERSION:-}" ]]; then
+		printf '%s\n' "${VERSION}"
+		return
+	fi
+	if [[ -f "${VERSION_FILE}" ]]; then
+		local v
+		v="$(tr -d '[:space:]' < "${VERSION_FILE}")"
+		if [[ -n "${v}" ]]; then
+			printf '%s\n' "${v}"
+			return
+		fi
+	fi
+	printf '%s\n' "dev"
+}
+
+VERSION="$(resolve_version)"
+COMMIT="${COMMIT:-$(git -C "${ROOT_DIR}" rev-parse --short HEAD 2>/dev/null || true)}"
+BUILD_DATE="${BUILD_DATE:-$(date -u +"%Y-%m-%dT%H:%M:%SZ")}"
 
 TARGETS=(
 	"darwin/arm64"
@@ -34,24 +55,28 @@ build_target() {
 	local target="$1"
 	local os="${target%/*}"
 	local arch="${target#*/}"
-	local out_name="aenode-${os}-${arch}"
+	local ext=""
+	local out_name=""
 	local goarm=""
 
 	if [[ "${os}" == "windows" ]]; then
-		out_name="${out_name}.exe"
+		ext=".exe"
 	fi
+	out_name="aenode-${VERSION}-${os}-${arch}${ext}"
 	if [[ "${arch}" == "arm" ]]; then
 		goarm="7"
 	fi
 
 	mkdir -p "${OUT_DIR}"
+	rm -f "${OUT_DIR}/aenode-${os}-${arch}${ext}" "${OUT_DIR}/aenode-"*"-${os}-${arch}${ext}"
 	cp "${ROOT_DIR}/.env.example" "${OUT_DIR}/.env.example"
 	echo "Building ${target} -> build/${out_name}"
 
 	(
 		cd "${ROOT_DIR}"
+		local ldflags="-s -w -X github.com/kansoft-cloud/aenode/internal/version.Version=${VERSION} -X github.com/kansoft-cloud/aenode/internal/version.Commit=${COMMIT} -X github.com/kansoft-cloud/aenode/internal/version.BuildDate=${BUILD_DATE}"
 		CGO_ENABLED=0 GOOS="${os}" GOARCH="${arch}" GOARM="${goarm}" \
-			go build -trimpath -ldflags="-s -w" -o "${OUT_DIR}/${out_name}" ./cmd/server
+			go build -trimpath -ldflags="${ldflags}" -o "${OUT_DIR}/${out_name}" ./cmd/server
 	)
 }
 

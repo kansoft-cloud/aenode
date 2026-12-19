@@ -12,6 +12,7 @@ import (
 
 	"github.com/kansoft-cloud/aenode/internal/modules/controller"
 	sysmetrics "github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
+	"github.com/kansoft-cloud/aenode/internal/version"
 	"github.com/hashicorp/yamux"
 )
 
@@ -116,7 +117,7 @@ func (c *Client) runTelemetryLoop(ctx context.Context, session *yamux.Session) {
 	c.mu.RLock()
 	curCfg := c.cfg
 	c.mu.RUnlock()
-	if metaFrame := BuildHostMetadata(curCfg, "v1.0.0"); len(metaFrame) > 0 {
+	if metaFrame := BuildHostMetadata(curCfg, version.Current()); len(metaFrame) > 0 {
 		_ = writeBytes(metaFrame)
 	}
 

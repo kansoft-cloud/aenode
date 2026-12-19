@@ -39,6 +39,7 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/platform/eventbus"
 	"github.com/kansoft-cloud/aenode/internal/platform/pki"
 	"github.com/kansoft-cloud/aenode/internal/platform/daemon"
+	"github.com/kansoft-cloud/aenode/internal/version"
 	transporthttp "github.com/kansoft-cloud/aenode/internal/transport/http"
 	transportmqtt "github.com/kansoft-cloud/aenode/internal/transport/mqtt"
 	"github.com/kansoft-cloud/aenode/internal/transport/tunnel"
@@ -72,6 +73,7 @@ func runServer() bool {
 
 	log.Info("starting node server",
 		"component", "main",
+		"version", version.Current(),
 		"port", cfg.Port,
 		"data_dir", cfg.DataDir,
 		"db_path", cfg.DBPath(),

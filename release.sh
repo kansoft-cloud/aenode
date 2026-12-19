@@ -3,13 +3,15 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="${ROOT_DIR}/build"
+VERSION_FILE="${ROOT_DIR}/VERSION"
 RELEASE_REPO="${RELEASE_REPO:-}"
 
 usage() {
 	cat <<EOF
-Usage: $(basename "$0") <tag> [--force]
+Usage: $(basename "$0") [tag] [--force]
 
 Example:
+  $(basename "$0")
   $(basename "$0") v1.0.0
   $(basename "$0") v1.0.0 --force
 
@@ -50,8 +52,20 @@ while [[ $# -gt 0 ]]; do
 	esac
 done
 
+FILE_VERSION=""
+if [[ -f "${VERSION_FILE}" ]]; then
+	FILE_VERSION="$(tr -d '[:space:]' < "${VERSION_FILE}")"
+fi
+
 if [[ -z "${TAG}" ]]; then
-	usage >&2
+	if [[ -z "${FILE_VERSION}" ]]; then
+		echo "Không tìm thấy phiên bản trong ${VERSION_FILE} và chưa truyền <tag>." >&2
+		usage >&2
+		exit 1
+	fi
+	TAG="${FILE_VERSION}"
+elif [[ -n "${FILE_VERSION}" && "${TAG}" != "${FILE_VERSION}" ]]; then
+	echo "TAG (${TAG}) khác file VERSION (${FILE_VERSION}). Vui lòng đồng bộ trước khi release." >&2
 	exit 1
 fi
 
@@ -126,7 +140,7 @@ echo "==> Kiểm tra Web (lint & typecheck)..."
 
 echo "==> Dọn thư mục build/ và build tất cả kiến trúc..."
 rm -f "${OUT_DIR}"/aenode-* "${OUT_DIR}/checksums.txt"
-"${ROOT_DIR}/build.sh" all
+VERSION="${TAG}" "${ROOT_DIR}/build.sh" all
 
 echo "==> Tạo checksums.txt..."
 cp "${OUT_DIR}/.env.example" "${OUT_DIR}/env.example"

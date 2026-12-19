@@ -22,6 +22,7 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
 	"github.com/kansoft-cloud/aenode/internal/modules/user"
 	"github.com/kansoft-cloud/aenode/internal/modules/zone"
+	"github.com/kansoft-cloud/aenode/internal/version"
 	"github.com/kansoft-cloud/aenode/web"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
@@ -66,17 +67,24 @@ func NewRouter(cfg RouterConfig) http.Handler {
 
 	startedAt := time.Now().UTC().Format(time.RFC3339Nano)
 	healthHandler := func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		payload := map[string]any{
 			"status":     "ok",
 			"name":       cfg.NodeName,
 			"service":    "automation-engine",
 			"server_id":  cfg.ServerID,
-			"version":    "1.0.0",
+			"version":    version.Current(),
 			"started_at": startedAt,
 			"time":       time.Now().UTC().Format(time.RFC3339),
-		})
+		}
+		if commit := version.CommitHash(); commit != "" {
+			payload["commit"] = commit
+		}
+		if builtAt := version.BuiltAt(); builtAt != "" {
+			payload["build_date"] = builtAt
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(payload)
 	}
 
 	// Health check endpoints (for subnet scanner and general monitoring)

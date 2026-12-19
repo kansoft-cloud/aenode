@@ -17,6 +17,7 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/modules/user"
 	"github.com/kansoft-cloud/aenode/internal/modules/zone"
 	"github.com/kansoft-cloud/aenode/internal/platform/pki"
+	"github.com/kansoft-cloud/aenode/internal/version"
 	transporthttp "github.com/kansoft-cloud/aenode/internal/transport/http"
 )
 
@@ -110,8 +111,8 @@ func TestServerFlow(t *testing.T) {
 	}
 	var healthData map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &healthData)
-	if healthData["server_id"] != "test-server-id-uuid" || healthData["name"] != "Test Edge Node" {
-		t.Fatalf("health response missing server_id or name: %+v", healthData)
+	if healthData["server_id"] != "test-server-id-uuid" || healthData["name"] != "Test Edge Node" || healthData["version"] != version.Current() {
+		t.Fatalf("health response mismatch: %+v", healthData)
 	}
 
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)

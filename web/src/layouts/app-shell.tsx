@@ -36,13 +36,19 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { TopControls } from "@/shared/components/top-controls"
 import { WsStatusBadge } from "@/shared/components/ws-status-badge"
 import { apiCursorRequest } from "@/shared/lib/api-client"
+import { withBasePath } from "@/shared/lib/base-path"
 import { hasPermission } from "@/shared/lib/permissions"
 import { useWsTopic } from "@/shared/lib/ws-client"
 
@@ -67,6 +73,11 @@ export function AppShell() {
   const [pendingPairings, setPendingPairings] = React.useState(0)
   const [userMenuOpen, setUserMenuOpen] = React.useState(false)
   const [moreOpen, setMoreOpen] = React.useState(false)
+  const [nodeVersion, setNodeVersion] = React.useState<{
+    version: string
+    commit?: string
+    build_date?: string
+  } | null>(null)
 
   const perms = user?.role?.permissions
   const canViewOverview =
@@ -97,6 +108,28 @@ export function AppShell() {
   React.useEffect(() => {
     refreshPairings()
   }, [refreshPairings])
+
+  React.useEffect(() => {
+    const controller = new AbortController()
+    fetch(withBasePath("/api/v1/health"), { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { version?: unknown; commit?: unknown; build_date?: unknown } | null) => {
+        if (data && typeof data.version === "string" && data.version) {
+          setNodeVersion({
+            version: data.version,
+            commit: typeof data.commit === "string" && data.commit ? data.commit : undefined,
+            build_date:
+              typeof data.build_date === "string" && data.build_date
+                ? data.build_date
+                : undefined,
+          })
+        }
+      })
+      .catch(() => {
+        // Ignore version fetch errors when offline
+      })
+    return () => controller.abort()
+  }, [])
 
   useWsTopic("controller.pairing", refreshPairings)
 
@@ -293,6 +326,29 @@ export function AppShell() {
                 </Popover>
               </SidebarMenuItem>
             </SidebarMenu>
+            {nodeVersion && (
+              <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
+                {nodeVersion.commit || nodeVersion.build_date ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-block cursor-default text-[11px] text-muted-foreground tabular-nums">
+                        {nodeVersion.version}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">
+                      <div className="flex flex-col gap-0.5 text-[11px]">
+                        {nodeVersion.commit && <span>commit: {nodeVersion.commit}</span>}
+                        {nodeVersion.build_date && <span>built: {nodeVersion.build_date}</span>}
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {nodeVersion.version}
+                  </span>
+                )}
+              </div>
+            )}
           </SidebarFooter>
 
           <SidebarRail />
@@ -399,6 +455,12 @@ export function AppShell() {
               )
             })}
           </div>
+          {nodeVersion && (
+            <div className="mt-3 border-t pt-3 text-xs text-muted-foreground tabular-nums">
+              {t.appName} {nodeVersion.version}
+              {nodeVersion.commit ? ` (${nodeVersion.commit})` : ""}
+            </div>
+          )}
         </ResponsiveSheet>
       </SidebarProvider>
     </TooltipProvider>

@@ -13,6 +13,7 @@ SHA256_WARNED=0
 DOWNLOADER=""
 ASSET_NAME=""
 TARGET_OS=""
+TARGET_ARCH=""
 
 cleanup() {
 	if [ -n "${STAGED_BIN:-}" ] && [ -e "${STAGED_BIN}" ]; then
@@ -56,6 +57,15 @@ detect_downloader() {
 		echo "Thiếu curl hoặc wget. Vui lòng cài curl hoặc wget trước." >&2
 		exit 1
 	fi
+}
+
+get_installed_version() {
+	_giv_bin="$1"
+	if [ ! -x "${_giv_bin}" ]; then
+		return 0
+	fi
+	_giv_out="$("${_giv_bin}" version 2>/dev/null || true)"
+	printf '%s\n' "${_giv_out}" | awk 'NR==1 && $1=="aenode" && $2!="" { print $2 }'
 }
 
 resolve_path() {
@@ -146,8 +156,23 @@ detect_platform() {
 			;;
 	esac
 
-	ASSET_NAME="aenode-${_dp_os}-${_dp_arch}"
 	TARGET_OS="${_dp_os}"
+	TARGET_ARCH="${_dp_arch}"
+}
+
+resolve_asset_name() {
+	_ran_tmp_dir="$1"
+
+	if [ "${RESOLVED_VERSION}" != "latest" ]; then
+		ASSET_NAME="aenode-${RESOLVED_VERSION}-${TARGET_OS}-${TARGET_ARCH}"
+		return 0
+	fi
+
+	ASSET_NAME="$(awk -v os="${TARGET_OS}" -v arch="${TARGET_ARCH}" '$2 ~ ("^aenode-.*-" os "-" arch "$") { print $2; exit }' "${_ran_tmp_dir}/checksums.txt")"
+	if [ -z "${ASSET_NAME}" ]; then
+		echo "Không tìm thấy asset phù hợp cho ${TARGET_OS}/${TARGET_ARCH} trong checksums.txt" >&2
+		exit 1
+	fi
 }
 
 download_url_for() {
@@ -352,6 +377,7 @@ main() {
 	trap cleanup EXIT
 
 	fetch_checksums_and_resolve_version "$(download_url_for "checksums.txt")" "${tmp_dir}/checksums.txt"
+	resolve_asset_name "${tmp_dir}"
 
 	if [ "${IS_UPDATE}" -eq 1 ] && [ "${FORCE}" != "1" ]; then
 		expected_bin="$(expected_checksum "${tmp_dir}" "${ASSET_NAME}")"
@@ -384,8 +410,10 @@ main() {
 
 	service_mode="none"
 	old_pid=""
+	old_version=""
 	backup_bin=""
 	if [ "${IS_UPDATE}" -eq 1 ]; then
+		old_version="$(get_installed_version "${INSTALL_DIR}/aenode")"
 		service_mode="$(detect_running_service "${INSTALL_DIR}")"
 	fi
 
@@ -472,7 +500,11 @@ main() {
 
 	echo ""
 	if [ "${IS_UPDATE}" -eq 1 ]; then
-		echo "Cập nhật hoàn tất (${RESOLVED_VERSION}) tại: ${INSTALL_DIR}"
+		if [ -n "${old_version}" ] && [ "${old_version}" != "${RESOLVED_VERSION}" ]; then
+			echo "Cập nhật hoàn tất (${old_version} -> ${RESOLVED_VERSION}) tại: ${INSTALL_DIR}"
+		else
+			echo "Cập nhật hoàn tất (${RESOLVED_VERSION}) tại: ${INSTALL_DIR}"
+		fi
 		if [ "${service_mode}" != "none" ]; then
 			echo "Service aenode đã được khởi động lại."
 		else

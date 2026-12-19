@@ -12,6 +12,9 @@ FROM --platform=$BUILDPLATFORM golang:alpine AS builder
 
 ARG TARGETOS=linux
 ARG TARGETARCH
+ARG VERSION=
+ARG COMMIT=
+ARG BUILD_DATE=
 
 WORKDIR /src
 RUN apk add --no-cache ca-certificates tzdata
@@ -21,7 +24,9 @@ RUN go mod download
 
 COPY . .
 COPY --from=web-builder /web/dist ./web/dist
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /bin/aenode ./cmd/server
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
+    -ldflags="-s -w -X github.com/kansoft-cloud/aenode/internal/version.Version=${VERSION} -X github.com/kansoft-cloud/aenode/internal/version.Commit=${COMMIT} -X github.com/kansoft-cloud/aenode/internal/version.BuildDate=${BUILD_DATE}" \
+    -o /bin/aenode ./cmd/server
 
 # Stage 3: Minimal runtime image (không chứa source code)
 FROM alpine:3.21

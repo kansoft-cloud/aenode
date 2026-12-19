@@ -69,29 +69,40 @@ func TestRecordAndEmitEvaluation_DeduplicatesStatefulChanges(t *testing.T) {
 		},
 	}
 
+	waitEvent := func(label string) RuleStatusEvent {
+		t.Helper()
+		select {
+		case ev := <-events:
+			return ev
+		case <-time.After(time.Second):
+			t.Fatalf("timed out waiting for %s event", label)
+			return RuleStatusEvent{}
+		}
+	}
+
 	engine.recordAndEmitEvaluation(rule, []bool{true}, nil, true, false)
+	first := waitEvent("initial")
+	if first.Status != "idle" || !first.AllMet {
+		t.Fatalf("unexpected first event: %+v", first)
+	}
+
 	engine.recordAndEmitEvaluation(rule, []bool{true}, nil, true, false) // unchanged, should NOT emit
 	engine.recordAndEmitEvaluation(rule, []bool{true}, nil, true, true)  // cooldownBlocked -> emit
+	second := waitEvent("cooldown")
+	if second.Status != "cooldown" {
+		t.Fatalf("expected second event status=cooldown, got %s", second.Status)
+	}
+
 	engine.recordAndEmitEvaluation(rule, []bool{false}, nil, false, false)
+	third := waitEvent("change")
+	if third.Status != "idle" || third.AllMet {
+		t.Fatalf("unexpected third event: %+v", third)
+	}
 
-	time.Sleep(30 * time.Millisecond)
-	close(events)
-
-	var got []RuleStatusEvent
-	for ev := range events {
-		got = append(got, ev)
-	}
-	if len(got) != 3 {
-		t.Fatalf("expected 3 events (initial, cooldown, change), got %d: %+v", len(got), got)
-	}
-	if got[0].Status != "idle" || !got[0].AllMet {
-		t.Fatalf("unexpected first event: %+v", got[0])
-	}
-	if got[1].Status != "cooldown" {
-		t.Fatalf("expected second event status=cooldown, got %s", got[1].Status)
-	}
-	if got[2].Status != "idle" || got[2].AllMet {
-		t.Fatalf("unexpected third event: %+v", got[2])
+	select {
+	case extra := <-events:
+		t.Fatalf("unexpected extra event: %+v", extra)
+	case <-time.After(30 * time.Millisecond):
 	}
 }
 

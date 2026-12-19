@@ -1,6 +1,10 @@
 DOCKER_USER ?= nakhoadocker
 TAG ?=
+VERSION := $(shell tr -d '[:space:]' < VERSION 2>/dev/null)
+COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null)
+BUILD_DATE := $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 IMAGE_TAG := $(if $(TAG),$(TAG),latest)
+DOCKER_BUILD_VERSION := $(if $(TAG),$(TAG),$(VERSION))
 PORT ?= 8080
 NODE_IMAGE ?= $(DOCKER_USER)/aenode
 TARGET ?=
@@ -16,7 +20,7 @@ help:
 	@echo "  make check         - Kiểm tra đầy đủ Go + Web (vet, test, lint, typecheck, build)"
 	@echo "  make build         - Build binary Node (TARGET=os/arch hoặc chọn tương tác)"
 	@echo "  make build-all     - Build binary Node cho tất cả kiến trúc"
-	@echo "  make release       - Kiểm tra & đẩy release lên GitHub (TAG=v..., tùy chọn FORCE=1)"
+	@echo "  make release       - Kiểm tra & đẩy release lên GitHub (TAG tùy chọn, mặc định từ VERSION, FORCE=1)"
 	@echo "  make clean         - Dọn output trong build/"
 	@echo "  make docker-build  - Build Docker image local"
 	@echo "  make docker-push   - Build multi-arch (amd64, arm64) & push lên Docker Hub"
@@ -48,10 +52,17 @@ clean:
 	rm -f build/aenode-* build/checksums.txt build/.env.example build/env.example
 
 docker-build:
-	docker build -t $(NODE_IMAGE):$(IMAGE_TAG) -f Dockerfile .
+	docker build \
+		--build-arg VERSION=$(DOCKER_BUILD_VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
+		-t $(NODE_IMAGE):$(IMAGE_TAG) -f Dockerfile .
 
 docker-push:
 	docker buildx build --platform linux/amd64,linux/arm64 \
+		--build-arg VERSION=$(DOCKER_BUILD_VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
 		-t $(NODE_IMAGE):$(IMAGE_TAG) \
 		$(if $(filter-out latest,$(IMAGE_TAG)),-t $(NODE_IMAGE):latest,) \
 		-f Dockerfile . --push

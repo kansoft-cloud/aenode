@@ -39,6 +39,7 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/platform/eventbus"
 	"github.com/kansoft-cloud/aenode/internal/platform/pki"
 	"github.com/kansoft-cloud/aenode/internal/platform/daemon"
+	"github.com/kansoft-cloud/aenode/internal/version"
 	transporthttp "github.com/kansoft-cloud/aenode/internal/transport/http"
 	transportmqtt "github.com/kansoft-cloud/aenode/internal/transport/mqtt"
 	"github.com/kansoft-cloud/aenode/internal/transport/tunnel"
@@ -72,6 +73,7 @@ func runServer() bool {
 
 	log.Info("starting node server",
 		"component", "main",
+		"version", version.Current(),
 		"port", cfg.Port,
 		"data_dir", cfg.DataDir,
 		"db_path", cfg.DBPath(),
@@ -347,16 +349,6 @@ func runServer() bool {
 	pointSvc.SetCommandDispatcher(mqttBroker)
 
 	// 12. Cloud Reverse Tunnel & Cloud Config Service
-	machineID, _ := database.GetSetting(db, "machine_id")
-	if machineID == "" {
-		if id, err := uuid.NewV7(); err == nil {
-			machineID = id.String()
-		} else {
-			machineID = uuid.NewString()
-		}
-		_ = database.SetSetting(db, "machine_id", machineID)
-	}
-
 	cloudURL := cfg.CloudURL
 	if cloudURL == "" && !cfg.CloudDisabled {
 		cloudURL, _ = database.GetSetting(db, "cloud_tunnel_url")
@@ -373,7 +365,7 @@ func runServer() bool {
 	tunnelClient := tunnel.NewClient(tunnel.Config{
 		CloudURL:  cloudURL,
 		ServerID:  cfg.ServerID,
-		MachineID: machineID,
+		MachineID: cfg.ServerID,
 		NodeName:  cfg.NodeName,
 		NodeToken: cloudToken,
 	}, nil, log)

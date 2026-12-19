@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/kansoft-cloud/aenode/internal/version"
 )
 
 const serviceName = "aenode"
@@ -19,6 +21,9 @@ func HandleCLI(args []string) (bool, error) {
 	switch args[0] {
 	case "-h", "--help", "help":
 		printUsage()
+		return true, nil
+	case "version", "-v", "--version":
+		fmt.Println(version.Info())
 		return true, nil
 	case "start":
 		return true, startService()
@@ -51,7 +56,8 @@ Commands:
   restart     Khởi động lại service
   status      Kiểm tra trạng thái service
   install     Tạo lại symlink/PATH cho aenode
-  uninstall   Dừng service, gỡ symlink/PATH và xóa cấu hình service`)
+  uninstall   Dừng service, gỡ symlink/PATH và xóa cấu hình service
+  version     Hiển thị phiên bản aenode`)
 }
 
 func resolveExe() (exePath string, exeDir string, err error) {

@@ -52,6 +52,9 @@ aenode
 
 **4. Truy cập:** **http://ae.local:8080** (`http://ae.local` nếu `PORT=80`).
 
+- **Tài khoản mặc định lần đầu:** `admin` / `Admin@123`.
+- Nên đổi mật khẩu sau khi đăng nhập, hoặc chỉnh `ADMIN_DEFAULT_USERNAME` và `ADMIN_DEFAULT_PASSWORD` trong `./aenode/.env` **trước lần khởi chạy đầu tiên** (khi DB đã tạo tài khoản admin rồi, sửa `ADMIN_DEFAULT_PASSWORD` trong `.env` sẽ không ghi đè mật khẩu cũ).
+
 ---
 
 ## Chi tiết lệnh CLI (`aenode`)
@@ -78,7 +81,8 @@ File `.env` và thư mục dữ liệu `data/` nằm ngay trong thư mục `aeno
 | `PORT` | `8080` | Port HTTP của Node. Đặt `80` để truy cập `http://ae.local` không cần `:8080` |
 | `DATA_DIR` | `data` | Thư mục lưu DB (`node.db`), `logs/`, `pki/`. Đường dẫn tương đối tính theo vị trí binary |
 | `JWT_SECRET` | *(chuỗi mẫu)* | Khóa ký JWT xác thực phiên đăng nhập; nên đổi thành chuỗi ngẫu nhiên bảo mật |
-| `ADMIN_DEFAULT_PASSWORD` | `admin123` | Mật khẩu tài khoản admin khởi tạo lần đầu khi chưa có DB |
+| `ADMIN_DEFAULT_USERNAME` | `admin` | Tên đăng nhập tài khoản admin khởi tạo lần đầu khi chưa có DB |
+| `ADMIN_DEFAULT_PASSWORD` | `Admin@123` | Mật khẩu tài khoản admin khởi tạo lần đầu khi chưa có DB |
 | `LOG_RETENTION_DAYS` | `30` | Số ngày lưu giữ file log trước khi tự dọn |
 | `NODE_NAME` | `Automation Engine` | Tên hiển thị của Node trong LAN và giao diện (để trống tự lấy `Automation Engine (<hostname>)`) |
 | `SERVER_ID` | *(tự sinh)* | Mã định danh duy nhất của Node; để trống sẽ tự sinh theo máy/DB |

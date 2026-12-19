@@ -53,7 +53,7 @@ func Load() *Config {
 	if adminUser == "" {
 		adminUser = "admin"
 	}
-	adminPass := getEnv("ADMIN_DEFAULT_PASSWORD", "admin123")
+	adminPass := getEnv("ADMIN_DEFAULT_PASSWORD", "Admin@123")
 
 	retentionDays, err := strconv.Atoi(getEnv("LOG_RETENTION_DAYS", "30"))
 	if err != nil || retentionDays <= 0 {

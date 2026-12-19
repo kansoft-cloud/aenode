@@ -22,8 +22,8 @@ func TestRunMigrations_FreshDatabase(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
 		t.Fatalf("read user_version: %v", err)
 	}
-	if version != 27 {
-		t.Errorf("expected user_version 27, got %d", version)
+	if version != 5 {
+		t.Errorf("expected user_version 5, got %d", version)
 	}
 
 	// Verify trigger and cleanup on delete
@@ -97,8 +97,8 @@ func TestRunMigrations_ExistingDatabase(t *testing.T) {
 	}
 	defer db.Close()
 
-	// Simulate an existing database already at version 27
-	if _, err := db.Exec("PRAGMA user_version = 27;"); err != nil {
+	// Simulate an existing database already at version 5
+	if _, err := db.Exec("PRAGMA user_version = 5;"); err != nil {
 		t.Fatalf("set user_version: %v", err)
 	}
 
@@ -110,7 +110,23 @@ func TestRunMigrations_ExistingDatabase(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
 		t.Fatalf("read user_version: %v", err)
 	}
-	if version != 27 {
-		t.Errorf("expected user_version to remain 27, got %d", version)
+	if version != 5 {
+		t.Errorf("expected user_version to remain 5, got %d", version)
+	}
+}
+
+func TestRunMigrations_NewerVersionFails(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer db.Close()
+
+	if _, err := db.Exec("PRAGMA user_version = 27;"); err != nil {
+		t.Fatalf("set user_version: %v", err)
+	}
+
+	if err := RunMigrations(db); err == nil {
+		t.Fatal("expected error when database user_version is newer than latest migration, got nil")
 	}
 }

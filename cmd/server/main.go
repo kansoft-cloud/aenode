@@ -347,16 +347,6 @@ func runServer() bool {
 	pointSvc.SetCommandDispatcher(mqttBroker)
 
 	// 12. Cloud Reverse Tunnel & Cloud Config Service
-	machineID, _ := database.GetSetting(db, "machine_id")
-	if machineID == "" {
-		if id, err := uuid.NewV7(); err == nil {
-			machineID = id.String()
-		} else {
-			machineID = uuid.NewString()
-		}
-		_ = database.SetSetting(db, "machine_id", machineID)
-	}
-
 	cloudURL := cfg.CloudURL
 	if cloudURL == "" && !cfg.CloudDisabled {
 		cloudURL, _ = database.GetSetting(db, "cloud_tunnel_url")
@@ -373,7 +363,7 @@ func runServer() bool {
 	tunnelClient := tunnel.NewClient(tunnel.Config{
 		CloudURL:  cloudURL,
 		ServerID:  cfg.ServerID,
-		MachineID: machineID,
+		MachineID: cfg.ServerID,
 		NodeName:  cfg.NodeName,
 		NodeToken: cloudToken,
 	}, nil, log)

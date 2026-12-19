@@ -51,6 +51,13 @@ func RunMigrations(db *sql.DB) error {
 		return migrations[i].version < migrations[j].version
 	})
 
+	if len(migrations) > 0 {
+		latestVersion := migrations[len(migrations)-1].version
+		if currentVersion > latestVersion {
+			return fmt.Errorf("database user_version %d is newer than latest migration %d; reset or recreate the database", currentVersion, latestVersion)
+		}
+	}
+
 	for _, m := range migrations {
 		if m.version <= currentVersion {
 			continue

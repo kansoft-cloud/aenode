@@ -9,8 +9,16 @@ Bộ cài đặt chính thức cho **Automation Engine Node** (macOS, Linux, Win
 macOS / Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | sh
 ```
+
+Alpine Linux (mặc định dùng `wget`):
+
+```sh
+wget -qO- https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | sh
+```
+
+*(Nếu Alpine tối giản chưa có chứng chỉ HTTPS, chạy `apk add --no-cache ca-certificates` trước.)*
 
 Windows (PowerShell):
 
@@ -101,7 +109,7 @@ Chạy lại lệnh cài đặt ở **Bước 1**. Trên macOS / Linux, bộ cà
 - **macOS / Linux:**
 
 ```bash
-AE_VERSION=v1.0.0 curl -fsSL https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | AE_VERSION=v1.0.0 bash
+AE_VERSION=v1.0.0 curl -fsSL https://raw.githubusercontent.com/kansoft-cloud/aenode/main/install.sh | AE_VERSION=v1.0.0 sh
 ```
 
 - **Windows (PowerShell):**

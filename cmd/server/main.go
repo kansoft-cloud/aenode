@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/kansoft-cloud/aenode/internal/config"
 	"github.com/kansoft-cloud/aenode/internal/database"

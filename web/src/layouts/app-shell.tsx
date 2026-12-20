@@ -208,12 +208,42 @@ export function AppShell() {
           <SidebarHeader className="h-14 justify-center border-b">
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" asChild tooltip={t.appName}>
+                <SidebarMenuButton
+                  size="lg"
+                  asChild
+                  tooltip={nodeVersion ? `${t.appName} · ${nodeVersion.version}` : t.appName}
+                >
                   <NavLink to="/">
                     <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                       <Cpu className="size-4" />
                     </div>
-                    <span className="truncate font-semibold">{t.appName}</span>
+                    <div className="grid min-w-0 flex-1 text-left leading-tight">
+                      <span className="truncate font-semibold">{t.appName}</span>
+                      {nodeVersion &&
+                        (nodeVersion.commit || nodeVersion.build_date ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="w-fit max-w-full truncate text-[11px] text-muted-foreground tabular-nums">
+                                {nodeVersion.version}
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                              <div className="flex flex-col gap-0.5 text-[11px]">
+                                {nodeVersion.commit && (
+                                  <span>commit: {nodeVersion.commit}</span>
+                                )}
+                                {nodeVersion.build_date && (
+                                  <span>built: {nodeVersion.build_date}</span>
+                                )}
+                              </div>
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          <span className="truncate text-[11px] text-muted-foreground tabular-nums">
+                            {nodeVersion.version}
+                          </span>
+                        ))}
+                    </div>
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -326,29 +356,6 @@ export function AppShell() {
                 </Popover>
               </SidebarMenuItem>
             </SidebarMenu>
-            {nodeVersion && (
-              <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
-                {nodeVersion.commit || nodeVersion.build_date ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-block cursor-default text-[11px] text-muted-foreground tabular-nums">
-                        {nodeVersion.version}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      <div className="flex flex-col gap-0.5 text-[11px]">
-                        {nodeVersion.commit && <span>commit: {nodeVersion.commit}</span>}
-                        {nodeVersion.build_date && <span>built: {nodeVersion.build_date}</span>}
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                ) : (
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                    {nodeVersion.version}
-                  </span>
-                )}
-              </div>
-            )}
           </SidebarFooter>
 
           <SidebarRail />
@@ -360,10 +367,17 @@ export function AppShell() {
             <div className="flex items-center gap-2">
               <SidebarTrigger className="hidden md:inline-flex" />
               <div className="flex items-center gap-2 md:hidden">
-                <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Cpu className="size-4" />
                 </div>
-                <span className="text-sm font-semibold">{t.appName}</span>
+                <div className="grid min-w-0 leading-tight">
+                  <span className="truncate text-sm font-semibold">{t.appName}</span>
+                  {nodeVersion && (
+                    <span className="truncate text-[11px] text-muted-foreground tabular-nums">
+                      {nodeVersion.version}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

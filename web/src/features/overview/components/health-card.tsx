@@ -1,8 +1,8 @@
-import { ArrowDown, ArrowUp, ChevronRight, Cpu, HardDrive, MemoryStick, Network } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronRight, Cpu, Database, HardDrive, MemoryStick, Network } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/i18n"
 import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
-import { formatBytes, formatRate, formatUptime } from "@/shared/lib/format"
+import { formatBytes, formatBytesMinKB, formatRate, formatUptime } from "@/shared/lib/format"
 import type { OverviewHealth } from "../types"
 
 interface HealthCardProps {
@@ -99,8 +99,8 @@ export function HealthCard({
         </button>
 
         {/* Right (Desktop): Inline Hardware Metrics */}
-        <div className="hidden grid-cols-4 gap-3 border-l pl-6 lg:grid">
-          <div className="min-w-[110px] space-y-1">
+        <div className="hidden grid-cols-5 gap-3 border-l pl-6 lg:grid">
+          <div className="min-w-[85px] space-y-1">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Cpu className="size-3.5" />
               <span>{t.overview.hardware.cpu}</span>
@@ -110,7 +110,7 @@ export function HealthCard({
             </p>
           </div>
 
-          <div className="min-w-[125px] space-y-1">
+          <div className="min-w-[110px] space-y-1">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <MemoryStick className="size-3.5" />
               <span>{t.overview.hardware.memory}</span>
@@ -124,7 +124,7 @@ export function HealthCard({
             </p>
           </div>
 
-          <div className="min-w-[125px] space-y-1">
+          <div className="min-w-[110px] space-y-1">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <HardDrive className="size-3.5" />
               <span>{t.overview.hardware.disk}</span>
@@ -138,7 +138,20 @@ export function HealthCard({
             </p>
           </div>
 
-          <div className="min-w-[130px] space-y-1">
+          <div className="min-w-[110px] space-y-1">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Database className="size-3.5" />
+              <span>{t.overview.hardware.database}</span>
+            </div>
+            <p className="text-base font-semibold tabular-nums">
+              {formatBytesMinKB(health.db_size_bytes)}
+            </p>
+            <p className="text-[11px] text-muted-foreground tabular-nums">
+              ~{formatBytesMinKB(health.db_estimated_gzip_bytes)} (.gz)
+            </p>
+          </div>
+
+          <div className="min-w-[110px] space-y-1">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Network className="size-3.5" />
               <span>{t.overview.hardware.network}</span>

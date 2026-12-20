@@ -298,7 +298,7 @@ func runServer() bool {
 	wsHandler := transportws.NewHandler(wsHub, cfg.JWTSecret, userRepo)
 
 	// 10b. System Metrics & Health Monitoring
-	metricsCollector := sysmetrics.NewCollector(cfg.DataDir)
+	metricsCollector := sysmetrics.NewCollector(cfg.DataDir, cfg.DBPath())
 	metricsEvaluator := sysmetrics.NewEvaluator()
 	metricsSvc := sysmetrics.NewService(metricsCollector, metricsEvaluator, bus, wsHub, log)
 	wsHub.SetSnapshotProvider(transportws.NewSnapshotProvider(metricsSvc, controllerRepo, pointStore, controllerTelemetryStore))

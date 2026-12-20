@@ -14,6 +14,8 @@ type OverviewHealth struct {
 	DiskTotalBytes       uint64  `json:"disk_total_bytes"`
 	NetworkRxBytesPerSec float64 `json:"network_rx_bytes_sec"`
 	NetworkTxBytesPerSec float64 `json:"network_tx_bytes_sec"`
+	DBSizeBytes          uint64  `json:"db_size_bytes"`
+	DBEstimatedGzipBytes uint64  `json:"db_estimated_gzip_bytes"`
 }
 
 // KPIItem đếm số lượng active (hoặc online) trên tổng số.

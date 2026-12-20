@@ -217,6 +217,7 @@
       "cpu": "CPU",
       "memory": "RAM",
       "disk": "Ổ đĩa",
+      "database": "Database",
       "network": "Mạng",
       "rx": "Nhận",
       "tx": "Gửi",

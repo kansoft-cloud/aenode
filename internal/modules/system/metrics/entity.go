@@ -36,6 +36,12 @@ type SystemInfoMetrics struct {
 	UptimeSec int64 `json:"uptime_sec"`
 }
 
+// DatabaseMetrics chứa dung lượng file DB (kèm WAL) và ước lượng sau khi nén .gz.
+type DatabaseMetrics struct {
+	SizeBytes          uint64 `json:"size_bytes"`
+	EstimatedGzipBytes uint64 `json:"estimated_gzip_bytes"`
+}
+
 // Snapshot chứa toàn bộ chỉ số giám sát phục vụ API và WebSocket.
 type Snapshot struct {
 	GeneratedAt string            `json:"generated_at"`
@@ -45,4 +51,5 @@ type Snapshot struct {
 	Disk        DiskMetrics       `json:"disk"`
 	Network     NetworkMetrics    `json:"network"`
 	System      SystemInfoMetrics `json:"system"`
+	Database    DatabaseMetrics   `json:"database"`
 }

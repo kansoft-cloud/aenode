@@ -217,6 +217,7 @@
       "cpu": "CPU",
       "memory": "Memory",
       "disk": "Disk",
+      "database": "Database",
       "network": "Network",
       "rx": "Down",
       "tx": "Up",

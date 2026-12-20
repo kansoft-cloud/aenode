@@ -124,6 +124,10 @@ func TestOverviewService_GetOverview(t *testing.T) {
 				RxBytesPerSec: 1024,
 				TxBytesPerSec: 2048,
 			},
+			Database: sysmetrics.DatabaseMetrics{
+				SizeBytes:          4200000,
+				EstimatedGzipBytes: 1100000,
+			},
 		},
 	}
 
@@ -136,6 +140,9 @@ func TestOverviewService_GetOverview(t *testing.T) {
 	// Verify Health
 	if data.Health.Score != 95 || data.Health.Status != "good" || data.Health.UptimeSec != 3600 {
 		t.Errorf("unexpected health data: %+v", data.Health)
+	}
+	if data.Health.DBSizeBytes != 4200000 || data.Health.DBEstimatedGzipBytes != 1100000 {
+		t.Errorf("unexpected db size metrics: %+v", data.Health)
 	}
 
 	// Verify KPIs

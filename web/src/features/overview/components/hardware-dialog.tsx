@@ -1,6 +1,6 @@
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
-import { formatBytes, formatRate, formatUptime } from "@/shared/lib/format"
+import { formatBytes, formatBytesMinKB, formatRate, formatUptime } from "@/shared/lib/format"
 import type { OverviewHealth } from "../types"
 
 interface HardwareDialogProps {
@@ -80,6 +80,18 @@ export function HardwareDialog({ open, health, onClose }: HardwareDialogProps) {
         </div>
 
         <div className="flex items-center justify-between border-t pt-3">
+          <span className="text-muted-foreground">
+            {t.overview.hardware.database}
+          </span>
+          <span className="text-xs font-medium tabular-nums">
+            {formatBytesMinKB(health.db_size_bytes)}{" "}
+            <span className="text-muted-foreground">
+              (~{formatBytesMinKB(health.db_estimated_gzip_bytes)} .gz)
+            </span>
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between">
           <span className="text-muted-foreground">
             {t.overview.hardware.network}
           </span>

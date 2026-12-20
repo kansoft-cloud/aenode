@@ -28,6 +28,7 @@ interface MetricsSnapshotPayload {
   disk?: { used_bytes?: number; total_bytes?: number; percent?: number }
   network?: { rx_bytes_per_sec?: number; tx_bytes_per_sec?: number }
   system?: { uptime_sec?: number }
+  database?: { size_bytes?: number; estimated_gzip_bytes?: number }
 }
 
 function mapSnapshotToHealth(
@@ -49,6 +50,9 @@ function mapSnapshotToHealth(
       snap.network?.rx_bytes_per_sec ?? prev.network_rx_bytes_sec,
     network_tx_bytes_sec:
       snap.network?.tx_bytes_per_sec ?? prev.network_tx_bytes_sec,
+    db_size_bytes: snap.database?.size_bytes ?? prev.db_size_bytes,
+    db_estimated_gzip_bytes:
+      snap.database?.estimated_gzip_bytes ?? prev.db_estimated_gzip_bytes,
   }
 }
 
@@ -66,6 +70,8 @@ const EMPTY_DATA: OverviewData = {
     disk_total_bytes: 0,
     network_rx_bytes_sec: 0,
     network_tx_bytes_sec: 0,
+    db_size_bytes: 0,
+    db_estimated_gzip_bytes: 0,
   },
   kpis: {
     controllers: { active: 0, total: 0 },

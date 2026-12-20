@@ -52,6 +52,8 @@ func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 			DiskTotalBytes:       snap.Disk.TotalBytes,
 			NetworkRxBytesPerSec: float64(snap.Network.RxBytesPerSec),
 			NetworkTxBytesPerSec: float64(snap.Network.TxBytesPerSec),
+			DBSizeBytes:          snap.Database.SizeBytes,
+			DBEstimatedGzipBytes: snap.Database.EstimatedGzipBytes,
 		}
 	}
 

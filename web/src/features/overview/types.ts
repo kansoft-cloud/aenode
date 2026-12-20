@@ -11,6 +11,8 @@ export interface OverviewHealth {
   disk_total_bytes: number
   network_rx_bytes_sec: number
   network_tx_bytes_sec: number
+  db_size_bytes: number
+  db_estimated_gzip_bytes: number
 }
 
 export interface KPIItem {

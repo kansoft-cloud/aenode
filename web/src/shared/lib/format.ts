@@ -20,6 +20,20 @@ export function formatBytes(bytes: number): string {
   return `${value >= 10 || idx === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[idx]}`
 }
 
+export function formatBytesMinKB(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB"
+  const kb = bytes / 1024
+  if (kb < 0.1) return "< 0.1 KB"
+  if (kb < 1) return `${kb.toFixed(1)} KB`
+  const units = ["KB", "MB", "GB", "TB"]
+  const idx = Math.min(
+    Math.floor(Math.log(kb) / Math.log(1024)),
+    units.length - 1
+  )
+  const value = kb / 1024 ** idx
+  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[idx]}`
+}
+
 export function formatRate(bytesPerSec: number): string {
   return `${formatBytes(bytesPerSec)}/s`
 }

@@ -51,3 +51,32 @@
     animation: none;
   }
 }
+
+/* Native app feel (enabled only in production via data-app-native="true") */
+html[data-app-native="true"],
+html[data-app-native="true"] body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html[data-app-native="true"] a,
+html[data-app-native="true"] img,
+html[data-app-native="true"] svg {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+html[data-app-native="true"] input,
+html[data-app-native="true"] textarea,
+html[data-app-native="true"] [contenteditable=""],
+html[data-app-native="true"] [contenteditable="true"],
+html[data-app-native="true"] pre,
+html[data-app-native="true"] code {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}

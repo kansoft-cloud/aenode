@@ -72,6 +72,32 @@ export function formatDateTimeFull(iso: string, locale: string): string {
   }).format(date)
 }
 
+export function formatRelativeTime(
+  iso: string,
+  locale: string,
+  nowMs = Date.now()
+): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ""
+  const diffSec = Math.max(0, Math.floor((nowMs - date.getTime()) / 1000))
+  const isVi = locale === "vi"
+
+  if (diffSec < 60) return isVi ? "Vừa xong" : "Just now"
+  if (diffSec < 3600) {
+    const mins = Math.floor(diffSec / 60)
+    return isVi ? `${mins} phút trước` : `${mins}m ago`
+  }
+  if (diffSec < 86400) {
+    const hours = Math.floor(diffSec / 3600)
+    return isVi ? `${hours} giờ trước` : `${hours}h ago`
+  }
+  if (diffSec < 7 * 86400) {
+    const days = Math.floor(diffSec / 86400)
+    return isVi ? `${days} ngày trước` : `${days}d ago`
+  }
+  return formatDateTimeShort(iso, locale)
+}
+
 function formatCentis(centis: number, locale: string, fixed: boolean): string {
   const whole = Math.floor(centis / 100)
   const frac = String(centis % 100).padStart(2, "0")

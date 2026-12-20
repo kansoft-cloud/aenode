@@ -92,7 +92,7 @@ export function SettingsProfilePage() {
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
         <Avatar size="lg">
-          <AvatarFallback className="bg-emerald-500/15 font-semibold text-emerald-600 dark:text-emerald-400">
+          <AvatarFallback className="bg-primary/12 font-semibold text-primary">
             {avatarInitial}
           </AvatarFallback>
         </Avatar>

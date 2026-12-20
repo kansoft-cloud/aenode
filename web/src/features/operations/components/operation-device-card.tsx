@@ -87,7 +87,7 @@ export function OperationDeviceCard({
       className={cn(
         "cursor-pointer justify-between transition-colors hover:bg-muted/30",
         isAlarm && "border-destructive/50 bg-destructive/[0.04]",
-        !isAlarm && isActive && "border-emerald-500/40 bg-emerald-500/[0.04]",
+        !isAlarm && isActive && "border-emerald-600/45 bg-emerald-600/[0.05] dark:border-emerald-500/40 dark:bg-emerald-500/[0.04]",
         !device.is_online && "opacity-75"
       )}
     >

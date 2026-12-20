@@ -106,11 +106,11 @@ export function ControllerIOPointCard({
       }
       className={cn(
         "group/io flex flex-col justify-between gap-2.5 rounded-lg border border-border/60 bg-muted/40 p-3 transition-colors",
-        onEdit && "cursor-pointer hover:border-emerald-500/40 hover:bg-muted/65"
+        onEdit && "cursor-pointer hover:border-primary/45 hover:bg-muted/65"
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
           <RoleIcon className="size-4" />
         </div>
 
@@ -419,7 +419,7 @@ export function ControllerIOPointReorderCard({
         className
       )}
     >
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
         <RoleIcon className="size-4" />
       </div>
 

@@ -4,20 +4,20 @@ import { cn } from "@/lib/utils"
 export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral"
 
 const TONE_DOT: Record<StatusTone, string> = {
-  success: "bg-emerald-500",
+  success: "bg-emerald-600 dark:bg-emerald-500",
   warning: "bg-amber-500",
   danger: "bg-destructive",
-  info: "bg-sky-500",
+  info: "bg-sky-600 dark:bg-sky-500",
   neutral: "bg-muted-foreground/60",
 }
 
 const TONE_STYLE: Record<StatusTone, string> = {
   success:
-    "border-transparent bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+    "border-transparent bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
   warning:
     "border-transparent bg-amber-500/12 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
   danger: "",
-  info: "border-transparent bg-sky-500/12 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400",
+  info: "border-transparent bg-sky-600/15 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400",
   neutral: "text-muted-foreground",
 }
 

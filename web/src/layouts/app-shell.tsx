@@ -227,7 +227,7 @@ export function AppShell() {
                   tooltip={nodeVersion ? `${t.appName} · ${nodeVersion.version}` : t.appName}
                 >
                   <NavLink to="/">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
                       <Cpu className="size-4" />
                     </div>
                     <div className="grid min-w-0 flex-1 text-left leading-tight">
@@ -282,7 +282,7 @@ export function AppShell() {
                             asChild
                             isActive={active}
                             tooltip={item.label}
-                            className="data-active:bg-emerald-500/12 data-active:text-emerald-700 dark:data-active:bg-emerald-500/15 dark:data-active:text-emerald-400"
+                            className="data-active:bg-primary/12 data-active:text-primary"
                           >
                             <NavLink to={item.to} end={item.end}>
                               <Icon />
@@ -313,7 +313,7 @@ export function AppShell() {
                       tooltip={user?.display_name || user?.username || t.settings.tabs.account}
                     >
                       <Avatar>
-                        <AvatarFallback className="bg-emerald-500/15 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        <AvatarFallback className="bg-primary/12 text-xs font-semibold text-primary">
                           {(user?.display_name || user?.username || "U")
                             .slice(0, 1)
                             .toUpperCase()}
@@ -377,11 +377,11 @@ export function AppShell() {
 
         {/* Main Content Area: only <main> scrolls */}
         <SidebarInset className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-6">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 md:px-6">
             <div className="flex items-center gap-2">
               <SidebarTrigger className="hidden md:inline-flex" />
               <div className="flex items-center gap-2 md:hidden">
-                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
                   <Cpu className="size-4" />
                 </div>
                 <div className="grid min-w-0 leading-tight">
@@ -402,7 +402,7 @@ export function AppShell() {
           </header>
 
           <main className="min-h-0 flex-1 overflow-y-auto">
-            <div className="w-full px-4 pt-4 pb-24 md:px-6 md:py-6">
+            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-24 md:px-6 md:py-6">
               <Outlet />
             </div>
           </main>
@@ -411,7 +411,7 @@ export function AppShell() {
         {/* Mobile Bottom Tab Bar (4 primary + More) */}
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t bg-background/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {mobilePrimary.map((item) => {
             const Icon = item.icon
@@ -422,7 +422,7 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   `flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-                    isActive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+                    isActive ? "text-primary" : "text-muted-foreground"
                   }`
                 }
               >
@@ -443,7 +443,7 @@ export function AppShell() {
             type="button"
             onClick={() => setMoreOpen(true)}
             className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-              isMoreActive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+              isMoreActive ? "text-primary" : "text-muted-foreground"
             }`}
           >
             <MoreHorizontal className="size-5" />
@@ -471,7 +471,7 @@ export function AppShell() {
                     navigate(item.to)
                   }}
                   className={`flex w-full items-center justify-between py-3.5 text-left text-sm font-medium ${
-                    active ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
+                    active ? "text-primary" : "text-foreground"
                   }`}
                 >
                   <span className="flex items-center gap-3">

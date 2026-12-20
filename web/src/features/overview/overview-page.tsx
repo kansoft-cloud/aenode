@@ -11,6 +11,7 @@ import { useI18n } from "@/i18n"
 import { isAbortError } from "@/shared/lib/api-client"
 import { useWsStatus, useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
 import { Chart24h } from "./components/chart-24h"
+import { HardwareCard } from "./components/hardware-card"
 import { HardwareDialog } from "./components/hardware-dialog"
 import { HealthCard } from "./components/health-card"
 import { KpiGrid } from "./components/kpi-grid"
@@ -215,7 +216,7 @@ export function OverviewPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold tracking-tight lg:text-2xl">
+        <h1 className="text-xl font-bold tracking-tight">
           {t.overview.title}
         </h1>
         <Button
@@ -267,12 +268,19 @@ export function OverviewPage() {
             </Alert>
           )}
 
-          {/* Row 1: Health Card (inline hardware on desktop, tap dialog on mobile) */}
-          <HealthCard
-            userName={displayName}
-            health={data.health}
-            onOpenDetails={() => setHardwareOpen(true)}
-          />
+          {/* Row 1: Health Summary + Hardware Resources (stacked mobile, 5/7 split desktop) */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+            <div className="lg:col-span-5">
+              <HealthCard
+                userName={displayName}
+                health={data.health}
+                onOpenDetails={() => setHardwareOpen(true)}
+              />
+            </div>
+            <div className="hidden lg:col-span-7 lg:block">
+              <HardwareCard health={data.health} />
+            </div>
+          </div>
 
           {/* Row 2: 4 KPI Cards (2x2 mobile, 4-across desktop) */}
           <KpiGrid kpis={data.kpis} />

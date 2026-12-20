@@ -143,7 +143,7 @@ export function ControllerFirmwareDialog({
 
             {file ? (
               <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/12 text-primary">
                   <FileCode2 className="size-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -173,8 +173,8 @@ export function ControllerFirmwareDialog({
                 className={cn(
                   "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center transition-colors",
                   dragging
-                    ? "border-emerald-500 bg-emerald-500/5"
-                    : "border-border hover:border-emerald-500/50 hover:bg-muted/30",
+                    ? "border-primary bg-primary/8"
+                    : "border-border hover:border-primary/55 hover:bg-muted/30",
                   fileError && "border-destructive",
                   uploading && "pointer-events-none opacity-60"
                 )}

@@ -104,7 +104,7 @@ export function SceneCard({
         reorderMode
           ? "cursor-grab select-none active:cursor-grabbing"
           : "cursor-pointer hover:bg-muted/30",
-        scene.is_running && !scene.is_paused && "border-emerald-500/40",
+        scene.is_running && !scene.is_paused && "border-emerald-600/45 dark:border-emerald-500/40",
         isDragging && "opacity-40",
         className
       )}
@@ -129,7 +129,7 @@ export function SceneCard({
           <div
             className={cn(
               "flex h-16 items-center gap-3 rounded-lg px-3 py-2.5",
-              scene.is_paused ? "bg-amber-500/8" : "bg-emerald-500/8"
+              scene.is_paused ? "bg-amber-500/8" : "bg-emerald-600/10 dark:bg-emerald-500/8"
             )}
           >
             {activeAction && (
@@ -138,7 +138,7 @@ export function SceneCard({
                   "relative flex size-11 shrink-0 items-center justify-center rounded-lg",
                   scene.is_paused
                     ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                    : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                    : "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
                 )}
               >
                 {scene.is_running && !scene.is_paused && (
@@ -169,7 +169,7 @@ export function SceneCard({
                   <span
                     className={cn(
                       "text-xs font-semibold tabular-nums",
-                      scene.is_paused ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+                      scene.is_paused ? "text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"
                     )}
                   >
                     {activeStepIdx + 1}/{totalSteps}
@@ -180,13 +180,13 @@ export function SceneCard({
               <div
                 className={cn(
                   "mb-0.5 h-1.5 w-full overflow-hidden rounded-full",
-                  scene.is_paused ? "bg-amber-500/20" : "bg-emerald-500/20"
+                  scene.is_paused ? "bg-amber-500/20" : "bg-emerald-600/20 dark:bg-emerald-500/20"
                 )}
               >
                 <div
                   className={cn(
                     "h-full rounded-full transition-all",
-                    scene.is_paused ? "bg-amber-500" : "bg-emerald-500"
+                    scene.is_paused ? "bg-amber-500" : "bg-emerald-600 dark:bg-emerald-500"
                   )}
                   style={{ width: `${progressPct}%` }}
                 />
@@ -194,10 +194,10 @@ export function SceneCard({
             </div>
           </div>
         ) : (
-          <div className="flex h-16 items-center gap-3 rounded-lg bg-emerald-500/8 px-3 py-2.5">
+          <div className="flex h-16 items-center gap-3 rounded-lg bg-emerald-600/10 px-3 py-2.5 dark:bg-emerald-500/8">
             <div
               className={cn(
-                "flex size-11 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 font-bold text-emerald-600 tabular-nums dark:text-emerald-400",
+                "flex size-11 shrink-0 items-center justify-center rounded-lg bg-emerald-600/15 font-bold text-emerald-700 tabular-nums dark:bg-emerald-500/15 dark:text-emerald-400",
                 countTextSize(totalSteps)
               )}
             >
@@ -221,7 +221,7 @@ export function SceneCard({
               </div>
               <SingleLineBadges
                 items={scene.actions.map((a) => ({
-                  icon: <ActionIcon type={a.type} className="text-emerald-600 dark:text-emerald-400" />,
+                  icon: <ActionIcon type={a.type} className="text-emerald-700 dark:text-emerald-400" />,
                   label: formatActionSummary(a, t),
                 }))}
               />

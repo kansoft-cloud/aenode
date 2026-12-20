@@ -114,7 +114,7 @@ export function CloudPanel() {
             <div
               className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
                 cloud?.is_connected
-                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                  ? "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
                   : "bg-muted text-muted-foreground"
               }`}
             >
@@ -158,7 +158,7 @@ export function CloudPanel() {
                     onClick={() => void handleCopyPublicUrl()}
                   >
                     {copied ? (
-                      <Check className="text-emerald-600 dark:text-emerald-400" />
+                      <Check className="text-emerald-700 dark:text-emerald-400" />
                     ) : (
                       <Copy className="text-muted-foreground" />
                     )}

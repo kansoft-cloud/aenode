@@ -182,22 +182,45 @@ export function FormDetailSkeleton({
 export function OverviewSkeleton() {
   return (
     <div className="space-y-4 lg:space-y-5">
-      <Card>
-        <CardContent className="flex h-36 flex-col justify-between gap-3 py-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-44" />
-              <Skeleton className="h-3.5 w-64" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+        <Card className="lg:col-span-5">
+          <CardContent className="flex h-36 flex-col justify-between gap-3 py-4">
+            <div className="flex items-center gap-4">
+              <Skeleton className="size-16 shrink-0 rounded-full" />
+              <div className="flex-1 space-y-1.5">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-5 w-36" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+              </div>
             </div>
-            <Skeleton className="h-10 w-24 rounded-lg" />
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 w-full rounded-md" />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+            <div className="flex items-center justify-between border-t pt-2.5">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-3.5 w-16" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="hidden lg:col-span-7 lg:block">
+          <CardContent className="flex h-36 flex-col justify-between gap-3 py-4">
+            <Skeleton className="h-3.5 w-36" />
+            <div className="grid grid-cols-3 gap-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <Skeleton className="size-14 shrink-0 rounded-full" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-4 w-12" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between border-t pt-2.5">
+              <Skeleton className="h-3.5 w-36" />
+              <Skeleton className="h-3.5 w-36" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
@@ -216,7 +239,7 @@ export function OverviewSkeleton() {
             <Skeleton className="h-5 w-40" />
           </CardHeader>
           <CardContent>
-            <Skeleton className="h-64 w-full rounded-lg" />
+            <Skeleton className="h-56 w-full rounded-lg" />
           </CardContent>
         </Card>
         <Card className="lg:col-span-5">
@@ -224,7 +247,7 @@ export function OverviewSkeleton() {
             <Skeleton className="h-5 w-36" />
           </CardHeader>
           <CardContent>
-            <ListRowsSkeleton count={4} compact />
+            <ListRowsSkeleton count={6} compact />
           </CardContent>
         </Card>
       </div>

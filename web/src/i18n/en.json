@@ -243,7 +243,13 @@
       "viewAll": "View all",
       "empty": "No recent activities.",
       "success": "Success",
-      "failure": "Failed"
+      "failure": "Failed",
+      "sources": {
+        "rule": "Rule",
+        "scene": "Scene",
+        "manual": "Manual",
+        "system": "System"
+      }
     },
     "alertBanner": "{count} active alert(s) or device issues detected"
   },

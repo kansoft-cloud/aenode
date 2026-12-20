@@ -262,7 +262,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                         <AvatarFallback
                           className={
                             isActive
-                              ? "bg-emerald-500/12 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                              ? "bg-emerald-600/15 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
                               : "bg-muted font-semibold text-muted-foreground"
                           }
                         >

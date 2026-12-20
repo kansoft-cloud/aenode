@@ -365,11 +365,11 @@ export function LanPairingDialog({
       {step === "connecting" && (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           {isActive ? (
-            <CheckCircle2 className="size-10 text-emerald-500" />
+            <CheckCircle2 className="size-10 text-emerald-600 dark:text-emerald-400" />
           ) : isFailed ? (
             <AlertCircle className="size-10 text-destructive" />
           ) : (
-            <Spinner className="size-8 text-emerald-600 dark:text-emerald-400" />
+            <Spinner className="size-8 text-primary" />
           )}
           <div className="flex flex-col gap-1">
             <p className="font-mono text-sm font-semibold">{selected?.device_id}</p>

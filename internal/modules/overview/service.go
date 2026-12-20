@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	sysmetrics "github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
@@ -33,7 +34,7 @@ func NewService(db *sql.DB, metricsSvc MetricsProvider) *Service {
 func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 	data := &OverviewData{
 		Chart24h:         make([]OverviewChartPoint, 0, 24),
-		RecentActivities: make([]OverviewRecentActivity, 0, 4),
+		RecentActivities: make([]OverviewRecentActivity, 0, 6),
 	}
 
 	// 1. Health & Hardware Resources
@@ -71,7 +72,7 @@ func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 	}
 	data.Chart24h = chartPoints
 
-	// 4. Recent Activities (Top 4)
+	// 4. Recent Activities (Top 6)
 	recent, err := s.queryRecentActivities(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("query overview recent activities: %w", err)
@@ -214,14 +215,14 @@ func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentAc
 		SELECT id, source_type, source_name, action_type, target_name, details, status, created_at
 		FROM activity_logs
 		ORDER BY created_at DESC
-		LIMIT 4;
+		LIMIT 6;
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("query recent activity_logs: %w", err)
 	}
 	defer rows.Close()
 
-	list := make([]OverviewRecentActivity, 0, 4)
+	list := make([]OverviewRecentActivity, 0, 6)
 	for rows.Next() {
 		var item OverviewRecentActivity
 		var sourceName, actionType string
@@ -300,6 +301,10 @@ func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentAc
 				item.Title = actionType
 			}
 			item.Subtitle = actionType
+		}
+
+		if strings.EqualFold(strings.TrimSpace(item.Title), strings.TrimSpace(item.Subtitle)) {
+			item.Subtitle = ""
 		}
 
 		list = append(list, item)

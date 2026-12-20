@@ -113,7 +113,7 @@ export function BackupPanel() {
       <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
               <DatabaseBackup className="size-4" />
             </div>
             <h3 className="text-sm font-medium">

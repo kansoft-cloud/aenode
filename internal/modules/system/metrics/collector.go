@@ -237,64 +237,47 @@ func writeFileOrSample(w io.Writer, path string, size, budget int64) int64 {
 	return written
 }
 
-func estimateDatabaseGzipBytes(dbPath, walPath string, dbSize, walSize int64) uint64 {
-	total := dbSize + walSize
-	if total <= 0 {
+func estimateDatabaseGzipBytes(dbPath string, dbSize int64) uint64 {
+	if dbSize <= 0 {
 		return 0
 	}
 
 	var cw countingWriter
 	gz := gzip.NewWriter(&cw)
 
-	var sampled int64
-	if total <= dbSampleMaxBytes {
-		sampled += writeFileOrSample(gz, dbPath, dbSize, dbSize)
-		sampled += writeFileOrSample(gz, walPath, walSize, walSize)
-	} else {
-		dbBudget := (dbSampleMaxBytes * dbSize) / total
-		if dbSize > 0 && dbBudget == 0 {
-			dbBudget = 1
-		}
-		walBudget := dbSampleMaxBytes - dbBudget
-		if walSize > 0 && walBudget <= 0 {
-			walBudget = 1
-			if dbBudget > 1 {
-				dbBudget--
-			}
-		}
-		sampled += writeFileOrSample(gz, dbPath, dbSize, dbBudget)
-		sampled += writeFileOrSample(gz, walPath, walSize, walBudget)
+	budget := dbSize
+	if dbSize > dbSampleMaxBytes {
+		budget = dbSampleMaxBytes
 	}
+	sampled := writeFileOrSample(gz, dbPath, dbSize, budget)
 
 	if err := gz.Close(); err != nil {
-		return clampGzipEstimate(float64(total)*0.25, uint64(total))
+		return clampGzipEstimate(float64(dbSize)*0.25, uint64(dbSize))
 	}
 
 	if sampled <= 0 {
-		return clampGzipEstimate(float64(total)*0.25, uint64(total))
+		return clampGzipEstimate(float64(dbSize)*0.25, uint64(dbSize))
 	}
-	if total <= dbSampleMaxBytes && sampled == total {
+	if dbSize <= dbSampleMaxBytes && sampled == dbSize {
 		return cw.n
 	}
-	return clampGzipEstimate(float64(cw.n)*(float64(total)/float64(sampled)), uint64(total))
+	return clampGzipEstimate(float64(cw.n)*(float64(dbSize)/float64(sampled)), uint64(dbSize))
 }
 
-// CollectDatabase đo dung lượng file DB (+WAL) và ước lượng kích thước sau nén .gz.
+// CollectDatabase đo dung lượng file DB và ước lượng kích thước sau nén .gz.
+// Không cộng -wal vì WAL là nhật ký frame ghi đè tuần tự, không phản ánh dung lượng thực tế của DB.
 func (c *Collector) CollectDatabase() DatabaseMetrics {
 	if c.dbPath == "" {
 		return DatabaseMetrics{}
 	}
 
-	walPath := c.dbPath + "-wal"
 	dbSize, dbMod := statFileSizeAndMod(c.dbPath)
-	walSize, walMod := statFileSizeAndMod(walPath)
-
-	totalSize := uint64(dbSize + walSize)
-	if totalSize == 0 {
+	if dbSize <= 0 {
 		return DatabaseMetrics{}
 	}
 
-	cacheKey := fmt.Sprintf("%d:%d|%d:%d", dbSize, dbMod, walSize, walMod)
+	totalSize := uint64(dbSize)
+	cacheKey := fmt.Sprintf("%d:%d", dbSize, dbMod)
 
 	c.dbMu.Lock()
 	if !c.dbCacheAt.IsZero() && cacheKey == c.dbCacheKey {
@@ -315,7 +298,7 @@ func (c *Collector) CollectDatabase() DatabaseMetrics {
 	}
 	c.dbMu.Unlock()
 
-	est := estimateDatabaseGzipBytes(c.dbPath, walPath, dbSize, walSize)
+	est := estimateDatabaseGzipBytes(c.dbPath, dbSize)
 
 	c.dbMu.Lock()
 	c.dbCacheKey = cacheKey

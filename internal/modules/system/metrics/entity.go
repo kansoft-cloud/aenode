@@ -36,7 +36,7 @@ type SystemInfoMetrics struct {
 	UptimeSec int64 `json:"uptime_sec"`
 }
 
-// DatabaseMetrics chứa dung lượng file DB (kèm WAL) và ước lượng sau khi nén .gz.
+// DatabaseMetrics chứa dung lượng file DB và ước lượng sau khi nén .gz.
 type DatabaseMetrics struct {
 	SizeBytes          uint64 `json:"size_bytes"`
 	EstimatedGzipBytes uint64 `json:"estimated_gzip_bytes"`

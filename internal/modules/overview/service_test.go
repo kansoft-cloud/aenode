@@ -204,3 +204,35 @@ func TestOverviewHandler_GetOverview(t *testing.T) {
 		t.Errorf("expected 24 chart points, got %d", len(resp.Data.Chart24h))
 	}
 }
+
+func TestOverviewService_RecentActivitiesLimitAndDedupe(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	now := time.Now().UTC()
+	for i := 0; i < 8; i++ {
+		ts := now.Add(time.Duration(i) * time.Second).Format(time.RFC3339)
+		_, err := db.Exec(`
+			INSERT INTO activity_logs (id, source_type, source_name, action_type, target_type, target_name, details, status, duration_ms, created_at)
+			VALUES (?, 'rule', 'Test', 'rule_fire', 'device', 'Test', '{}', 'success', 5, ?);
+		`, string(rune('a'+i)), ts)
+		if err != nil {
+			t.Fatalf("failed to seed activity log %d: %v", i, err)
+		}
+	}
+
+	svc := NewService(db, &mockMetricsProvider{})
+	data, err := svc.GetOverview(context.Background())
+	if err != nil {
+		t.Fatalf("GetOverview error: %v", err)
+	}
+
+	if len(data.RecentActivities) != 6 {
+		t.Fatalf("expected 6 recent activities, got %d", len(data.RecentActivities))
+	}
+	for i, act := range data.RecentActivities {
+		if act.Subtitle != "" {
+			t.Errorf("activity[%d] expected empty subtitle when title == subtitle, got %q", i, act.Subtitle)
+		}
+	}
+}

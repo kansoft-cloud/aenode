@@ -243,7 +243,13 @@
       "viewAll": "Xem tất cả",
       "empty": "Chưa có hoạt động nào gần đây.",
       "success": "Thành công",
-      "failure": "Thử lại"
+      "failure": "Thử lại",
+      "sources": {
+        "rule": "Quy tắc",
+        "scene": "Kịch bản",
+        "manual": "Thủ công",
+        "system": "Hệ thống"
+      }
     },
     "alertBanner": "Có {count} cảnh báo / thiết bị cần kiểm tra"
   },

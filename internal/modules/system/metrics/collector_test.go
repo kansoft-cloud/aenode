@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestCollector_CollectDatabase_SmallWithWAL(t *testing.T) {
+func TestCollector_CollectDatabase_IgnoresWAL(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "node.db")
 	walPath := dbPath + "-wal"
@@ -24,7 +24,7 @@ func TestCollector_CollectDatabase_SmallWithWAL(t *testing.T) {
 
 	c := NewCollector(dir, dbPath)
 	got := c.CollectDatabase()
-	wantSize := uint64(len(dbData) + len(walData))
+	wantSize := uint64(len(dbData))
 
 	if got.SizeBytes != wantSize {
 		t.Fatalf("SizeBytes = %d, want %d", got.SizeBytes, wantSize)
@@ -33,10 +33,15 @@ func TestCollector_CollectDatabase_SmallWithWAL(t *testing.T) {
 		t.Fatalf("EstimatedGzipBytes = %d, want in (0, %d]", got.EstimatedGzipBytes, wantSize)
 	}
 
-	// Second call with unchanged files hits cache and returns identical result.
+	// Growing -wal must not increase SizeBytes or invalidate cache.
+	walDataGrown := bytes.Repeat([]byte("wal-frame-"), 50000)
+	if err := os.WriteFile(walPath, walDataGrown, 0o600); err != nil {
+		t.Fatalf("grow wal: %v", err)
+	}
+
 	got2 := c.CollectDatabase()
 	if got2 != got {
-		t.Fatalf("cached CollectDatabase() = %+v, want %+v", got2, got)
+		t.Fatalf("CollectDatabase() after WAL growth = %+v, want %+v", got2, got)
 	}
 }
 

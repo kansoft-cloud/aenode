@@ -32,7 +32,7 @@ import type { RuleFlashStatus } from "../hooks/use-rule-live-states"
 import { SingleLineBadges } from "./single-line-badges"
 
 function ConditionIcon({ type }: { type?: ConditionItem["type"] }) {
-  const color = "text-sky-600 dark:text-sky-400"
+  const color = "text-sky-700 dark:text-sky-400"
   if (type === "schedule") {
     return <CalendarClock className={cn("size-3 shrink-0", color)} />
   }
@@ -46,7 +46,7 @@ function ConditionIcon({ type }: { type?: ConditionItem["type"] }) {
 }
 
 function ActionIcon({ type, paused }: { type: ActionItem["type"]; paused?: boolean }) {
-  const color = paused ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+  const color = paused ? "text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"
   if (type === "delay") return <Timer className={cn("size-3 shrink-0", color)} />
   if (type === "run_scene") return <Layers className={cn("size-3 shrink-0", color)} />
   if (type === "device_control") return <Cpu className={cn("size-3 shrink-0", color)} />
@@ -104,7 +104,7 @@ export function RuleCard({
     icon: <ConditionIcon type={c.type} />,
     label: formatConditionSummary(c, t),
     className: matchedFlags[idx]
-      ? "border-sky-500/45 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+      ? "border-sky-600/45 bg-sky-600/12 text-sky-800 dark:border-sky-500/45 dark:bg-sky-500/10 dark:text-sky-300"
       : undefined,
   }))
   const anyCondMet = matchedCount > 0
@@ -133,7 +133,7 @@ export function RuleCard({
       label: formatActionSummary(a, t),
       className:
         sceneSt === "running"
-          ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          ? "border-emerald-600/45 bg-emerald-600/12 text-emerald-800 dark:border-emerald-500/45 dark:bg-emerald-500/10 dark:text-emerald-300"
           : sceneSt === "paused"
             ? "border-amber-500/45 bg-amber-500/10 text-amber-700 dark:text-amber-300"
             : undefined,
@@ -153,7 +153,7 @@ export function RuleCard({
           : "cursor-pointer hover:bg-muted/30",
         !rule.is_enabled && "opacity-65",
         isDragging && "opacity-40",
-        isActionRunning && "border-emerald-500/40",
+        isActionRunning && "border-emerald-600/45 dark:border-emerald-500/40",
         activeFlash === "failed" && "border-destructive/50",
         className
       )}
@@ -188,10 +188,10 @@ export function RuleCard({
             label={t.automations.scenes.startupTimeoutError}
           />
         )}
-        <div className="flex h-16 items-center gap-3 rounded-lg bg-sky-500/8 px-3 py-2.5">
+        <div className="flex h-16 items-center gap-3 rounded-lg bg-sky-600/10 px-3 py-2.5 dark:bg-sky-500/8">
           <div
             className={cn(
-              "relative flex size-11 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 font-bold text-sky-600 tabular-nums dark:text-sky-400",
+              "relative flex size-11 shrink-0 items-center justify-center rounded-lg bg-sky-600/15 font-bold text-sky-700 tabular-nums dark:bg-sky-500/15 dark:text-sky-400",
               condCountSize
             )}
           >
@@ -228,12 +228,12 @@ export function RuleCard({
             </div>
             <SingleLineBadges
               items={condItems}
-              plusClassName="text-sky-600 dark:text-sky-400"
+              plusClassName="text-sky-700 dark:text-sky-400"
             />
           </div>
         </div>
 
-        <div className="flex h-16 items-center gap-3 rounded-lg bg-emerald-500/8 px-3 py-2.5">
+        <div className="flex h-16 items-center gap-3 rounded-lg bg-emerald-600/10 px-3 py-2.5 dark:bg-emerald-500/8">
           <div
             className={cn(
               "relative flex size-11 shrink-0 items-center justify-center rounded-lg font-bold tabular-nums transition-colors",
@@ -241,7 +241,7 @@ export function RuleCard({
                 ? "bg-destructive/15 text-destructive"
                 : isActionPaused
                   ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                  : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+                  : "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
               countTextSize(rule.actions.length)
             )}
           >

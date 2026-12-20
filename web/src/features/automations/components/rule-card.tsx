@@ -46,7 +46,7 @@ function ConditionIcon({ type }: { type?: ConditionItem["type"] }) {
 }
 
 function ActionIcon({ type, paused }: { type: ActionItem["type"]; paused?: boolean }) {
-  const color = paused ? "text-amber-600 dark:text-amber-400" : "text-primary"
+  const color = paused ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
   if (type === "delay") return <Timer className={cn("size-3 shrink-0", color)} />
   if (type === "run_scene") return <Layers className={cn("size-3 shrink-0", color)} />
   if (type === "device_control") return <Cpu className={cn("size-3 shrink-0", color)} />
@@ -133,7 +133,7 @@ export function RuleCard({
       label: formatActionSummary(a, t),
       className:
         sceneSt === "running"
-          ? "border-primary/45 bg-primary/10 text-primary"
+          ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : sceneSt === "paused"
             ? "border-amber-500/45 bg-amber-500/10 text-amber-700 dark:text-amber-300"
             : undefined,
@@ -153,7 +153,7 @@ export function RuleCard({
           : "cursor-pointer hover:bg-muted/30",
         !rule.is_enabled && "opacity-65",
         isDragging && "opacity-40",
-        isActionRunning && "border-primary/40",
+        isActionRunning && "border-emerald-500/40",
         activeFlash === "failed" && "border-destructive/50",
         className
       )}
@@ -233,7 +233,7 @@ export function RuleCard({
           </div>
         </div>
 
-        <div className="flex h-16 items-center gap-3 rounded-lg bg-primary/5 px-3 py-2.5">
+        <div className="flex h-16 items-center gap-3 rounded-lg bg-emerald-500/8 px-3 py-2.5">
           <div
             className={cn(
               "relative flex size-11 shrink-0 items-center justify-center rounded-lg font-bold tabular-nums transition-colors",
@@ -241,7 +241,7 @@ export function RuleCard({
                 ? "bg-destructive/15 text-destructive"
                 : isActionPaused
                   ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                  : "bg-primary/10 text-primary",
+                  : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
               countTextSize(rule.actions.length)
             )}
           >

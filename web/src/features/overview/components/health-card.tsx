@@ -18,7 +18,7 @@ function getStatusStyle(status: string, score: number): { ring: string; tone: St
   if (status === "warning" || status === "degraded" || score < 80) {
     return { ring: "text-amber-500", tone: "warning" }
   }
-  return { ring: "text-primary", tone: "success" }
+  return { ring: "text-emerald-600 dark:text-emerald-400", tone: "success" }
 }
 
 export function HealthCard({
@@ -173,7 +173,7 @@ export function HealthCard({
             </div>
             <div className="space-y-0.5 text-xs font-medium tabular-nums">
               <div className="flex items-center gap-1">
-                <ArrowDown className="size-3 text-primary" />
+                <ArrowDown className="size-3 text-emerald-600 dark:text-emerald-400" />
                 <span>{formatRate(health.network_rx_bytes_sec)}</span>
               </div>
               <div className="flex items-center gap-1">

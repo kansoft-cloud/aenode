@@ -29,7 +29,7 @@
   background: conic-gradient(
     from 0deg,
     transparent 0deg 220deg,
-    var(--step-ring-color, var(--primary)) 300deg 360deg
+    var(--step-ring-color, var(--color-emerald-500)) 300deg 360deg
   );
   animation: step-border-spin 1.15s linear infinite;
 }
@@ -39,7 +39,7 @@
   position: absolute;
   inset: 2px;
   border-radius: calc(var(--radius) - 2px);
-  background: color-mix(in oklab, var(--step-ring-color, var(--primary)) 12%, var(--background));
+  background: color-mix(in oklab, var(--step-ring-color, var(--color-emerald-500)) 12%, var(--background));
 }
 
 .step-icon-ring-sky {

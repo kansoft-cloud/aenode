@@ -369,7 +369,7 @@ export function LanPairingDialog({
           ) : isFailed ? (
             <AlertCircle className="size-10 text-destructive" />
           ) : (
-            <Spinner className="size-8 text-primary" />
+            <Spinner className="size-8 text-emerald-600 dark:text-emerald-400" />
           )}
           <div className="flex flex-col gap-1">
             <p className="font-mono text-sm font-semibold">{selected?.device_id}</p>

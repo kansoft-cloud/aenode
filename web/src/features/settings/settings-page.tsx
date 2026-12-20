@@ -149,7 +149,7 @@ export function SettingsPage() {
                         className={({ isActive }) =>
                           `flex h-8 items-center gap-2 rounded-md px-2 text-sm transition-colors ${
                             isActive
-                              ? "bg-primary/10 font-medium text-primary"
+                              ? "bg-emerald-500/12 font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
                               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                           }`
                         }
@@ -177,7 +177,7 @@ export function SettingsPage() {
                   className={({ isActive }) =>
                     `flex h-8 shrink-0 items-center gap-2 rounded-md border px-2.5 text-sm transition-colors ${
                       isActive
-                        ? "border-primary/20 bg-primary/10 font-medium text-primary"
+                        ? "border-emerald-500/25 bg-emerald-500/12 font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
                         : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`
                   }

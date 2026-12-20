@@ -296,7 +296,7 @@ export function ControllerConfigCard({
                     <TooltipTrigger asChild>
                       <span
                         aria-label={cfgT.boardProfile}
-                        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
                       >
                         <Cpu className="size-4" />
                       </span>

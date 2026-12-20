@@ -49,7 +49,7 @@ export function RecentActivities({ activities }: RecentActivitiesProps) {
                 {isFailure ? (
                   <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
                 ) : (
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{act.title}</p>

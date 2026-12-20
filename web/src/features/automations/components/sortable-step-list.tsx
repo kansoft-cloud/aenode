@@ -74,7 +74,7 @@ function SortableStepRow({
   } = useSortable({ id, disabled })
 
   const baseClass =
-    "group/step grid grid-cols-[auto_1fr_auto] items-center gap-2.5 rounded-lg border border-border/60 bg-muted/40 p-3 transition-colors hover:border-primary/40 hover:bg-muted/65 @md:flex @md:flex-wrap @md:gap-3"
+    "group/step grid grid-cols-[auto_1fr_auto] items-center gap-2.5 rounded-lg border border-border/60 bg-muted/40 p-3 transition-colors hover:border-emerald-500/40 hover:bg-muted/65 @md:flex @md:flex-wrap @md:gap-3"
 
   return (
     <div

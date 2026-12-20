@@ -45,6 +45,7 @@ import {
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
+import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { TopControls } from "@/shared/components/top-controls"
 import { WsStatusBadge } from "@/shared/components/ws-status-badge"
 import { apiCursorRequest } from "@/shared/lib/api-client"
@@ -73,6 +74,8 @@ export function AppShell() {
   const [pendingPairings, setPendingPairings] = React.useState(0)
   const [userMenuOpen, setUserMenuOpen] = React.useState(false)
   const [moreOpen, setMoreOpen] = React.useState(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false)
+  const [loggingOut, setLoggingOut] = React.useState(false)
   const [nodeVersion, setNodeVersion] = React.useState<{
     version: string
     commit?: string
@@ -132,6 +135,16 @@ export function AppShell() {
   }, [])
 
   useWsTopic("controller.pairing", refreshPairings)
+
+  const handleConfirmLogout = React.useCallback(async () => {
+    setLoggingOut(true)
+    try {
+      await signOut()
+    } finally {
+      setLoggingOut(false)
+      setLogoutConfirmOpen(false)
+    }
+  }, [signOut])
 
   const groups: { label: string; items: NavItem[] }[] = [
     {
@@ -214,7 +227,7 @@ export function AppShell() {
                   tooltip={nodeVersion ? `${t.appName} · ${nodeVersion.version}` : t.appName}
                 >
                   <NavLink to="/">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                       <Cpu className="size-4" />
                     </div>
                     <div className="grid min-w-0 flex-1 text-left leading-tight">
@@ -269,6 +282,7 @@ export function AppShell() {
                             asChild
                             isActive={active}
                             tooltip={item.label}
+                            className="data-active:bg-emerald-500/12 data-active:text-emerald-700 dark:data-active:bg-emerald-500/15 dark:data-active:text-emerald-400"
                           >
                             <NavLink to={item.to} end={item.end}>
                               <Icon />
@@ -299,7 +313,7 @@ export function AppShell() {
                       tooltip={user?.display_name || user?.username || t.settings.tabs.account}
                     >
                       <Avatar>
-                        <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+                        <AvatarFallback className="bg-emerald-500/15 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                           {(user?.display_name || user?.username || "U")
                             .slice(0, 1)
                             .toUpperCase()}
@@ -345,7 +359,7 @@ export function AppShell() {
                       type="button"
                       onClick={() => {
                         setUserMenuOpen(false)
-                        void signOut()
+                        setLogoutConfirmOpen(true)
                       }}
                       className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-destructive transition-colors hover:bg-destructive/10"
                     >
@@ -367,7 +381,7 @@ export function AppShell() {
             <div className="flex items-center gap-2">
               <SidebarTrigger className="hidden md:inline-flex" />
               <div className="flex items-center gap-2 md:hidden">
-                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                   <Cpu className="size-4" />
                 </div>
                 <div className="grid min-w-0 leading-tight">
@@ -408,7 +422,7 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   `flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-                    isActive ? "text-primary" : "text-muted-foreground"
+                    isActive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
                   }`
                 }
               >
@@ -429,7 +443,7 @@ export function AppShell() {
             type="button"
             onClick={() => setMoreOpen(true)}
             className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-              isMoreActive ? "text-primary" : "text-muted-foreground"
+              isMoreActive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
             }`}
           >
             <MoreHorizontal className="size-5" />
@@ -457,7 +471,7 @@ export function AppShell() {
                     navigate(item.to)
                   }}
                   className={`flex w-full items-center justify-between py-3.5 text-left text-sm font-medium ${
-                    active ? "text-primary" : "text-foreground"
+                    active ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
                   }`}
                 >
                   <span className="flex items-center gap-3">
@@ -476,6 +490,17 @@ export function AppShell() {
             </div>
           )}
         </ResponsiveSheet>
+
+        <ConfirmSheet
+          open={logoutConfirmOpen}
+          onClose={() => setLogoutConfirmOpen(false)}
+          onConfirm={() => void handleConfirmLogout()}
+          title={t.session.logout}
+          description={t.session.logoutConfirm}
+          confirmLabel={t.session.logout}
+          variant="destructive"
+          loading={loggingOut}
+        />
       </SidebarProvider>
     </TooltipProvider>
   )

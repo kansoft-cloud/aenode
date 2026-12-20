@@ -42,7 +42,7 @@ interface RuleActionsCardProps {
 }
 
 const STEP_ROW_STYLES: Record<string, string> = {
-  running: "border-primary/60 bg-primary/5",
+  running: "border-emerald-500/60 bg-emerald-500/5",
   paused: "border-amber-500/60 bg-amber-500/5",
   success: "border-emerald-500/40 bg-emerald-500/5",
   failed: "border-destructive/60 bg-destructive/5",
@@ -51,7 +51,7 @@ const STEP_ROW_STYLES: Record<string, string> = {
 }
 
 const STEP_BADGE_STYLES: Record<string, string> = {
-  running: "bg-primary/15 text-primary border-primary/30",
+  running: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
   paused: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
   success: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
   failed: "bg-destructive/15 text-destructive border-destructive/30",
@@ -165,14 +165,13 @@ export function RuleActionsCard({
           <>
             <div
               className={cn(
-                "relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary @md:size-11",
+                "relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 @md:size-11",
                 stepStatus === "failed" && "bg-destructive/15 text-destructive",
-                stepStatus === "success" && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
                 (stepStatus === "paused" || stepStatus === "stopped") && "bg-amber-500/15 text-amber-600 dark:text-amber-400"
               )}
             >
               {stepStatus === "running" && <span aria-hidden className="step-icon-ring" />}
-              <span className="absolute -top-1.5 -right-1.5 z-20 flex size-4.5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums ring-2 ring-background">
+              <span className="absolute -top-1.5 -right-1.5 z-20 flex size-4.5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white tabular-nums ring-2 ring-background dark:bg-emerald-500">
                 {idx + 1}
               </span>
               {act.type === "delay" ? (

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 export type ConfigSectionTone = "primary" | "sky" | "amber" | "violet"
 
 const TONE_ICON_CLASS: Record<ConfigSectionTone, string> = {
-  primary: "bg-primary/12 text-primary",
+  primary: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
   sky: "bg-sky-500/12 text-sky-600 dark:text-sky-400",
   amber: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
   violet: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
@@ -122,28 +122,28 @@ export function ConfigSectionCard({
 }
 
 const TILE_BOUND: Record<ConfigSectionTone, string> = {
-  primary: "border-primary/25 bg-primary/[0.03] hover:border-primary/50 hover:bg-primary/[0.06]",
+  primary: "border-emerald-500/25 bg-emerald-500/[0.03] hover:border-emerald-500/50 hover:bg-emerald-500/[0.06]",
   sky: "border-sky-500/25 bg-sky-500/[0.03] hover:border-sky-500/50 hover:bg-sky-500/[0.06]",
   amber: "border-amber-500/25 bg-amber-500/[0.03] hover:border-amber-500/50 hover:bg-amber-500/[0.06]",
   violet: "border-violet-500/25 bg-violet-500/[0.03] hover:border-violet-500/50 hover:bg-violet-500/[0.06]",
 }
 
 const TILE_AUTO: Record<ConfigSectionTone, string> = {
-  primary: "border-border bg-card hover:border-primary/40 hover:bg-muted/40",
+  primary: "border-border bg-card hover:border-emerald-500/40 hover:bg-muted/40",
   sky: "border-border bg-card hover:border-sky-500/40 hover:bg-muted/40",
   amber: "border-border bg-card hover:border-amber-500/40 hover:bg-muted/40",
   violet: "border-border bg-card hover:border-violet-500/40 hover:bg-muted/40",
 }
 
 const TILE_BADGE: Record<ConfigSectionTone, string> = {
-  primary: "bg-primary/12 text-primary",
+  primary: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
   sky: "bg-sky-500/12 text-sky-600 dark:text-sky-400",
   amber: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
   violet: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
 }
 
 const TILE_DOT: Record<ConfigSectionTone, string> = {
-  primary: "bg-primary",
+  primary: "bg-emerald-500",
   sky: "bg-sky-500",
   amber: "bg-amber-500",
   violet: "bg-violet-500",

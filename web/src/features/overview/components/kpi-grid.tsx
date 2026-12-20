@@ -63,7 +63,7 @@ export function KpiGrid({ kpis }: KpiGridProps) {
                 <span className="text-xs font-medium text-muted-foreground">
                   {item.label}
                 </span>
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                   <Icon className="size-4" />
                 </div>
               </div>

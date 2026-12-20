@@ -48,54 +48,69 @@ export function HealthCard({
         <button
           type="button"
           onClick={onOpenDetails}
-          className="flex w-full items-center gap-4 text-left lg:w-auto lg:cursor-default"
+          className="flex w-full flex-col gap-3 text-left lg:w-auto lg:cursor-default"
         >
-          <div className="relative flex size-16 shrink-0 items-center justify-center">
-            <svg className="size-16 -rotate-90" viewBox="0 0 64 64">
-              <circle
-                cx="32"
-                cy="32"
-                r={radius}
-                fill="none"
-                strokeWidth="6"
-                className="stroke-muted"
-              />
-              <circle
-                cx="32"
-                cy="32"
-                r={radius}
-                fill="none"
-                strokeWidth="6"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                className={`stroke-current transition-all duration-500 ${colors.ring}`}
-              />
-            </svg>
-            <span className="absolute text-sm font-bold tabular-nums">
-              {score}
+          <div className="flex w-full items-center gap-4">
+            <div className="relative flex size-16 shrink-0 items-center justify-center">
+              <svg className="size-16 -rotate-90" viewBox="0 0 64 64">
+                <circle
+                  cx="32"
+                  cy="32"
+                  r={radius}
+                  fill="none"
+                  strokeWidth="6"
+                  className="stroke-muted"
+                />
+                <circle
+                  cx="32"
+                  cy="32"
+                  r={radius}
+                  fill="none"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  className={`stroke-current transition-all duration-500 ${colors.ring}`}
+                />
+              </svg>
+              <span className="absolute text-sm font-bold tabular-nums">
+                {score}
+              </span>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-base font-semibold">
+                  {t.overview.greeting}, {userName}
+                </h2>
+                <StatusBadge tone={colors.tone} label={statusLabel} />
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t.overview.uptime}:{" "}
+                <span className="font-medium text-foreground">
+                  {formatUptime(health.uptime_sec)}
+                </span>
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground lg:hidden">
+                {t.overview.hardware.tapHint}
+              </p>
+            </div>
+
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground lg:hidden" />
+          </div>
+
+          <div className="flex w-full items-center justify-between gap-2 border-t pt-3 text-xs lg:hidden">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Database className="size-3.5 shrink-0" />
+              <span>{t.overview.hardware.database}</span>
+            </span>
+            <span className="font-semibold tabular-nums">
+              {formatBytesMinKB(health.db_size_bytes)}{" "}
+              <span className="font-normal text-muted-foreground">
+                (~{formatBytesMinKB(health.db_estimated_gzip_bytes)} .gz)
+              </span>
             </span>
           </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-base font-semibold">
-                {t.overview.greeting}, {userName}
-              </h2>
-              <StatusBadge tone={colors.tone} label={statusLabel} />
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t.overview.uptime}:{" "}
-              <span className="font-medium text-foreground">
-                {formatUptime(health.uptime_sec)}
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground lg:hidden">
-              {t.overview.hardware.tapHint}
-            </p>
-          </div>
-
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground lg:hidden" />
         </button>
 
         {/* Right (Desktop): Inline Hardware Metrics */}

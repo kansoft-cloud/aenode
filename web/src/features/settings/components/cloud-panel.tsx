@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { hasPermission } from "@/shared/lib/permissions"
+import { copyText } from "@/shared/lib/clipboard"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { FormFieldsSkeleton } from "@/shared/components/skeletons"
 import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
@@ -90,8 +91,10 @@ export function CloudPanel() {
 
   const handleCopyPublicUrl = async () => {
     if (!cloud?.public_url) return
-    await navigator.clipboard.writeText(cloud.public_url)
+    const ok = await copyText(cloud.public_url)
+    if (!ok) return
     setCopied(true)
+    toast.success(t.system.logs.copied)
     window.setTimeout(() => setCopied(false), 1500)
   }
 
@@ -155,6 +158,7 @@ export function CloudPanel() {
                     type="button"
                     size="icon-xs"
                     variant="ghost"
+                    aria-label={t.system.logs.copy}
                     onClick={() => void handleCopyPublicUrl()}
                   >
                     {copied ? (

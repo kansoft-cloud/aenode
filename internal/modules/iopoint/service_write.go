@@ -166,6 +166,33 @@ func (s *Service) Write(ctx context.Context, id string, val any) error {
 	return nil
 }
 
+func (s *Service) SimulateValue(ctx context.Context, id string, val any) error {
+	point, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	ctrl, err := s.ctrlRepo.GetControllerByID(ctx, point.ControllerID)
+	if err != nil {
+		return err
+	}
+	if !ctrl.IsEnabled {
+		return ErrControllerDisabled
+	}
+	if !ctrl.SimulationMode {
+		return ErrSimulationNotEnabled
+	}
+	if !ctrl.IsOnline {
+		return ErrControllerOffline
+	}
+	if s.simInjector == nil {
+		return errors.New("simulation injector unavailable")
+	}
+
+	rawVal := ProcessWriteValue(val, point.DataType, point.Config)
+	return s.simInjector.DispatchSimulatedPointValue(ctx, ctrl.ID, ctrl.Code, point.Code, rawVal)
+}
+
 func isSameValue(curr, target any, dataType string) bool {
 	switch dataType {
 	case DataTypeBoolean:

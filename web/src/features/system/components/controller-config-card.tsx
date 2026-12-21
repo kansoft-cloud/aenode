@@ -160,10 +160,13 @@ export function ControllerConfigCard({
     )
   )
 
-  const handleSaveConfig = async (applyNow: boolean) => {
+  const handleSaveConfig = async (
+    applyNow: boolean,
+    overrideConfig?: ControllerUIConfig
+  ): Promise<boolean> => {
     setSaving(true)
     try {
-      const prepared = prepareAutoCreatedPoints(uiConfig, {
+      const prepared = prepareAutoCreatedPoints(overrideConfig ?? uiConfig, {
         relayPrefix: cfgT.relayPrefix,
         diPrefix: cfgT.diPrefix,
         canSignalPrefix: cfgT.signalDefaultName,
@@ -191,8 +194,10 @@ export function ControllerConfigCard({
       setAppliedAt(target.applied_at || null)
       setApplyError(target.apply_error || null)
       toast.success(applyNow ? cfgT.applyDispatched : cfgT.saveSuccess)
+      return true
     } catch (err) {
       toast.error(tError(err))
+      return false
     } finally {
       setSaving(false)
     }
@@ -411,7 +416,8 @@ export function ControllerConfigCard({
         onJsonOpenChange={setJsonOpen}
         jsonDraft={jsonDraft}
         onJsonDraftChange={setJsonDraft}
-        onApplyJson={(next) => setUiConfig(next)}
+        savingJson={saving}
+        onSaveJson={(next) => handleSaveConfig(false, next)}
         createPointTarget={createPointTarget}
         onCloseCreatePoint={() => setCreatePointTarget(null)}
         onPointCreated={(created) => {

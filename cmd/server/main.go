@@ -343,11 +343,16 @@ func runServer() bool {
 	controllerSvc.SetConfigApplyDispatcher(mqttBroker)
 	controllerSvc.SetFirmwareDispatcher(mqttBroker)
 	controllerSvc.SetTestModeDispatcher(mqttBroker)
+	controllerSvc.SetSimulationManager(mqttBroker)
 	controllerSvc.SetPresenceWorker(presenceWorker)
 	controllerSvc.SetBus(bus)
 	controllerSvc.SetMQTTBrokerURL(cfg.MQTTBrokerURL)
 	mqttBroker.SetPointIngester(pointStore)
 	pointSvc.SetCommandDispatcher(mqttBroker)
+	pointSvc.SetSimulationInjector(mqttBroker)
+	if err := mqttBroker.StartAllSimulators(context.Background()); err != nil {
+		log.Warn("start simulated controllers failed", "component", "main", "error", err)
+	}
 
 	// 12. Cloud Reverse Tunnel & Cloud Config Service
 	cloudUnlinked, _ := database.GetSetting(db, "cloud_unlinked")

@@ -41,6 +41,10 @@ func (h *brokerHook) OnConnectAuthenticate(cl *mochi.Client, pk packets.Packet) 
 			isUnpairing := false
 
 			if err == nil && ctrl != nil {
+				if ctrl.SimulationMode || h.b.IsSimulating(ctrlID) {
+					h.b.log.Warn("mqtt mtls rejected: controller is in simulation mode", "client_id", cl.ID, "controller_id", ctrlID, "controller_code", ctrl.Code)
+					return false
+				}
 				ctrlCode = ctrl.Code
 				if _, ok := h.b.IsUnpairing(ctrlID); ok {
 					isUnpairing = true
@@ -179,7 +183,7 @@ func (h *brokerHook) OnDisconnect(cl *mochi.Client, err error, expire bool) {
 	}
 
 	if sess.role == clientRoleController {
-		if sess.isUnpairing {
+		if sess.isUnpairing || h.b.IsSimulating(sess.controllerID) {
 			return
 		}
 		lastSeenAt := time.Now().UTC().Format(time.RFC3339)

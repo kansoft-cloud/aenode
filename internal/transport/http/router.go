@@ -238,6 +238,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 					middleware.Perm("controller", "operate"),
 					middleware.Perm("device", "operate"),
 				)).Post("/{id}/write", cfg.IOPointHandler.Write)
+				pRouter.With(middleware.RequirePermission("controller", "manage")).Post("/{id}/simulate", cfg.IOPointHandler.Simulate)
 			})
 		}
 

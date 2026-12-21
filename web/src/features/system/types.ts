@@ -23,6 +23,7 @@ export interface ControllerItem {
   protocol: string
   is_enabled: boolean
   is_online: boolean
+  simulation_mode?: boolean
   display_order?: number
   last_seen_at?: string
   created_at: string
@@ -40,6 +41,7 @@ export interface ControllerOrderItem {
   name: string
   is_enabled: boolean
   is_online: boolean
+  simulation_mode?: boolean
   display_order: number
   type?: RefItem
   zone?: RefItem

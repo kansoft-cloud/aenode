@@ -61,6 +61,7 @@ export function createController(input: {
   zone_id?: string
   protocol?: string
   is_enabled?: boolean
+  simulation_mode?: boolean
 }) {
   return apiRequest<ControllerItem>("/api/v1/controllers", {
     method: "POST",
@@ -76,6 +77,7 @@ export function updateController(
     type_id?: string | null
     zone_id?: string | null
     is_enabled?: boolean
+    simulation_mode?: boolean
   }
 ) {
   return apiRequest<ControllerItem>(`/api/v1/controllers/${id}`, {
@@ -233,6 +235,14 @@ export function deleteIOPoint(pointId: string) {
 
 export function writeIOPoint(pointId: string, value: unknown) {
   return apiAction(`/api/v1/io-points/${pointId}/write`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  })
+}
+
+export function simulateIOPoint(pointId: string, value: unknown) {
+  return apiAction(`/api/v1/io-points/${pointId}/simulate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ value }),

@@ -302,6 +302,38 @@ func (h *Handler) Write(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) Simulate(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+
+	var input WritePointInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid_json", "invalid json body")
+		return
+	}
+
+	if err := h.svc.SimulateValue(r.Context(), id, input.Value); err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			response.Error(w, http.StatusNotFound, "io_point_not_found", "io point not found")
+		case errors.Is(err, ErrSimulationNotEnabled):
+			response.Error(w, http.StatusBadRequest, "controller_simulation_disabled", "controller simulation mode is not enabled")
+		case errors.Is(err, ErrControllerDisabled):
+			response.Error(w, http.StatusConflict, "controller_disabled", "controller is disabled")
+		case errors.Is(err, ErrControllerOffline):
+			response.Error(w, http.StatusConflict, "controller_offline", "controller is offline")
+		default:
+			response.Error(w, http.StatusInternalServerError, "simulate_error", err.Error())
+		}
+		return
+	}
+
+	response.Success(w, http.StatusOK, map[string]any{
+		"ok":    true,
+		"id":    id,
+		"value": input.Value,
+	})
+}
+
 func handleIOPointValidationError(w http.ResponseWriter, err error) bool {
 	switch {
 	case errors.Is(err, ErrPointNameRequired):

@@ -32,6 +32,7 @@ type Repository interface {
 	NextControllerDisplayOrder(ctx context.Context) (int, error)
 	GetControllerByID(ctx context.Context, id string) (*Controller, error)
 	GetControllerByCode(ctx context.Context, code string) (*Controller, error)
+	ListSimulationControllers(ctx context.Context) ([]*Controller, error)
 	CreateController(ctx context.Context, c *Controller) error
 	UpdateController(ctx context.Context, c *Controller) error
 	UpdateOnlineStatus(ctx context.Context, id string, isOnline bool, lastSeenAt string) error
@@ -95,7 +96,7 @@ func (r *sqlRepository) ListControllers(ctx context.Context, cursor string, limi
 	query := fmt.Sprintf(`
 		SELECT
 			c.id, c.code, c.name, c.description, c.type_id, c.zone_id, c.protocol,
-			c.is_enabled, c.is_online, c.display_order, c.metadata, c.last_seen_at,
+			c.is_enabled, c.is_online, c.simulation_mode, c.display_order, c.metadata, c.last_seen_at,
 			c.created_at, c.updated_at,
 			ct.name AS type_name,
 			z.name AS zone_name,
@@ -123,13 +124,13 @@ func (r *sqlRepository) ListControllers(ctx context.Context, cursor string, limi
 	for rows.Next() {
 		var c Controller
 		var desc, typeIDVal, zoneIDVal, meta, lastSeen sql.NullString
-		var isEnabled, isOnline int
+		var isEnabled, isOnline, simMode int
 		var typeName, zoneName sql.NullString
 		var connID, connProto, connDevice, connEndpoint, connCreds, connStatus, connPaired, connCreated, connUpdated sql.NullString
 
 		err := rows.Scan(
 			&c.ID, &c.Code, &c.Name, &desc, &typeIDVal, &zoneIDVal, &c.Protocol,
-			&isEnabled, &isOnline, &c.DisplayOrder, &meta, &lastSeen,
+			&isEnabled, &isOnline, &simMode, &c.DisplayOrder, &meta, &lastSeen,
 			&c.CreatedAt, &c.UpdatedAt,
 			&typeName,
 			&zoneName,
@@ -141,6 +142,7 @@ func (r *sqlRepository) ListControllers(ctx context.Context, cursor string, limi
 
 		c.IsEnabled = isEnabled == 1
 		c.IsOnline = isOnline == 1
+		c.SimulationMode = simMode == 1
 		if desc.Valid {
 			c.Description = &desc.String
 		}
@@ -198,7 +200,7 @@ func (r *sqlRepository) GetControllerByID(ctx context.Context, id string) (*Cont
 	query := `
 		SELECT
 			c.id, c.code, c.name, c.description, c.type_id, c.zone_id, c.protocol,
-			c.is_enabled, c.is_online, c.display_order, c.metadata, c.last_seen_at,
+			c.is_enabled, c.is_online, c.simulation_mode, c.display_order, c.metadata, c.last_seen_at,
 			c.created_at, c.updated_at,
 			ct.name AS type_name,
 			z.name AS zone_name,
@@ -214,13 +216,13 @@ func (r *sqlRepository) GetControllerByID(ctx context.Context, id string) (*Cont
 	`
 	var c Controller
 	var desc, typeIDVal, zoneIDVal, meta, lastSeen sql.NullString
-	var isEnabled, isOnline int
+	var isEnabled, isOnline, simMode int
 	var typeName, zoneName sql.NullString
 	var connID, connProto, connDevice, connEndpoint, connCreds, connStatus, connPaired, connCreated, connUpdated sql.NullString
 
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&c.ID, &c.Code, &c.Name, &desc, &typeIDVal, &zoneIDVal, &c.Protocol,
-		&isEnabled, &isOnline, &c.DisplayOrder, &meta, &lastSeen,
+		&isEnabled, &isOnline, &simMode, &c.DisplayOrder, &meta, &lastSeen,
 		&c.CreatedAt, &c.UpdatedAt,
 		&typeName,
 		&zoneName,
@@ -235,6 +237,7 @@ func (r *sqlRepository) GetControllerByID(ctx context.Context, id string) (*Cont
 
 	c.IsEnabled = isEnabled == 1
 	c.IsOnline = isOnline == 1
+	c.SimulationMode = simMode == 1
 	if desc.Valid {
 		c.Description = &desc.String
 	}
@@ -286,18 +289,18 @@ func (r *sqlRepository) GetControllerByCode(ctx context.Context, code string) (*
 	query := `
 		SELECT
 			c.id, c.code, c.name, c.description, c.type_id, c.zone_id, c.protocol,
-			c.is_enabled, c.is_online, c.metadata, c.last_seen_at,
+			c.is_enabled, c.is_online, c.simulation_mode, c.metadata, c.last_seen_at,
 			c.created_at, c.updated_at
 		FROM controllers c
 		WHERE c.code = ? COLLATE NOCASE
 	`
 	var c Controller
 	var desc, typeIDVal, zoneIDVal, meta, lastSeen sql.NullString
-	var isEnabled, isOnline int
+	var isEnabled, isOnline, simMode int
 
 	err := r.db.QueryRowContext(ctx, query, code).Scan(
 		&c.ID, &c.Code, &c.Name, &desc, &typeIDVal, &zoneIDVal, &c.Protocol,
-		&isEnabled, &isOnline, &meta, &lastSeen,
+		&isEnabled, &isOnline, &simMode, &meta, &lastSeen,
 		&c.CreatedAt, &c.UpdatedAt,
 	)
 	if err != nil {
@@ -309,6 +312,7 @@ func (r *sqlRepository) GetControllerByCode(ctx context.Context, code string) (*
 
 	c.IsEnabled = isEnabled == 1
 	c.IsOnline = isOnline == 1
+	c.SimulationMode = simMode == 1
 	if desc.Valid {
 		c.Description = &desc.String
 	}
@@ -329,13 +333,39 @@ func (r *sqlRepository) GetControllerByCode(ctx context.Context, code string) (*
 	return &c, nil
 }
 
+func (r *sqlRepository) ListSimulationControllers(ctx context.Context) ([]*Controller, error) {
+	query := `
+		SELECT id, code, name, is_enabled, simulation_mode
+		FROM controllers
+		WHERE simulation_mode = 1 AND is_enabled = 1
+	`
+	rows, err := r.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []*Controller
+	for rows.Next() {
+		var c Controller
+		var isEnabled, simMode int
+		if err := rows.Scan(&c.ID, &c.Code, &c.Name, &isEnabled, &simMode); err != nil {
+			return nil, err
+		}
+		c.IsEnabled = isEnabled == 1
+		c.SimulationMode = simMode == 1
+		list = append(list, &c)
+	}
+	return list, rows.Err()
+}
+
 func (r *sqlRepository) CreateController(ctx context.Context, c *Controller) error {
 	query := `
 		INSERT INTO controllers (
 			id, code, name, description, type_id, zone_id, protocol,
-			is_enabled, is_online, display_order, metadata, last_seen_at,
+			is_enabled, is_online, simulation_mode, display_order, metadata, last_seen_at,
 			created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	isEnabled := 0
 	if c.IsEnabled {
@@ -345,11 +375,15 @@ func (r *sqlRepository) CreateController(ctx context.Context, c *Controller) err
 	if c.IsOnline {
 		isOnline = 1
 	}
+	simMode := 0
+	if c.SimulationMode {
+		simMode = 1
+	}
 
 	_, err := r.db.ExecContext(
 		ctx, query,
 		c.ID, c.Code, c.Name, c.Description, c.TypeID, c.ZoneID, c.Protocol,
-		isEnabled, isOnline, c.DisplayOrder, c.Metadata, c.LastSeenAt,
+		isEnabled, isOnline, simMode, c.DisplayOrder, c.Metadata, c.LastSeenAt,
 		c.CreatedAt, c.UpdatedAt,
 	)
 	return err
@@ -358,14 +392,18 @@ func (r *sqlRepository) CreateController(ctx context.Context, c *Controller) err
 func (r *sqlRepository) UpdateController(ctx context.Context, c *Controller) error {
 	query := `
 		UPDATE controllers
-		SET name = ?, description = ?, type_id = ?, zone_id = ?, is_enabled = ?, metadata = ?, updated_at = ?
+		SET name = ?, description = ?, type_id = ?, zone_id = ?, is_enabled = ?, simulation_mode = ?, metadata = ?, updated_at = ?
 		WHERE id = ?
 	`
 	isEnabled := 0
 	if c.IsEnabled {
 		isEnabled = 1
 	}
-	res, err := r.db.ExecContext(ctx, query, c.Name, c.Description, c.TypeID, c.ZoneID, isEnabled, c.Metadata, c.UpdatedAt, c.ID)
+	simMode := 0
+	if c.SimulationMode {
+		simMode = 1
+	}
+	res, err := r.db.ExecContext(ctx, query, c.Name, c.Description, c.TypeID, c.ZoneID, isEnabled, simMode, c.Metadata, c.UpdatedAt, c.ID)
 	if err != nil {
 		return err
 	}

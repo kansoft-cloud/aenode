@@ -22,14 +22,19 @@ var (
 	ErrPointCodeRequired = errors.New("code is required")
 	ErrPointNameRequired = errors.New("name is required")
 	ErrNotWritable        = errors.New("point is read only")
-	ErrControllerDisabled = errors.New("controller is disabled")
-	ErrControllerOffline  = errors.New("controller is offline")
-	ErrWriteTimeout      = errors.New("point write timed out")
-	ErrCommandInFlight   = errors.New("point command already in flight")
+	ErrControllerDisabled   = errors.New("controller is disabled")
+	ErrControllerOffline    = errors.New("controller is offline")
+	ErrSimulationNotEnabled = errors.New("controller simulation mode is not enabled")
+	ErrWriteTimeout         = errors.New("point write timed out")
+	ErrCommandInFlight      = errors.New("point command already in flight")
 )
 
 type CommandDispatcher interface {
 	DispatchPointWrite(ctx context.Context, controllerCode, pointCode, dataType string, value any, pulseMS uint32, resetVal any) error
+}
+
+type SimulationInjector interface {
+	DispatchSimulatedPointValue(ctx context.Context, controllerID, controllerCode, pointCode string, rawValue any) error
 }
 
 type ActivityRecorder interface {
@@ -42,6 +47,7 @@ type Service struct {
 	store            *RuntimeStore
 	bus              *eventbus.Bus
 	dispatcher       CommandDispatcher
+	simInjector      SimulationInjector
 	activityRecorder ActivityRecorder
 	inFlight         sync.Map
 	createMu         sync.Map
@@ -58,6 +64,10 @@ func NewService(repo Repository, ctrlRepo controller.Repository, store *RuntimeS
 
 func (s *Service) SetCommandDispatcher(d CommandDispatcher) {
 	s.dispatcher = d
+}
+
+func (s *Service) SetSimulationInjector(inj SimulationInjector) {
+	s.simInjector = inj
 }
 
 func (s *Service) SetActivityRecorder(r ActivityRecorder) {

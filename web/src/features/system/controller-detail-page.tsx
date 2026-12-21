@@ -2,6 +2,7 @@ import * as React from "react"
 import { ArrowLeft, MoreVertical, Trash2, Unplug, Upload } from "lucide-react"
 import { useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -47,7 +48,7 @@ import type {
 } from "./types"
 
 const serializeControllerForm = (data: {
-  name: string; zone_id: string; type_id: string; is_enabled: boolean
+  name: string; zone_id: string; type_id: string; is_enabled: boolean; simulation_mode: boolean
 }) => JSON.stringify(data)
 
 export function ControllerDetailPage() {
@@ -76,11 +77,13 @@ export function ControllerDetailPage() {
   const [zoneId, setZoneId] = React.useState("")
   const [typeId, setTypeId] = React.useState("")
   const [isEnabled, setIsEnabled] = React.useState(true)
+  const [simulationMode, setSimulationMode] = React.useState(false)
   const [initialSnapshot, setInitialSnapshot] = React.useState<string | null>(null)
 
   const applyLoadedController = React.useCallback((item: ControllerItem) => {
     const z = item.zone_id ?? ""
     const tp = item.type_id ?? ""
+    const sim = Boolean(item.simulation_mode)
     setController(item)
     setName(item.name)
     setZoneId(z)
@@ -88,12 +91,14 @@ export function ControllerDetailPage() {
     setSelectedZoneItem(item.zone ?? (z ? { id: z, name: z } : null))
     setSelectedTypeItem(item.type ?? (tp ? { id: tp, name: tp } : null))
     setIsEnabled(item.is_enabled)
+    setSimulationMode(sim)
     setInitialSnapshot(
       serializeControllerForm({
         name: item.name.trim(),
         zone_id: z,
         type_id: tp,
         is_enabled: item.is_enabled,
+        simulation_mode: sim,
       })
     )
   }, [])
@@ -156,6 +161,7 @@ export function ControllerDetailPage() {
       controller_id?: string
       is_online?: boolean
       is_enabled?: boolean
+      simulation_mode?: boolean
       last_seen_at?: string
     } | null
     if (!p?.controller_id || p.controller_id !== controllerId || typeof p.is_online !== "boolean") {
@@ -167,12 +173,16 @@ export function ControllerDetailPage() {
             ...prev,
             is_online: p.is_online!,
             is_enabled: typeof p.is_enabled === "boolean" ? p.is_enabled : prev.is_enabled,
+            simulation_mode: typeof p.simulation_mode === "boolean" ? p.simulation_mode : prev.simulation_mode,
             last_seen_at: p.last_seen_at ?? prev.last_seen_at,
           }
         : prev
     )
     if (typeof p.is_enabled === "boolean") {
       setIsEnabled(p.is_enabled)
+    }
+    if (typeof p.simulation_mode === "boolean") {
+      setSimulationMode(p.simulation_mode)
     }
     if (!p.is_online) {
       setTelemetry(null)
@@ -204,8 +214,9 @@ export function ControllerDetailPage() {
         zone_id: zoneId,
         type_id: typeId,
         is_enabled: isEnabled,
+        simulation_mode: simulationMode,
       }),
-    [isEnabled, name, typeId, zoneId]
+    [isEnabled, name, simulationMode, typeId, zoneId]
   )
   const isDirty = initialSnapshot !== null && currentSnapshot !== initialSnapshot
   const canSave = Boolean(name.trim()) && isDirty
@@ -220,6 +231,7 @@ export function ControllerDetailPage() {
         zone_id: zoneId || null,
         type_id: typeId || null,
         is_enabled: isEnabled,
+        simulation_mode: simulationMode,
       })
       applyLoadedController(updated)
     } catch (err) {
@@ -288,6 +300,11 @@ export function ControllerDetailPage() {
             <h1 className="truncate text-xl font-bold tracking-tight">
               {controller?.name || t.system.controllers.detail}
             </h1>
+            {controller?.simulation_mode && (
+              <Badge variant="secondary" className="shrink-0">
+                {t.system.controllers.simulationBadge}
+              </Badge>
+            )}
             {controller && (
               <div className="flex shrink-0 items-center gap-2 pl-1">
                 <WifiSignalBars rssi={telemetry?.rssi} online={online} />
@@ -432,6 +449,23 @@ export function ControllerDetailPage() {
                       </Field>
 
                       <Field>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <FieldLabel>{t.system.controllers.simulationMode}</FieldLabel>
+                            <p className="text-xs text-muted-foreground">
+                              {t.system.controllers.simulationModeHint}
+                            </p>
+                          </div>
+                          <Switch
+                            checked={simulationMode}
+                            onCheckedChange={setSimulationMode}
+                            disabled={!canManage}
+                            aria-label={t.system.controllers.simulationMode}
+                          />
+                        </div>
+                      </Field>
+
+                      <Field>
                         <FieldLabel>{t.system.pairing.zone}</FieldLabel>
                         <AsyncCombobox
                           value={selectedZoneItem}
@@ -484,7 +518,11 @@ export function ControllerDetailPage() {
               }
             >
               <div className={desktopRightTab === "io" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                <ControllerIOCard controllerId={controller.id} headerTabs={desktopRightTabs} />
+                <ControllerIOCard
+                  controllerId={controller.id}
+                  simulationMode={Boolean(controller.simulation_mode && controller.is_enabled && controller.is_online)}
+                  headerTabs={desktopRightTabs}
+                />
               </div>
 
               <div className={desktopRightTab === "config" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>

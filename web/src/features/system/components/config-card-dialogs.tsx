@@ -66,10 +66,6 @@ export function ConfigCardDialogs({
   const [copiedJson, setCopiedJson] = React.useState(false)
   const [jsonError, setJsonError] = React.useState<string | null>(null)
 
-  React.useEffect(() => {
-    setJsonError(null)
-  }, [jsonOpen])
-
   const validateJsonDraft = (raw: string): { ok: true } | { ok: false; message: string } => {
     try {
       const parsed: unknown = JSON.parse(raw)
@@ -145,7 +141,13 @@ export function ConfigCardDialogs({
         confirmLabel={cfgT.switchProfileConfirm}
       />
 
-      <Dialog open={jsonOpen} onOpenChange={onJsonOpenChange}>
+      <Dialog
+        open={jsonOpen}
+        onOpenChange={(open) => {
+          setJsonError(null)
+          onJsonOpenChange(open)
+        }}
+      >
         <DialogContent className="flex max-h-[85dvh] max-w-2xl flex-col overflow-hidden">
           <DialogHeader className="shrink-0">
             <DialogTitle>{cfgT.advancedJson}</DialogTitle>

@@ -34,10 +34,10 @@ import { useLivePoint } from "@/shared/lib/realtime-store"
 import type { PointRef } from "../types"
 
 const STATUS_DOT_COLOR: Record<string, string> = {
-  green: "bg-emerald-500",
+  green: "bg-emerald-600",
   red: "bg-destructive",
   amber: "bg-amber-500",
-  blue: "bg-blue-500",
+  blue: "bg-blue-600",
   gray: "bg-muted-foreground/60",
 }
 

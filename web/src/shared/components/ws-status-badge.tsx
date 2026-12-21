@@ -13,7 +13,7 @@ export function WsStatusBadge() {
   } =
     status === "connected"
       ? {
-          dot: "bg-emerald-600 dark:bg-emerald-400",
+          dot: "bg-emerald-700 dark:bg-emerald-400",
           ping: "bg-emerald-500/75",
           text: t.ws.connected,
           cls: "text-foreground",

@@ -45,7 +45,7 @@ func (s *Service) SetCloudStatusProvider(p CloudStatusProvider) {
 func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 	data := &OverviewData{
 		Chart24h:         make([]OverviewChartPoint, 0, 24),
-		RecentActivities: make([]OverviewRecentActivity, 0, 6),
+		RecentActivities: make([]OverviewRecentActivity, 0, 10),
 	}
 
 	// 1. Health & Hardware Resources
@@ -233,21 +233,22 @@ type rawActivityDetails struct {
 
 func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentActivity, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, source_type, source_name, action_type, target_name, details, status, created_at
+		SELECT id, source_type, source_name, action_type, target_name, details, status, error_code, error_message, duration_ms, created_at
 		FROM activity_logs
 		ORDER BY created_at DESC
-		LIMIT 6;
+		LIMIT 10;
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("query recent activity_logs: %w", err)
 	}
 	defer rows.Close()
 
-	list := make([]OverviewRecentActivity, 0, 6)
+	list := make([]OverviewRecentActivity, 0, 10)
 	for rows.Next() {
 		var item OverviewRecentActivity
 		var sourceName, actionType string
-		var targetName sql.NullString
+		var targetName, errorCode, errorMessage sql.NullString
+		var durationMs sql.NullInt64
 		var detailsStr string
 
 		if err := rows.Scan(
@@ -258,6 +259,9 @@ func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentAc
 			&targetName,
 			&detailsStr,
 			&item.Status,
+			&errorCode,
+			&errorMessage,
+			&durationMs,
 			&item.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan recent activity: %w", err)
@@ -267,6 +271,15 @@ func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentAc
 		item.ActionType = actionType
 		if targetName.Valid {
 			item.TargetName = targetName.String
+		}
+		if errorCode.Valid {
+			item.ErrorCode = errorCode.String
+		}
+		if errorMessage.Valid {
+			item.ErrorMessage = errorMessage.String
+		}
+		if durationMs.Valid {
+			item.DurationMs = durationMs.Int64
 		}
 
 		var details rawActivityDetails

@@ -43,6 +43,9 @@ export interface OverviewRecentActivity {
   title: string
   subtitle: string
   status: string
+  error_code?: string
+  error_message?: string
+  duration_ms: number
   created_at: string
 }
 

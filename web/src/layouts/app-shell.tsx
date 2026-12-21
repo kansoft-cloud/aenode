@@ -4,6 +4,7 @@ import {
   ChevronsUpDown,
   Cpu,
   FileText,
+  History,
   Layers,
   LayoutGrid,
   LogOut,
@@ -92,10 +93,7 @@ export function AppShell() {
   const canReadZones = hasPermission(perms, "zone", "read")
   const canReadControllers = hasPermission(perms, "controller", "read")
   const canReadAutomations = hasPermission(perms, "automation", "read")
-  const canViewLogs =
-    hasPermission(perms, "system", "read") ||
-    canReadAutomations ||
-    canReadDevices
+  const canReadSystem = hasPermission(perms, "system", "read")
 
   const refreshPairings = React.useCallback(() => {
     if (!canReadControllers) return
@@ -180,7 +178,8 @@ export function AppShell() {
     {
       label: t.nav.groups.system,
       items: [
-        ...(canViewLogs ? [{ to: "/logs", label: t.nav.logs, icon: FileText }] : []),
+        ...(canReadSystem ? [{ to: "/logs/system", label: t.system.logs.system, icon: FileText }] : []),
+        ...(canReadAutomations ? [{ to: "/logs/activity", label: t.system.logs.automation, icon: History }] : []),
         { to: "/settings", label: t.nav.settings, icon: Settings },
       ],
     },
@@ -205,7 +204,8 @@ export function AppShell() {
   const mobileMore: NavItem[] = [
     ...(canReadDevices ? [{ to: "/devices", label: t.nav.devices, icon: Cpu }] : []),
     ...(canReadZones ? [{ to: "/zones", label: t.nav.zones, icon: MapPin }] : []),
-    ...(canViewLogs ? [{ to: "/logs", label: t.nav.logs, icon: FileText }] : []),
+    ...(canReadSystem ? [{ to: "/logs/system", label: t.system.logs.system, icon: FileText }] : []),
+    ...(canReadAutomations ? [{ to: "/logs/activity", label: t.system.logs.automation, icon: History }] : []),
     { to: "/settings", label: t.nav.settings, icon: Settings },
   ]
 
@@ -227,7 +227,7 @@ export function AppShell() {
                   tooltip={nodeVersion ? `${t.appName} · ${nodeVersion.version}` : t.appName}
                 >
                   <NavLink to="/">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                       <Cpu className="size-4" />
                     </div>
                     <div className="grid min-w-0 flex-1 text-left leading-tight">
@@ -282,7 +282,7 @@ export function AppShell() {
                             asChild
                             isActive={active}
                             tooltip={item.label}
-                            className="data-active:bg-primary/12 data-active:text-primary"
+                            className="data-active:bg-primary/20 data-active:text-primary dark:data-active:bg-emerald-500/18 dark:data-active:text-emerald-400"
                           >
                             <NavLink to={item.to} end={item.end}>
                               <Icon />
@@ -313,7 +313,7 @@ export function AppShell() {
                       tooltip={user?.display_name || user?.username || t.settings.tabs.account}
                     >
                       <Avatar>
-                        <AvatarFallback className="bg-primary/12 text-xs font-semibold text-primary">
+                        <AvatarFallback className="bg-primary/20 text-xs font-semibold text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                           {(user?.display_name || user?.username || "U")
                             .slice(0, 1)
                             .toUpperCase()}
@@ -381,7 +381,7 @@ export function AppShell() {
             <div className="flex items-center gap-2">
               <SidebarTrigger className="hidden md:inline-flex" />
               <div className="flex items-center gap-2 md:hidden">
-                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                   <Cpu className="size-4" />
                 </div>
                 <div className="grid min-w-0 leading-tight">
@@ -422,7 +422,7 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   `flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-                    isActive ? "text-primary" : "text-muted-foreground"
+                    isActive ? "text-primary dark:text-emerald-400" : "text-muted-foreground"
                   }`
                 }
               >
@@ -443,7 +443,7 @@ export function AppShell() {
             type="button"
             onClick={() => setMoreOpen(true)}
             className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-              isMoreActive ? "text-primary" : "text-muted-foreground"
+              isMoreActive ? "text-primary dark:text-emerald-400" : "text-muted-foreground"
             }`}
           >
             <MoreHorizontal className="size-5" />
@@ -471,7 +471,7 @@ export function AppShell() {
                     navigate(item.to)
                   }}
                   className={`flex w-full items-center justify-between py-3.5 text-left text-sm font-medium ${
-                    active ? "text-primary" : "text-foreground"
+                    active ? "text-primary dark:text-emerald-400" : "text-foreground"
                   }`}
                 >
                   <span className="flex items-center gap-3">

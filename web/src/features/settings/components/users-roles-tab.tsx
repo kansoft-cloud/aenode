@@ -262,7 +262,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                         <AvatarFallback
                           className={
                             isActive
-                              ? "bg-emerald-600/15 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                              ? "bg-emerald-600/20 font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
                               : "bg-muted font-semibold text-muted-foreground"
                           }
                         >
@@ -290,7 +290,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                           : t.settings.users.disabled
                       }
                       className={`mt-1 size-2.5 shrink-0 rounded-full ${
-                        isActive ? "bg-emerald-500" : "bg-muted-foreground/40"
+                        isActive ? "bg-emerald-600 dark:bg-emerald-500" : "bg-muted-foreground/40"
                       }`}
                     />
                   </div>

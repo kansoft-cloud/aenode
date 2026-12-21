@@ -121,7 +121,7 @@ export function SceneRunBanner({
   return (
     <Card
       size="sm"
-      className={cn("shrink-0", scene.is_running && !scene.is_paused && "border-emerald-600/45 dark:border-emerald-500/40")}
+      className={cn("shrink-0", scene.is_running && !scene.is_paused && "border-emerald-700/60 dark:border-emerald-400/55")}
     >
       <CardContent className="flex flex-col gap-3 py-1">
         <div className="flex items-center justify-between gap-2">
@@ -157,13 +157,13 @@ export function SceneRunBanner({
             <div
               className={cn(
                 "h-1.5 w-full overflow-hidden rounded-full",
-                scene.is_paused ? "bg-amber-500/20" : "bg-emerald-600/20 dark:bg-emerald-500/20"
+                scene.is_paused ? "bg-amber-500/20" : "bg-emerald-600/25 dark:bg-emerald-500/25"
               )}
             >
               <div
                 className={cn(
                   "h-full rounded-full transition-all",
-                  scene.is_paused ? "bg-amber-500" : "bg-emerald-600 dark:bg-emerald-500"
+                  scene.is_paused ? "bg-amber-500" : "bg-emerald-700 dark:bg-emerald-500"
                 )}
                 style={{ width: `${progressPct}%` }}
               />

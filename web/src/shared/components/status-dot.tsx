@@ -19,7 +19,7 @@ export function StatusDot({ online, label }: { online: boolean; label: string })
           <span
             className={cn(
               "relative inline-flex size-2 rounded-full",
-              online ? "bg-emerald-500" : "bg-red-500"
+              online ? "bg-emerald-600 dark:bg-emerald-500" : "bg-red-500"
             )}
           />
         </span>

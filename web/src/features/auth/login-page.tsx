@@ -61,7 +61,7 @@ export function LoginPage() {
       <main className="flex flex-1 items-center justify-center py-6">
         <Card className="w-full max-w-sm">
           <CardHeader className="items-center text-center">
-            <div className="mb-1 flex size-11 items-center justify-center rounded-lg bg-primary/12 text-primary">
+            <div className="mb-1 flex size-11 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
               <Cpu className="size-5" />
             </div>
             <CardTitle>{t.appName}</CardTitle>

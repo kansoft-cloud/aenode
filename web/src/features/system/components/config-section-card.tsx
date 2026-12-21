@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils"
 export type ConfigSectionTone = "primary" | "sky" | "amber" | "violet"
 
 const TONE_ICON_CLASS: Record<ConfigSectionTone, string> = {
-  primary: "bg-primary/12 text-primary",
-  sky: "bg-sky-600/15 text-sky-700 dark:bg-sky-500/12 dark:text-sky-400",
+  primary: "bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400",
+  sky: "bg-sky-600/22 text-sky-800 dark:bg-sky-500/22 dark:text-sky-300",
   amber: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
   violet: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
 }
@@ -122,29 +122,29 @@ export function ConfigSectionCard({
 }
 
 const TILE_BOUND: Record<ConfigSectionTone, string> = {
-  primary: "border-primary/30 bg-primary/[0.04] hover:border-primary/55 hover:bg-primary/[0.08]",
-  sky: "border-sky-600/30 bg-sky-600/[0.04] hover:border-sky-600/55 hover:bg-sky-600/[0.08] dark:border-sky-500/25 dark:bg-sky-500/[0.03] dark:hover:border-sky-500/50 dark:hover:bg-sky-500/[0.06]",
+  primary: "border-primary/45 bg-primary/10 hover:border-primary/65 hover:bg-primary/16 dark:border-emerald-500/45 dark:bg-emerald-500/12 dark:hover:border-emerald-400/60 dark:hover:bg-emerald-500/18",
+  sky: "border-sky-700/45 bg-sky-600/12 hover:border-sky-700/65 hover:bg-sky-600/18 dark:border-sky-400/40 dark:bg-sky-500/12 dark:hover:border-sky-400/60 dark:hover:bg-sky-500/18",
   amber: "border-amber-500/25 bg-amber-500/[0.03] hover:border-amber-500/50 hover:bg-amber-500/[0.06]",
   violet: "border-violet-500/25 bg-violet-500/[0.03] hover:border-violet-500/50 hover:bg-violet-500/[0.06]",
 }
 
 const TILE_AUTO: Record<ConfigSectionTone, string> = {
-  primary: "border-border bg-card hover:border-primary/45 hover:bg-muted/40",
-  sky: "border-border bg-card hover:border-sky-600/45 hover:bg-muted/40 dark:hover:border-sky-500/40",
+  primary: "border-border bg-card hover:border-primary/45 hover:bg-muted/40 dark:hover:border-emerald-500/45",
+  sky: "border-border bg-card hover:border-sky-700/55 hover:bg-muted/40 dark:hover:border-sky-400/50",
   amber: "border-border bg-card hover:border-amber-500/40 hover:bg-muted/40",
   violet: "border-border bg-card hover:border-violet-500/40 hover:bg-muted/40",
 }
 
 const TILE_BADGE: Record<ConfigSectionTone, string> = {
-  primary: "bg-primary/12 text-primary",
-  sky: "bg-sky-600/15 text-sky-700 dark:bg-sky-500/12 dark:text-sky-400",
+  primary: "bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400",
+  sky: "bg-sky-600/22 text-sky-800 dark:bg-sky-500/22 dark:text-sky-300",
   amber: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
   violet: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
 }
 
 const TILE_DOT: Record<ConfigSectionTone, string> = {
-  primary: "bg-primary",
-  sky: "bg-sky-600 dark:bg-sky-500",
+  primary: "bg-primary dark:bg-emerald-400",
+  sky: "bg-sky-700 dark:bg-sky-500",
   amber: "bg-amber-500",
   violet: "bg-violet-500",
 }

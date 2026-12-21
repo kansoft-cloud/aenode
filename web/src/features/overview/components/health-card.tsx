@@ -1,3 +1,4 @@
+import * as React from "react"
 import { ChevronRight, Clock, Cpu, Database, HardDrive, MemoryStick } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/i18n"
@@ -22,7 +23,25 @@ function getStatusStyle(status: string, score: number): { ring: string; tone: St
   if (status === "warning" || status === "degraded" || score < 80) {
     return { ring: "text-amber-500", tone: "warning" }
   }
-  return { ring: "text-emerald-700 dark:text-emerald-400", tone: "success" }
+  return { ring: "text-primary dark:text-emerald-400", tone: "success" }
+}
+
+export function useLiveUptime(uptimeSec: number): number {
+  const [state, setState] = React.useState({ baseSec: uptimeSec, extraSec: 0 })
+
+  React.useEffect(() => {
+    const id = window.setInterval(() => {
+      setState((prev) =>
+        prev.baseSec === uptimeSec
+          ? { baseSec: uptimeSec, extraSec: prev.extraSec + 1 }
+          : { baseSec: uptimeSec, extraSec: 1 }
+      )
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [uptimeSec])
+
+  if (!Number.isFinite(uptimeSec) || uptimeSec <= 0) return 0
+  return state.baseSec === uptimeSec ? uptimeSec + state.extraSec : uptimeSec
 }
 
 export function HealthCard({
@@ -33,6 +52,7 @@ export function HealthCard({
   onOpenDetails,
 }: HealthCardProps) {
   const { t } = useI18n()
+  const liveUptimeSec = useLiveUptime(health.uptime_sec)
   const score = Math.max(0, Math.min(100, Math.round(health.score)))
   const colors = getStatusStyle(health.status, score)
 
@@ -95,7 +115,7 @@ export function HealthCard({
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t.overview.uptime}:{" "}
                   <span className="font-medium text-foreground tabular-nums">
-                    {formatUptime(health.uptime_sec)}
+                    {formatUptime(liveUptimeSec)}
                   </span>
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -206,7 +226,7 @@ export function HealthCard({
                 <Clock className="size-3.5 shrink-0" />
                 <span>{t.overview.uptime}:</span>
                 <span className="font-semibold text-foreground tabular-nums">
-                  {formatUptime(health.uptime_sec)}
+                  {formatUptime(liveUptimeSec)}
                 </span>
               </div>
             </div>

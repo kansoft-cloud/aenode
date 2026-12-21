@@ -4,6 +4,7 @@ import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { formatBytes, formatBytesMinKB, formatRate, formatUptime } from "@/shared/lib/format"
 import type { OverviewHealth } from "../types"
 import { ResourceRing } from "./hardware-card"
+import { useLiveUptime } from "./health-card"
 
 interface HardwareDialogProps {
   open: boolean
@@ -13,6 +14,7 @@ interface HardwareDialogProps {
 
 export function HardwareDialog({ open, health, onClose }: HardwareDialogProps) {
   const { t } = useI18n()
+  const liveUptimeSec = useLiveUptime(health.uptime_sec)
 
   return (
     <ResponsiveSheet
@@ -63,7 +65,7 @@ export function HardwareDialog({ open, health, onClose }: HardwareDialogProps) {
             </span>
             <span className="flex items-center gap-1.5 font-medium tabular-nums">
               <span className="inline-flex items-center gap-0.5">
-                <ArrowDown className="size-3 text-emerald-700 dark:text-emerald-400" />
+                <ArrowDown className="size-3 text-emerald-700 dark:text-emerald-300" />
                 {formatRate(health.network_rx_bytes_sec)}
               </span>
               <span className="text-muted-foreground">·</span>
@@ -80,7 +82,7 @@ export function HardwareDialog({ open, health, onClose }: HardwareDialogProps) {
               <span>{t.overview.uptime}</span>
             </span>
             <span className="font-semibold tabular-nums">
-              {formatUptime(health.uptime_sec)}
+              {formatUptime(liveUptimeSec)}
             </span>
           </div>
         </div>

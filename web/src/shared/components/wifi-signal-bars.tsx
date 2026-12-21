@@ -22,7 +22,7 @@ export function WifiSignalBars({
   const level = online ? getWifiSignalLevel(rssi) : 0
   const activeColor =
     level === 3
-      ? "bg-emerald-500"
+      ? "bg-emerald-600 dark:bg-emerald-500"
       : level === 2
         ? "bg-amber-500"
         : level === 1

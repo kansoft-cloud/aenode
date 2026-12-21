@@ -166,7 +166,7 @@ export function RuleConditionsCard({
       getRowClassName={(idx) => {
         const matched = Boolean(conditionsMet?.[idx])
         const pulsing = Boolean(pulsingIndices?.has(idx))
-        return matched || pulsing ? "border-sky-600/60 bg-sky-600/8 dark:border-sky-500/60 dark:bg-sky-500/5" : undefined
+        return matched || pulsing ? "border-sky-700/65 bg-sky-600/16 dark:border-sky-400/60 dark:bg-sky-500/14" : undefined
       }}
       addLabel={t.automations.rules.addCondition}
       emptyLabel={t.automations.rules.emptyConditions}
@@ -259,7 +259,7 @@ export function RuleConditionsCard({
 
         return (
           <>
-            <div className="relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-600/15 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400 @md:size-11">
+            <div className="relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-600/22 text-sky-800 dark:bg-sky-500/22 dark:text-sky-300 @md:size-11">
               {condHighlight && (
                 <span aria-hidden className="step-icon-ring step-icon-ring-sky" />
               )}

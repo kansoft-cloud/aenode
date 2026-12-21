@@ -96,26 +96,22 @@ export function CloudTunnelSection({
 
     return (
       <div className="flex items-center justify-between gap-2 border-t pt-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {isConnecting ? (
-              <Spinner className="size-3.5" />
+              <Spinner className="size-3.5 shrink-0 text-muted-foreground" />
             ) : (
-              <CloudOff className="size-3.5" />
+              <CloudOff className="size-3.5 shrink-0 text-muted-foreground" />
             )}
+            <span className="text-xs font-medium">{t.system.cloud.title}</span>
+            <StatusBadge tone={getCloudTone(cloud.status)} label={statusLabel} />
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-medium">{t.system.cloud.title}</span>
-              <StatusBadge tone={getCloudTone(cloud.status)} label={statusLabel} />
-            </div>
-            <p
-              title={description}
-              className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground"
-            >
-              {description}
-            </p>
-          </div>
+          <p
+            title={description}
+            className="mt-1 line-clamp-2 text-xs leading-snug text-muted-foreground"
+          >
+            {description}
+          </p>
         </div>
 
         {canManage && (
@@ -139,29 +135,35 @@ export function CloudTunnelSection({
 
   return (
     <div className="flex flex-col gap-2 border-t pt-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-            <Cloud className="size-3.5" />
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Cloud className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-300" />
           <span className="text-xs font-medium">{t.system.cloud.title}</span>
           <StatusBadge
             tone="success"
             label={t.system.cloud.connected}
             pulse
           />
+        </div>
+
+        <div className="order-3 flex w-full items-center gap-1.5 text-xs text-muted-foreground sm:order-2 sm:ml-auto sm:w-auto">
           <CloudLatencyBadge
             latencyMs={cloud.latency_ms}
             isConnected={isConnected}
+            showDot={false}
+            className="text-xs font-semibold"
           />
           {expiryText && (
-            <span
-              title={countdown.formattedExpiryTime ?? undefined}
-              className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums"
-            >
-              <Clock className="size-3 shrink-0" />
-              <span>{expiryText}</span>
-            </span>
+            <>
+              <span aria-hidden>·</span>
+              <span
+                title={countdown.formattedExpiryTime ?? undefined}
+                className="inline-flex items-center gap-1 text-xs tabular-nums"
+              >
+                <Clock className="size-3.5 shrink-0" />
+                <span>{expiryText}</span>
+              </span>
+            </>
           )}
         </div>
 
@@ -172,6 +174,7 @@ export function CloudTunnelSection({
             size="icon-xs"
             aria-label={t.system.cloud.configure}
             onClick={() => navigate("/settings/cloud")}
+            className="order-2 shrink-0 sm:order-3"
           >
             <Settings className="size-3.5 text-muted-foreground" />
           </Button>
@@ -179,13 +182,13 @@ export function CloudTunnelSection({
       </div>
 
       {cloud.public_url && (
-        <div className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-muted/50 px-2.5 py-1.5">
+        <div className="flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/30 px-2.5 py-1.5">
           <a
             href={cloud.public_url}
             target="_blank"
             rel="noopener noreferrer"
             title={cloud.public_url}
-            className="inline-flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-primary hover:underline"
+            className="inline-flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-primary hover:underline dark:text-emerald-400"
           >
             <span className="truncate">{cloud.public_url}</span>
             <ExternalLink className="size-3 shrink-0" />
@@ -198,7 +201,7 @@ export function CloudTunnelSection({
             onClick={() => void handleCopy()}
           >
             {copied ? (
-              <Check className="text-emerald-700 dark:text-emerald-400" />
+              <Check className="text-emerald-700 dark:text-emerald-300" />
             ) : (
               <Copy className="text-muted-foreground" />
             )}

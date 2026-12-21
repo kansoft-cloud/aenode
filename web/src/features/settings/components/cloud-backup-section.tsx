@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -62,7 +63,7 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
 
   React.useEffect(() => {
     let active = true
-    getCloudBackupStatus(true)
+    getCloudBackupStatus(false)
       .then((data) => {
         if (active) setStatus(data)
       })
@@ -142,7 +143,7 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
     <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
             <Cloud className="size-4" />
           </div>
           <h3 className="text-sm font-medium">{c.title}</h3>
@@ -188,57 +189,61 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
               </Alert>
             )}
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <Badge variant="secondary">{planLabel}</Badge>
-                {status.policy && (
+            <div className="rounded-lg border bg-muted/30 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Badge variant="secondary">{planLabel}</Badge>
+                  {status.policy && (
+                    <span className="text-xs text-muted-foreground">
+                      {c.retentionShort.replace(
+                        "{count}",
+                        String(status.policy.max_backups)
+                      )}{" "}
+                      · {formatInterval(status.policy.auto_interval_hours)}
+                    </span>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-7 shrink-0"
+                  aria-label={c.refreshPolicy}
+                  title={c.refreshPolicy}
+                  disabled={refreshing || pushing || disabled}
+                  onClick={() => void loadStatus(true)}
+                >
+                  <RefreshCw
+                    className={
+                      refreshing ? "size-3.5 animate-spin" : "size-3.5"
+                    }
+                  />
+                </Button>
+              </div>
+
+              <Separator className="my-3" />
+
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-sm font-medium">{c.autoLabel}</span>
                   <span className="text-xs text-muted-foreground">
-                    {c.retentionShort.replace(
-                      "{count}",
-                      String(status.policy.max_backups)
-                    )}{" "}
-                    · {formatInterval(status.policy.auto_interval_hours)}
+                    {c.autoDesc}
                   </span>
-                )}
-              </div>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 shrink-0"
-                aria-label={c.refreshPolicy}
-                title={c.refreshPolicy}
-                disabled={refreshing || pushing || disabled}
-                onClick={() => void loadStatus(true)}
-              >
-                <RefreshCw
-                  className={
-                    refreshing ? "size-3.5 animate-spin" : "size-3.5"
-                  }
+                </div>
+                <Switch
+                  checked={status.auto_enabled}
+                  disabled={savingAuto || disabled}
+                  onCheckedChange={(checked) => void handleToggleAuto(checked)}
                 />
-              </Button>
-            </div>
-
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium">{c.autoLabel}</span>
-                <span className="text-xs text-muted-foreground">
-                  {c.autoDesc}
-                </span>
               </div>
-              <Switch
-                checked={status.auto_enabled}
-                disabled={savingAuto || disabled}
-                onCheckedChange={(checked) => void handleToggleAuto(checked)}
-              />
             </div>
 
-            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/20 p-3.5 text-xs sm:grid-cols-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-muted-foreground">
                   {c.lastPushedLabel}
                 </span>
-                <span className="font-medium text-foreground">
+                <span className="font-medium text-foreground tabular-nums">
                   {status.last_pushed_at
                     ? formatDateTimeShort(status.last_pushed_at, locale)
                     : c.neverPushed}
@@ -248,7 +253,7 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
                 <span className="text-muted-foreground">
                   {c.nextAutoLabel}
                 </span>
-                <span className="font-medium text-foreground">
+                <span className="font-medium text-foreground tabular-nums">
                   {!status.auto_enabled
                     ? c.autoDisabledHint
                     : status.policy?.next_auto_due_at
@@ -264,8 +269,8 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
                 <span
                   className={
                     sizeExceeded
-                      ? "font-medium text-destructive"
-                      : "font-medium text-foreground"
+                      ? "font-medium text-destructive tabular-nums"
+                      : "font-medium text-foreground tabular-nums"
                   }
                 >
                   {status.last_size_bytes > 0

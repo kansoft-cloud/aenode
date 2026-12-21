@@ -175,14 +175,14 @@ export function Chart24h({ points }: Chart24hProps) {
         <CardTitle>{t.overview.chart.title}</CardTitle>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-primary" />
+            <span className="size-2.5 rounded-full bg-primary dark:bg-emerald-400" />
             <span>{t.overview.chart.ruleRuns}</span>
             <span className="font-semibold text-foreground tabular-nums">
               · {totalRuleRuns}
             </span>
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-sky-500 dark:bg-sky-400" />
+            <span className="size-2.5 rounded-full bg-sky-600 dark:bg-sky-400" />
             <span>{t.overview.chart.ioEvents}</span>
             <span className="font-semibold text-foreground tabular-nums">
               · {totalIoEvents}
@@ -212,7 +212,7 @@ export function Chart24h({ points }: Chart24hProps) {
                 <div className="space-y-0.5 tabular-nums">
                   <div className="flex items-center justify-between gap-3">
                     <span className="flex items-center gap-1.5 text-muted-foreground">
-                      <span className="size-2 rounded-full bg-primary" />
+                      <span className="size-2 rounded-full bg-primary dark:bg-emerald-400" />
                       {t.overview.chart.ruleRuns}
                     </span>
                     <span className="font-semibold text-foreground">
@@ -221,7 +221,7 @@ export function Chart24h({ points }: Chart24hProps) {
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <span className="flex items-center gap-1.5 text-muted-foreground">
-                      <span className="size-2 rounded-full bg-sky-500 dark:bg-sky-400" />
+                      <span className="size-2 rounded-full bg-sky-600 dark:bg-sky-400" />
                       {t.overview.chart.ioEvents}
                     </span>
                     <span className="font-semibold text-foreground">
@@ -283,7 +283,7 @@ export function Chart24h({ points }: Chart24hProps) {
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="stroke-sky-500 dark:stroke-sky-400"
+                className="stroke-sky-600 dark:stroke-sky-400"
               />
 
               {/* Rule Runs area & line */}
@@ -313,7 +313,7 @@ export function Chart24h({ points }: Chart24hProps) {
                     cx={activeIoPt.x}
                     cy={activeIoPt.y}
                     r="4"
-                    className="fill-sky-500 stroke-card dark:fill-sky-400"
+                    className="fill-sky-600 stroke-card dark:fill-sky-400"
                     strokeWidth="2"
                   />
                   <circle

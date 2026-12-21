@@ -219,10 +219,10 @@ export function CloudPanel() {
   return (
     <div className="flex flex-col gap-5">
       {!loading && !isConnected && (
-        <div className="relative overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-br from-primary/8 via-card to-card p-4 sm:p-5">
+        <div className="relative overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/14 via-card to-card p-4 sm:p-5 dark:border-emerald-500/35 dark:from-emerald-500/12">
           <div className="flex flex-col gap-4 @xl:flex-row @xl:items-start @xl:justify-between">
             <div className="min-w-0 flex-1 space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/18 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:border-emerald-500/35 dark:bg-emerald-500/18 dark:text-emerald-400">
                 <Sparkles className="size-3" />
                 <span>{t.system.cloud.promo.badge}</span>
               </span>
@@ -234,15 +234,15 @@ export function CloudPanel() {
               </p>
               <div className="flex flex-wrap gap-2 pt-0.5">
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
-                  <Globe className="size-3.5 shrink-0 text-primary" />
+                  <Globe className="size-3.5 shrink-0 text-primary dark:text-emerald-400" />
                   <span>{t.system.cloud.promo.benefitRemote}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
-                  <ShieldCheck className="size-3.5 shrink-0 text-primary" />
+                  <ShieldCheck className="size-3.5 shrink-0 text-primary dark:text-emerald-400" />
                   <span>{t.system.cloud.promo.benefitBackup}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
-                  <Layers className="size-3.5 shrink-0 text-primary" />
+                  <Layers className="size-3.5 shrink-0 text-primary dark:text-emerald-400" />
                   <span>{t.system.cloud.promo.benefitFleet}</span>
                 </span>
               </div>
@@ -273,7 +273,7 @@ export function CloudPanel() {
           <div className="mt-4 grid gap-3 border-t border-border/60 pt-4 @xl:grid-cols-3">
             {cloudSteps.map((step, idx) => (
               <div key={step.title} className="flex items-start gap-2.5">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary tabular-nums">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/20 text-[11px] font-semibold text-primary tabular-nums dark:bg-emerald-500/18 dark:text-emerald-400">
                   {idx + 1}
                 </span>
                 <div className="min-w-0 space-y-0.5">
@@ -296,7 +296,7 @@ export function CloudPanel() {
             <div
               className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
                 isConnected
-                  ? "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                  ? "bg-emerald-600/20 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
                   : "bg-muted text-muted-foreground"
               }`}
             >
@@ -358,7 +358,7 @@ export function CloudPanel() {
                         onClick={() => void handleCopyPublicUrl()}
                       >
                         {copied ? (
-                          <Check className="text-emerald-700 dark:text-emerald-400" />
+                          <Check className="text-emerald-700 dark:text-emerald-300" />
                         ) : (
                           <Copy className="text-muted-foreground" />
                         )}

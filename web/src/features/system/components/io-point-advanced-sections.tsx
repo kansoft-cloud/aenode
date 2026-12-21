@@ -31,11 +31,11 @@ import {
 const STATUS_COLORS = ["green", "gray", "yellow", "red", "blue"] as const
 
 const COLOR_DOT_CLASS: Record<string, string> = {
-  green: "bg-emerald-500",
+  green: "bg-emerald-600",
   gray: "bg-muted-foreground",
   yellow: "bg-amber-500",
   red: "bg-destructive",
-  blue: "bg-blue-500",
+  blue: "bg-blue-600",
 }
 
 export function IoPointAlarmConfig({

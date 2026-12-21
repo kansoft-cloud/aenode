@@ -59,6 +59,7 @@ func setupTestDB(t *testing.T) *sql.DB {
 		target_name TEXT,
 		details TEXT NOT NULL,
 		status TEXT NOT NULL,
+		error_code TEXT,
 		error_message TEXT,
 		duration_ms INTEGER NOT NULL,
 		created_at TEXT NOT NULL
@@ -210,7 +211,7 @@ func TestOverviewService_RecentActivitiesLimitAndDedupe(t *testing.T) {
 	defer db.Close()
 
 	now := time.Now().UTC()
-	for i := 0; i < 8; i++ {
+	for i := 0; i < 12; i++ {
 		ts := now.Add(time.Duration(i) * time.Second).Format(time.RFC3339)
 		_, err := db.Exec(`
 			INSERT INTO activity_logs (id, source_type, source_name, action_type, target_type, target_name, details, status, duration_ms, created_at)
@@ -227,12 +228,15 @@ func TestOverviewService_RecentActivitiesLimitAndDedupe(t *testing.T) {
 		t.Fatalf("GetOverview error: %v", err)
 	}
 
-	if len(data.RecentActivities) != 6 {
-		t.Fatalf("expected 6 recent activities, got %d", len(data.RecentActivities))
+	if len(data.RecentActivities) != 10 {
+		t.Fatalf("expected 10 recent activities, got %d", len(data.RecentActivities))
 	}
 	for i, act := range data.RecentActivities {
 		if act.Subtitle != "" {
 			t.Errorf("activity[%d] expected empty subtitle when title == subtitle, got %q", i, act.Subtitle)
+		}
+		if act.DurationMs != 5 {
+			t.Errorf("activity[%d] expected duration_ms=5, got %d", i, act.DurationMs)
 		}
 	}
 }

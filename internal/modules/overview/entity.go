@@ -42,15 +42,18 @@ type OverviewChartPoint struct {
 
 // OverviewRecentActivity thông tin sự kiện gần nhất hiển thị ở tầng 4.
 type OverviewRecentActivity struct {
-	ID         string `json:"id"`
-	SourceType string `json:"source_type"`
-	SourceName string `json:"source_name"`
-	ActionType string `json:"action_type"`
-	TargetName string `json:"target_name"`
-	Title      string `json:"title"`
-	Subtitle   string `json:"subtitle"`
-	Status     string `json:"status"`
-	CreatedAt  string `json:"created_at"`
+	ID           string `json:"id"`
+	SourceType   string `json:"source_type"`
+	SourceName   string `json:"source_name"`
+	ActionType   string `json:"action_type"`
+	TargetName   string `json:"target_name"`
+	Title        string `json:"title"`
+	Subtitle     string `json:"subtitle"`
+	Status       string `json:"status"`
+	ErrorCode    string `json:"error_code,omitempty"`
+	ErrorMessage string `json:"error_message,omitempty"`
+	DurationMs   int64  `json:"duration_ms"`
+	CreatedAt    string `json:"created_at"`
 }
 
 // OverviewCloud thông tin trạng thái Cloud Tunnel an toàn hiển thị trên Tổng quan.

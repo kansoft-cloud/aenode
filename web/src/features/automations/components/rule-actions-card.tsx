@@ -42,18 +42,18 @@ interface RuleActionsCardProps {
 }
 
 const STEP_ROW_STYLES: Record<string, string> = {
-  running: "border-emerald-600/60 bg-emerald-600/8 dark:border-emerald-500/60 dark:bg-emerald-500/5",
+  running: "border-emerald-700/65 bg-emerald-600/14 dark:border-emerald-400/60 dark:bg-emerald-500/12",
   paused: "border-amber-500/60 bg-amber-500/5",
-  success: "border-emerald-600/45 bg-emerald-600/8 dark:border-emerald-500/40 dark:bg-emerald-500/5",
+  success: "border-emerald-700/55 bg-emerald-600/14 dark:border-emerald-400/50 dark:bg-emerald-500/12",
   failed: "border-destructive/60 bg-destructive/5",
   stopped: "border-amber-500/40 bg-amber-500/5",
   pending: "opacity-75",
 }
 
 const STEP_BADGE_STYLES: Record<string, string> = {
-  running: "bg-emerald-600/15 text-emerald-800 border-emerald-600/35 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30",
+  running: "bg-emerald-600/20 text-emerald-700 border-emerald-700/55 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/50",
   paused: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
-  success: "bg-emerald-600/15 text-emerald-800 border-emerald-600/35 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30",
+  success: "bg-emerald-600/20 text-emerald-700 border-emerald-700/55 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/50",
   failed: "bg-destructive/15 text-destructive border-destructive/30",
   stopped: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
   pending: "bg-muted text-muted-foreground border-border",
@@ -165,7 +165,7 @@ export function RuleActionsCard({
           <>
             <div
               className={cn(
-                "relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400 @md:size-11",
+                "relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600/20 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 @md:size-11",
                 stepStatus === "failed" && "bg-destructive/15 text-destructive",
                 (stepStatus === "paused" || stepStatus === "stopped") && "bg-amber-500/15 text-amber-600 dark:text-amber-400"
               )}

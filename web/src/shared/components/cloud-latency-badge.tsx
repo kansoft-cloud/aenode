@@ -31,8 +31,8 @@ export function CloudLatencyBadge({
   }
 
   const val = Math.round(latencyMs)
-  let colorClass = "text-emerald-700 dark:text-emerald-400"
-  let dotClass = "bg-emerald-500"
+  let colorClass = "text-emerald-700 dark:text-emerald-300"
+  let dotClass = "bg-emerald-600 dark:bg-emerald-500"
 
   if (val > 150) {
     colorClass = "text-destructive"

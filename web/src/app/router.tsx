@@ -21,7 +21,7 @@ import { SettingsRolesPage } from "@/features/settings/settings-roles-page"
 import { SettingsUsersPage } from "@/features/settings/settings-users-page"
 import { ControllerDetailPage } from "@/features/system/controller-detail-page"
 import { ControllersPage } from "@/features/system/controllers-page"
-import { LogsPage } from "@/features/system/logs-page"
+import { ActivityLogsPage, LogsRedirectPage, SystemLogsPage } from "@/features/system/logs-page"
 import { useI18n } from "@/i18n"
 import { AppShell } from "@/layouts/app-shell"
 import { getBasePath } from "@/shared/lib/base-path"
@@ -124,8 +124,14 @@ export function AppRouter() {
                 <Route path="controllers" element={<ControllersPage />} />
                 <Route path="controllers/:controllerId" element={<ControllerDetailPage />} />
               </Route>
-              <Route element={<PermissionRoute checks={[["system", "read"], ["automation", "read"], ["device", "read"]]} />}>
-                <Route path="logs" element={<LogsPage />} />
+              <Route element={<PermissionRoute checks={[["system", "read"], ["automation", "read"]]} />}>
+                <Route path="logs" element={<LogsRedirectPage />} />
+              </Route>
+              <Route element={<PermissionRoute checks={[["system", "read"]]} />}>
+                <Route path="logs/system" element={<SystemLogsPage />} />
+              </Route>
+              <Route element={<PermissionRoute checks={[["automation", "read"]]} />}>
+                <Route path="logs/activity" element={<ActivityLogsPage />} />
               </Route>
               <Route path="settings" element={<SettingsPage />}>
                 <Route path="profile" element={<SettingsProfilePage />} />

@@ -11,13 +11,13 @@ interface HardwareCardProps {
 export function getResourceDotClass(percent: number): string {
   if (percent >= 90) return "bg-destructive"
   if (percent >= 75) return "bg-amber-500"
-  return "bg-primary"
+  return "bg-primary dark:bg-emerald-400"
 }
 
 function getResourceStrokeClass(percent: number): string {
   if (percent >= 90) return "text-destructive"
   if (percent >= 75) return "text-amber-500"
-  return "text-emerald-700 dark:text-emerald-400"
+  return "text-primary dark:text-emerald-400"
 }
 
 export function ResourceRing({
@@ -135,7 +135,7 @@ export function HardwareCard({ health }: HardwareCardProps) {
             </span>
             <span className="flex items-center gap-1.5 font-medium tabular-nums">
               <span className="inline-flex items-center gap-0.5">
-                <ArrowDown className="size-3 text-emerald-700 dark:text-emerald-400" />
+                <ArrowDown className="size-3 text-emerald-700 dark:text-emerald-300" />
                 {formatRate(health.network_rx_bytes_sec)}
               </span>
               <span className="text-muted-foreground">·</span>

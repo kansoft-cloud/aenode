@@ -366,7 +366,7 @@ export function LanPairingDialog({
       {step === "connecting" && (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           {isActive ? (
-            <CheckCircle2 className="size-10 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="size-10 text-emerald-700 dark:text-emerald-300" />
           ) : isFailed ? (
             <AlertCircle className="size-10 text-destructive" />
           ) : (

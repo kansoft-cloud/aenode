@@ -1173,6 +1173,7 @@
         "cloud_backup_manual": "Sao lưu lên Cloud (thủ công)",
         "cloud_backup_auto": "Sao lưu lên Cloud (tự động)",
         "point_write": "Ghi điểm IO",
+        "point_simulate": "Giả lập điểm IO",
         "rule_fire": "Chạy quy tắc",
         "scene_execute": "Chạy kịch bản",
         "delay": "Chờ",

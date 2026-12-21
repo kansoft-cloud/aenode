@@ -1173,6 +1173,7 @@
         "cloud_backup_manual": "Cloud backup (manual)",
         "cloud_backup_auto": "Cloud backup (auto)",
         "point_write": "Write IO point",
+        "point_simulate": "Simulate IO point",
         "rule_fire": "Run rule",
         "scene_execute": "Run scene",
         "delay": "Wait",

@@ -149,6 +149,7 @@ func shouldSkipAuditPath(path string) bool {
 func shouldSkipAuditPattern(pattern string) bool {
 	skipSuffixes := []string{
 		"/write",
+		"/simulate",
 		"/trigger",
 		"/pause",
 		"/resume",

@@ -66,6 +66,10 @@ func TestAuditMiddleware(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"success":true}`))
 	})
+	r.Post("/api/v1/io-points/{id}/simulate", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"success":true,"data":{"ok":true,"id":"pt-1","value":1}}`))
+	})
 	r.Post("/api/v1/controllers/{id}/firmware", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"success":true,"data":{"id":"ctrl-1","name":"Ctrl 1"}}`))
@@ -95,6 +99,12 @@ func TestAuditMiddleware(t *testing.T) {
 	req3.Header.Set("Content-Type", "application/json")
 	rec3 := httptest.NewRecorder()
 	r.ServeHTTP(rec3, req3)
+
+	// 3b. IO point simulate -> skipped (handled by activity_logs)
+	req3b := httptest.NewRequest(http.MethodPost, "/api/v1/io-points/pt-1/simulate", bytes.NewBufferString(`{"value":1}`))
+	req3b.Header.Set("Content-Type", "application/json")
+	rec3b := httptest.NewRecorder()
+	r.ServeHTTP(rec3b, req3b)
 
 	// 4. Controller firmware upload -> recorded as upload_firmware
 	req4 := httptest.NewRequest(http.MethodPost, "/api/v1/controllers/ctrl-1/firmware", nil)

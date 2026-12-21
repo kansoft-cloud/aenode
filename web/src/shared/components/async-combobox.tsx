@@ -54,11 +54,13 @@ export function AsyncCombobox<T extends AsyncComboboxOption>({
   const [hasOpened, setHasOpened] = React.useState(false)
   const debouncedQuery = useDebouncedValue(query, 300)
 
-  React.useEffect(() => {
+  const [prevEnabled, setPrevEnabled] = React.useState(enabled)
+  if (prevEnabled !== enabled) {
+    setPrevEnabled(enabled)
     if (!enabled) {
       setHasOpened(false)
     }
-  }, [enabled])
+  }
 
   const { items, loading, hasMore, loadingMore, loadMore } = useCursorList(
     (cursor, signal) => fetchPage(debouncedQuery, cursor, signal),

@@ -60,17 +60,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Check Go
-        run: go vet ./... && go test ./...
-
-      - name: Check Web
-        run: |
-          cd web
-          npm ci --no-audit --no-fund
-          npm run lint
-          npm run typecheck
-
-      - name: Build web embed and binaries
+      - name: Check, build web embed and binaries
         run: |
           rm -rf build
           bash ./build.sh all

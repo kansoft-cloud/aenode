@@ -4,6 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="${ROOT_DIR}/build"
 VERSION_FILE="${ROOT_DIR}/VERSION"
+SKIP_CHECK=0
+WEB_DEPS_INSTALLED=0
 
 resolve_version() {
 	if [[ -n "${VERSION:-}" ]]; then
@@ -36,7 +38,13 @@ TARGETS=(
 
 usage() {
 	cat <<EOF
-Usage: $(basename "$0") [target|all]
+Usage: $(basename "$0") [--skip-check] [check|target|all]
+
+Commands:
+  check          Run Go (vet, test) and Web (lint, typecheck) checks
+
+Options:
+  --skip-check   Skip Go/Web checks before building
 
 Targets:
   darwin/arm64   macOS Apple Silicon
@@ -80,17 +88,59 @@ build_target() {
 	)
 }
 
+install_web_deps() {
+	if [[ "${WEB_DEPS_INSTALLED}" -eq 0 ]]; then
+		echo "Installing web dependencies..."
+		(
+			cd "${ROOT_DIR}/web"
+			npm ci --no-audit --no-fund
+		)
+		WEB_DEPS_INSTALLED=1
+	fi
+}
+
+check_go() {
+	echo "Checking Go..."
+	(
+		cd "${ROOT_DIR}"
+		go vet ./...
+		go test ./...
+	)
+}
+
+check_web() {
+	install_web_deps
+	echo "Checking web..."
+	(
+		cd "${ROOT_DIR}/web"
+		npm run lint
+		npm run typecheck
+	)
+}
+
+run_checks() {
+	check_go
+	check_web
+}
+
 build_web() {
+	install_web_deps
 	echo "Building web..."
 	(
 		cd "${ROOT_DIR}/web"
-		npm ci --no-audit --no-fund
 		npm run build
 	)
 }
 
-build_all() {
+prepare_build() {
+	if [[ "${SKIP_CHECK}" -eq 0 ]]; then
+		run_checks
+	fi
 	build_web
+}
+
+build_all() {
+	prepare_build
 	for target in "${TARGETS[@]}"; do
 		build_target "${target}"
 	done
@@ -122,12 +172,12 @@ select_interactive() {
 	read -r -p "Nhập số [1-7]: " choice
 
 	case "${choice}" in
-		1) build_web && build_target "darwin/arm64" ;;
-		2) build_web && build_target "darwin/amd64" ;;
-		3) build_web && build_target "linux/amd64" ;;
-		4) build_web && build_target "linux/arm64" ;;
-		5) build_web && build_target "linux/arm" ;;
-		6) build_web && build_target "windows/amd64" ;;
+		1) prepare_build && build_target "darwin/arm64" ;;
+		2) prepare_build && build_target "darwin/amd64" ;;
+		3) prepare_build && build_target "linux/amd64" ;;
+		4) prepare_build && build_target "linux/arm64" ;;
+		5) prepare_build && build_target "linux/arm" ;;
+		6) prepare_build && build_target "windows/amd64" ;;
 		7) build_all ;;
 		*)
 			echo "Lựa chọn không hợp lệ: ${choice}" >&2
@@ -137,6 +187,11 @@ select_interactive() {
 }
 
 main() {
+	if [[ "${1:-}" == "--skip-check" ]]; then
+		SKIP_CHECK=1
+		shift
+	fi
+
 	if [[ $# -eq 0 ]]; then
 		select_interactive
 		exit 0
@@ -146,12 +201,15 @@ main() {
 		-h|--help)
 			usage
 			;;
+		check)
+			run_checks
+			;;
 		all)
 			build_all
 			;;
 		*)
 			if is_valid_target "$1"; then
-				build_web
+				prepare_build
 				build_target "$1"
 			else
 				echo "Target không hỗ trợ: $1" >&2

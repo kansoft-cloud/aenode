@@ -43,6 +43,7 @@ import {
   deleteIOPoint,
   listControllerIOPointOrder,
   listControllerIOPoints,
+  simulateIOPoint,
   updateControllerIOPointOrder,
   writeIOPoint,
 } from "../system-api"
@@ -77,10 +78,15 @@ function SortableIOPointCard({ pt }: { pt: IOPointOrderItem }) {
 
 interface ControllerIOCardProps {
   controllerId: string
+  simulationMode?: boolean
   headerTabs?: React.ReactNode
 }
 
-export function ControllerIOCard({ controllerId, headerTabs }: ControllerIOCardProps) {
+export function ControllerIOCard({
+  controllerId,
+  simulationMode = false,
+  headerTabs,
+}: ControllerIOCardProps) {
   const { t, tError } = useI18n()
   const { user } = useAuth()
   const perms = user?.role?.permissions
@@ -115,6 +121,7 @@ export function ControllerIOCard({ controllerId, headerTabs }: ControllerIOCardP
   const [editingPoint, setEditingPoint] = React.useState<IOPointItem | null>(null)
   const [writeValues, setWriteValues] = React.useState<Record<string, string>>({})
   const [writingId, setWritingId] = React.useState<string | null>(null)
+  const [simulatingId, setSimulatingId] = React.useState<string | null>(null)
   const [deletePointId, setDeletePointId] = React.useState<string | null>(null)
   const [confirmAction, setConfirmAction] = React.useState<{
     pt: IOPointItem
@@ -275,6 +282,20 @@ export function ControllerIOCard({ controllerId, headerTabs }: ControllerIOCardP
     }
   }
 
+  const handleSimulateIO = async (pt: IOPointItem, val: unknown): Promise<boolean> => {
+    setSimulatingId(pt.id)
+    try {
+      await simulateIOPoint(pt.id, val)
+      toast.success(t.system.controllers.io.simulateSuccess.replace("{{name}}", pt.name))
+      return true
+    } catch (err) {
+      toast.error(tError(err))
+      return false
+    } finally {
+      setSimulatingId(null)
+    }
+  }
+
   return (
     <>
       <Card size="sm" className="flex max-h-full min-h-0 flex-col">
@@ -416,12 +437,15 @@ export function ControllerIOCard({ controllerId, headerTabs }: ControllerIOCardP
                     key={pt.id}
                     pt={pt}
                     writing={writingId === pt.id}
+                    simulating={simulatingId === pt.id}
+                    simulationMode={simulationMode && canManage}
                     canOperate={canOperate}
                     writeValue={writeValues[pt.id] ?? ""}
                     onWriteValueChange={(val) =>
                       setWriteValues((w) => ({ ...w, [pt.id]: val }))
                     }
                     onWrite={handleWriteIO}
+                    onSimulate={handleSimulateIO}
                     onEdit={
                       canManage
                         ? (point) => {

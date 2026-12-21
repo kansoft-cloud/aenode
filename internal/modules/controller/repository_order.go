@@ -16,7 +16,7 @@ func (r *sqlRepository) NextControllerDisplayOrder(ctx context.Context) (int, er
 
 func (r *sqlRepository) ListControllerOrder(ctx context.Context) ([]*ControllerOrderItem, error) {
 	query := `
-		SELECT c.id, c.code, c.name, c.is_enabled, c.is_online, c.display_order,
+		SELECT c.id, c.code, c.name, c.is_enabled, c.is_online, c.simulation_mode, c.display_order,
 		       c.type_id, ct.name AS type_name,
 		       c.zone_id, z.name AS zone_name
 		FROM controllers c
@@ -33,16 +33,17 @@ func (r *sqlRepository) ListControllerOrder(ctx context.Context) ([]*ControllerO
 	list := make([]*ControllerOrderItem, 0)
 	for rows.Next() {
 		var item ControllerOrderItem
-		var isEnabledInt, isOnlineInt int
+		var isEnabledInt, isOnlineInt, simModeInt int
 		var typeID, typeName, zoneID, zoneName sql.NullString
 		if err := rows.Scan(
-			&item.ID, &item.Code, &item.Name, &isEnabledInt, &isOnlineInt, &item.DisplayOrder,
+			&item.ID, &item.Code, &item.Name, &isEnabledInt, &isOnlineInt, &simModeInt, &item.DisplayOrder,
 			&typeID, &typeName, &zoneID, &zoneName,
 		); err != nil {
 			return nil, err
 		}
 		item.IsEnabled = isEnabledInt == 1
 		item.IsOnline = isOnlineInt == 1
+		item.SimulationMode = simModeInt == 1
 		if typeID.Valid && typeName.Valid {
 			item.Type = &ControllerTypeRef{ID: typeID.String, Name: typeName.String}
 		}

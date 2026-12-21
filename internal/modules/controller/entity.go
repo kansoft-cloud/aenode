@@ -49,6 +49,7 @@ type Controller struct {
 	Protocol       string                `json:"protocol"`
 	IsEnabled      bool                  `json:"is_enabled"`
 	IsOnline       bool                  `json:"is_online"`
+	SimulationMode bool                  `json:"simulation_mode"`
 	DisplayOrder   int                   `json:"display_order"`
 	Metadata       *string               `json:"metadata,omitempty"`
 	LastSeenAt     *string               `json:"last_seen_at,omitempty"`
@@ -135,27 +136,30 @@ type CreateControllerInput struct {
 	Description *string `json:"description"`
 	TypeID      *string `json:"type_id"`
 	ZoneID      *string `json:"zone_id"`
-	Protocol    *string `json:"protocol"`
-	IsEnabled   *bool   `json:"is_enabled"`
-	Metadata    *string `json:"metadata"`
+	Protocol       *string `json:"protocol"`
+	IsEnabled      *bool   `json:"is_enabled"`
+	SimulationMode *bool   `json:"simulation_mode"`
+	Metadata       *string `json:"metadata"`
 }
 
 type UpdateControllerInput struct {
 	Name        *string         `json:"name"`
 	Description optional.String `json:"description"`
 	TypeID      optional.String `json:"type_id"`
-	ZoneID      optional.String `json:"zone_id"`
-	IsEnabled   *bool           `json:"is_enabled"`
-	Metadata    *string         `json:"metadata"`
+	ZoneID         optional.String `json:"zone_id"`
+	IsEnabled      *bool           `json:"is_enabled"`
+	SimulationMode *bool           `json:"simulation_mode"`
+	Metadata       *string         `json:"metadata"`
 }
 
 type ControllerOrderItem struct {
 	ID           string             `json:"id"`
 	Code         string             `json:"code"`
 	Name         string             `json:"name"`
-	IsEnabled    bool               `json:"is_enabled"`
-	IsOnline     bool               `json:"is_online"`
-	DisplayOrder int                `json:"display_order"`
+	IsEnabled      bool               `json:"is_enabled"`
+	IsOnline       bool               `json:"is_online"`
+	SimulationMode bool               `json:"simulation_mode"`
+	DisplayOrder   int                `json:"display_order"`
 	Type         *ControllerTypeRef `json:"type,omitempty"`
 	Zone         *ControllerZoneRef `json:"zone,omitempty"`
 }

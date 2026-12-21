@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Cable, GripVertical, Pencil, Send, Trash2, Zap } from "lucide-react"
+import { Cable, FlaskConical, GripVertical, Pencil, Send, Trash2, Zap } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -35,10 +35,13 @@ import type { IOPointItem, IOPointOrderItem } from "../types"
 interface ControllerIOPointCardProps {
   pt: IOPointItem
   writing: boolean
+  simulating?: boolean
+  simulationMode?: boolean
   canOperate?: boolean
   writeValue: string
   onWriteValueChange: (val: string) => void
   onWrite: (pt: IOPointItem, value: unknown) => Promise<boolean | void>
+  onSimulate?: (pt: IOPointItem, value: unknown) => Promise<boolean | void>
   onEdit?: (pt: IOPointItem) => void
   onDelete?: (id: string) => void
   onConfirmButton: (pt: IOPointItem, value: unknown, onSent: () => void) => void
@@ -47,10 +50,13 @@ interface ControllerIOPointCardProps {
 export function ControllerIOPointCard({
   pt,
   writing,
+  simulating = false,
+  simulationMode = false,
   canOperate = true,
   writeValue,
   onWriteValueChange,
   onWrite,
+  onSimulate,
   onEdit,
   onDelete,
   onConfirmButton,
@@ -121,20 +127,30 @@ export function ControllerIOPointCard({
           </p>
         </div>
 
-        {onDelete && (
-          <div className="flex shrink-0 items-center gap-1 transition-opacity sm:opacity-60 sm:group-hover/io:opacity-100">
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="destructive"
-              aria-label={t.common.delete}
-              onClick={(e) => {
-                e.stopPropagation()
-                onDelete(effectivePt.id)
-              }}
-            >
-              <Trash2 />
-            </Button>
+        {(simulationMode || onDelete) && (
+          <div
+            className="flex shrink-0 items-center gap-1 transition-opacity sm:opacity-60 sm:group-hover/io:opacity-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {simulationMode && onSimulate && (
+              <SimulateValuePopover
+                pt={effectivePt}
+                dataType={dataType}
+                busy={simulating}
+                onSimulate={onSimulate}
+              />
+            )}
+            {onDelete && (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="destructive"
+                aria-label={t.common.delete}
+                onClick={() => onDelete(effectivePt.id)}
+              >
+                <Trash2 />
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -242,6 +258,100 @@ export function ControllerIOPointCard({
         )}
       </div>
     </div>
+  )
+}
+
+function SimulateValuePopover({
+  pt,
+  dataType,
+  busy,
+  onSimulate,
+}: {
+  pt: IOPointItem
+  dataType: IODataType
+  busy: boolean
+  onSimulate: (pt: IOPointItem, value: unknown) => Promise<boolean | void>
+}) {
+  const { t } = useI18n()
+  const [open, setOpen] = React.useState(false)
+  const [inputVal, setInputVal] = React.useState(() =>
+    pt.last_value != null ? String(pt.last_value) : ""
+  )
+
+  const handleSubmit = async (val: unknown) => {
+    const ok = await onSimulate(pt, val)
+    if (ok !== false) setOpen(false)
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) {
+          setInputVal(pt.last_value != null ? String(pt.last_value) : "")
+        }
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="outline"
+          aria-label={t.system.controllers.io.simulate}
+          title={t.system.controllers.io.simulate}
+        >
+          {busy ? <Spinner className="size-3.5" /> : <FlaskConical />}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-56 p-3">
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-medium">{t.system.controllers.io.simulate}</p>
+          {dataType === "boolean" ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void handleSubmit(false)}
+              >
+                {t.automations.rules.offLabel}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => void handleSubmit(true)}
+              >
+                {t.automations.rules.onLabel}
+              </Button>
+            </div>
+          ) : (
+            <form
+              className="flex items-center gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleSubmit(parseIOValue(inputVal, dataType))
+              }}
+            >
+              <Input
+                type={dataType === "integer" || dataType === "float" ? "number" : "text"}
+                step={dataType === "float" ? "any" : dataType === "integer" ? "1" : undefined}
+                value={inputVal}
+                onChange={(e) => setInputVal(e.target.value)}
+                placeholder={t.system.controllers.io.value}
+                className="h-8 text-xs"
+                autoFocus
+              />
+              <Button type="submit" size="sm" disabled={busy || !inputVal.trim()}>
+                {busy ? <Spinner className="size-3.5" /> : <Send />}
+              </Button>
+            </form>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 

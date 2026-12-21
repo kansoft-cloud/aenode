@@ -42,6 +42,11 @@ type TestModeDispatcher interface {
 	DispatchSetTestMode(ctx context.Context, controllerCode string, enabled bool) error
 }
 
+type SimulationManager interface {
+	StartSimulation(ctx context.Context, ctrl *Controller) error
+	StopSimulation(ctx context.Context, controllerID, controllerCode string) error
+}
+
 type Service struct {
 	repo                  Repository
 	zoneRepo              zone.Repository
@@ -52,6 +57,7 @@ type Service struct {
 	configApplyDispatcher ConfigApplyDispatcher
 	testModeDispatcher    TestModeDispatcher
 	firmwareDispatcher    FirmwareDispatcher
+	simManager            SimulationManager
 	presence              *PresenceWorker
 	bus                   *eventbus.Bus
 	mqttBrokerURL         string
@@ -79,6 +85,10 @@ func (s *Service) SetUnpairDispatcher(d UnpairDispatcher) {
 
 func (s *Service) SetTestModeDispatcher(d TestModeDispatcher) {
 	s.testModeDispatcher = d
+}
+
+func (s *Service) SetSimulationManager(m SimulationManager) {
+	s.simManager = m
 }
 
 func (s *Service) SetBus(b *eventbus.Bus) {
@@ -208,29 +218,39 @@ func (s *Service) CreateController(ctx context.Context, input CreateControllerIn
 		isEnabled = *input.IsEnabled
 	}
 
+	simMode := false
+	if input.SimulationMode != nil {
+		simMode = *input.SimulationMode
+	}
+
 	now := time.Now().UTC().Format(time.RFC3339)
 	displayOrder, err := s.repo.NextControllerDisplayOrder(ctx)
 	if err != nil {
 		return nil, err
 	}
 	c := &Controller{
-		ID:           id.String(),
-		Code:         code,
-		Name:         name,
-		Description:  input.Description,
-		TypeID:       input.TypeID,
-		ZoneID:       input.ZoneID,
-		Protocol:     protocol,
-		IsEnabled:    isEnabled,
-		IsOnline:     false,
-		DisplayOrder: displayOrder,
-		Metadata:     input.Metadata,
-		CreatedAt:    now,
-		UpdatedAt:    now,
+		ID:             id.String(),
+		Code:           code,
+		Name:           name,
+		Description:    input.Description,
+		TypeID:         input.TypeID,
+		ZoneID:         input.ZoneID,
+		Protocol:       protocol,
+		IsEnabled:      isEnabled,
+		IsOnline:       false,
+		SimulationMode: simMode,
+		DisplayOrder:   displayOrder,
+		Metadata:       input.Metadata,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
 
 	if err := s.repo.CreateController(ctx, c); err != nil {
 		return nil, err
+	}
+
+	if c.SimulationMode && c.IsEnabled && s.simManager != nil {
+		_ = s.simManager.StartSimulation(ctx, c)
 	}
 
 	return s.GetControllerByID(ctx, c.ID)
@@ -241,6 +261,7 @@ func (s *Service) UpdateController(ctx context.Context, id string, input UpdateC
 	if err != nil {
 		return nil, err
 	}
+	wasActive := c.SimulationMode && c.IsEnabled
 
 	if input.Name != nil {
 		name := strings.TrimSpace(*input.Name)
@@ -282,6 +303,10 @@ func (s *Service) UpdateController(ctx context.Context, id string, input UpdateC
 		c.IsEnabled = *input.IsEnabled
 	}
 
+	if input.SimulationMode != nil {
+		c.SimulationMode = *input.SimulationMode
+	}
+
 	if input.Metadata != nil {
 		c.Metadata = input.Metadata
 	}
@@ -296,12 +321,26 @@ func (s *Service) UpdateController(ctx context.Context, id string, input UpdateC
 		return nil, err
 	}
 
-	if input.IsEnabled != nil && s.bus != nil {
+	isActive := updated.SimulationMode && updated.IsEnabled
+	if !wasActive && isActive && s.simManager != nil {
+		_ = s.simManager.StartSimulation(ctx, updated)
+		if refreshed, err := s.GetControllerByID(ctx, id); err == nil {
+			updated = refreshed
+		}
+	} else if wasActive && !isActive && s.simManager != nil {
+		_ = s.simManager.StopSimulation(ctx, updated.ID, updated.Code)
+		if refreshed, err := s.GetControllerByID(ctx, id); err == nil {
+			updated = refreshed
+		}
+	}
+
+	if (input.IsEnabled != nil || input.SimulationMode != nil) && s.bus != nil {
 		s.bus.Publish("controller.status", map[string]any{
-			"controller_id": updated.ID,
-			"is_online":     updated.IsOnline,
-			"is_enabled":    updated.IsEnabled,
-			"last_seen_at":  updated.LastSeenAt,
+			"controller_id":   updated.ID,
+			"is_online":       updated.IsOnline,
+			"is_enabled":      updated.IsEnabled,
+			"simulation_mode": updated.SimulationMode,
+			"last_seen_at":    updated.LastSeenAt,
 		})
 	}
 
@@ -310,6 +349,9 @@ func (s *Service) UpdateController(ctx context.Context, id string, input UpdateC
 
 func (s *Service) DeleteController(ctx context.Context, id string) error {
 	ctrl, _ := s.repo.GetControllerByID(ctx, id)
+	if ctrl != nil && ctrl.SimulationMode && s.simManager != nil {
+		_ = s.simManager.StopSimulation(ctx, ctrl.ID, ctrl.Code)
+	}
 	if ctrl != nil && s.unpairDispatcher != nil {
 		_ = s.unpairDispatcher.DispatchUnpair(ctx, ctrl.ID, ctrl.Code)
 	}
@@ -318,6 +360,9 @@ func (s *Service) DeleteController(ctx context.Context, id string) error {
 
 func (s *Service) DisconnectController(ctx context.Context, id string, deleteController bool) error {
 	ctrl, _ := s.repo.GetControllerByID(ctx, id)
+	if deleteController && ctrl != nil && ctrl.SimulationMode && s.simManager != nil {
+		_ = s.simManager.StopSimulation(ctx, ctrl.ID, ctrl.Code)
+	}
 	if ctrl != nil && s.unpairDispatcher != nil {
 		_ = s.unpairDispatcher.DispatchUnpair(ctx, ctrl.ID, ctrl.Code)
 	}

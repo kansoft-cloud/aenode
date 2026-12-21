@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Check, Copy } from "lucide-react"
+import { Check, ClipboardPaste, Copy } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { useI18n } from "@/i18n"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
@@ -33,7 +34,8 @@ interface ConfigCardDialogsProps {
   onJsonOpenChange: (open: boolean) => void
   jsonDraft: string
   onJsonDraftChange: (v: string) => void
-  onApplyJson: (next: ControllerUIConfig) => void
+  savingJson?: boolean
+  onSaveJson: (next: ControllerUIConfig) => Promise<boolean>
   createPointTarget: PointRequestTarget | null
   onCloseCreatePoint: () => void
   onPointCreated: (pt: IOPointItem) => void
@@ -53,7 +55,8 @@ export function ConfigCardDialogs({
   onJsonOpenChange,
   jsonDraft,
   onJsonDraftChange,
-  onApplyJson,
+  savingJson = false,
+  onSaveJson,
   createPointTarget,
   onCloseCreatePoint,
   onPointCreated,
@@ -61,6 +64,57 @@ export function ConfigCardDialogs({
   const { t } = useI18n()
   const cfgT = t.system.controllers.config
   const [copiedJson, setCopiedJson] = React.useState(false)
+  const [jsonError, setJsonError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    setJsonError(null)
+  }, [jsonOpen])
+
+  const validateJsonDraft = (raw: string): { ok: true } | { ok: false; message: string } => {
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { ok: false, message: cfgT.invalidJson }
+      }
+      return { ok: true }
+    } catch {
+      return { ok: false, message: cfgT.invalidJson }
+    }
+  }
+
+  const handlePasteJson = async () => {
+    if (!navigator.clipboard?.readText) {
+      toast.error(cfgT.pasteFailed)
+      return
+    }
+    try {
+      const text = await navigator.clipboard.readText()
+      if (!text.trim()) {
+        toast.error(cfgT.pasteFailed)
+        return
+      }
+      onJsonDraftChange(text)
+      const check = validateJsonDraft(text)
+      setJsonError(check.ok ? null : check.message)
+      toast.success(cfgT.pasted)
+    } catch {
+      toast.error(cfgT.pasteFailed)
+    }
+  }
+
+  const handleSaveJson = async () => {
+    const check = validateJsonDraft(jsonDraft)
+    if (!check.ok) {
+      setJsonError(check.message)
+      toast.error(check.message)
+      return
+    }
+    setJsonError(null)
+    const ok = await onSaveJson(parseControllerUIConfig(jsonDraft, boardProfile))
+    if (ok) {
+      onJsonOpenChange(false)
+    }
+  }
 
   return (
     <>
@@ -92,45 +146,62 @@ export function ConfigCardDialogs({
       />
 
       <Dialog open={jsonOpen} onOpenChange={onJsonOpenChange}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85dvh] max-w-2xl flex-col overflow-hidden">
+          <DialogHeader className="shrink-0">
             <DialogTitle>{cfgT.advancedJson}</DialogTitle>
             <DialogDescription>{cfgT.advancedJsonDesc}</DialogDescription>
           </DialogHeader>
-          <Textarea
-            rows={14}
-            value={jsonDraft}
-            onChange={(e) => onJsonDraftChange(e.target.value)}
-            className="font-mono text-xs"
-          />
-          <DialogFooter className="gap-2">
+          <div className="flex min-h-0 flex-1 flex-col gap-2">
+            <Textarea
+              value={jsonDraft}
+              onChange={(e) => {
+                onJsonDraftChange(e.target.value)
+                setJsonError(null)
+              }}
+              aria-invalid={Boolean(jsonError)}
+              spellCheck={false}
+              className="h-[48dvh] min-h-48 max-h-full field-sizing-fixed flex-1 resize-none overflow-y-auto font-mono text-xs"
+            />
+            {jsonError && (
+              <p className="shrink-0 text-xs text-destructive">{jsonError}</p>
+            )}
+          </div>
+          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-2 sm:justify-between">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void copyText(jsonDraft).then((ok) => {
+                    if (!ok) return
+                    setCopiedJson(true)
+                    setTimeout(() => setCopiedJson(false), 1500)
+                  })
+                }}
+              >
+                {copiedJson ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
+                <span>{copiedJson ? cfgT.copied : cfgT.copyJson}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={savingJson}
+                onClick={() => void handlePasteJson()}
+              >
+                <ClipboardPaste data-icon="inline-start" />
+                <span>{cfgT.pasteJson}</span>
+              </Button>
+            </div>
             <Button
               type="button"
-              variant="outline"
-              onClick={() => {
-                void copyText(jsonDraft).then((ok) => {
-                  if (!ok) return
-                  setCopiedJson(true)
-                  setTimeout(() => setCopiedJson(false), 1500)
-                })
-              }}
+              size="sm"
+              disabled={savingJson || !jsonDraft.trim()}
+              onClick={() => void handleSaveJson()}
             >
-              {copiedJson ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-              <span>{copiedJson ? cfgT.copied : cfgT.copyJson}</span>
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                try {
-                  JSON.parse(jsonDraft)
-                  onApplyJson(parseControllerUIConfig(jsonDraft, boardProfile))
-                  onJsonOpenChange(false)
-                } catch {
-                  toast.error(cfgT.invalidJson)
-                }
-              }}
-            >
-              {cfgT.applyJsonToForm}
+              {savingJson && <Spinner data-icon="inline-start" />}
+              <span>{t.common.save}</span>
             </Button>
           </DialogFooter>
         </DialogContent>

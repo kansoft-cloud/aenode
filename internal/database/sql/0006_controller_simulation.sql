@@ -1,0 +1,1 @@
+ALTER TABLE controllers ADD COLUMN simulation_mode INTEGER NOT NULL DEFAULT 0;

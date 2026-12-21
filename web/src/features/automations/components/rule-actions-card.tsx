@@ -42,11 +42,6 @@ interface RuleActionsCardProps {
 }
 
 const STEP_ROW_STYLES: Record<string, string> = {
-  running: "border-emerald-700/65 bg-emerald-600/14 dark:border-emerald-400/60 dark:bg-emerald-500/12",
-  paused: "border-amber-500/60 bg-amber-500/5",
-  success: "border-emerald-700/55 bg-emerald-600/14 dark:border-emerald-400/50 dark:bg-emerald-500/12",
-  failed: "border-destructive/60 bg-destructive/5",
-  stopped: "border-amber-500/40 bg-amber-500/5",
   pending: "opacity-75",
 }
 

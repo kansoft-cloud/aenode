@@ -57,9 +57,11 @@ type Broker struct {
 	presence PresenceTracker
 	log      *slog.Logger
 	stopOnce      sync.Once
-	sessions      sync.Map // map[string]clientSession keyed by client.ID
-	unpairings    sync.Map // map[string]*unpairingEntry keyed by controllerID
+	sessions       sync.Map // map[string]clientSession keyed by client.ID
+	unpairings     sync.Map // map[string]*unpairingEntry keyed by controllerID
 	pendingAcks    sync.Map // map[string]chan ackResult keyed by cmdID
+	simulators     sync.Map // map[string]*simRunner keyed by controllerID
+	simCodes       sync.Map // map[string]*simRunner keyed by lower(controllerCode)
 	pointIngester  PointIngester
 	telemetryStore *controller.TelemetryStore
 	cancelSweeper  context.CancelFunc
@@ -154,6 +156,10 @@ func (b *Broker) Start() error {
 
 	_ = server.Subscribe("c/+/ack", 1, func(cl *mochi.Client, sub packets.Subscription, pk packets.Packet) {
 		b.handleAckMessage(pk.TopicName, pk.Payload)
+	})
+
+	_ = server.Subscribe("c/+/cmd", 1, func(cl *mochi.Client, sub packets.Subscription, pk packets.Packet) {
+		b.handleSimulatedCommand(pk.TopicName, pk.Payload)
 	})
 
 	sweeperCtx, sweeperCancel := context.WithCancel(context.Background())
@@ -404,6 +410,7 @@ func (b *Broker) handleLWTMessage(topic string, payload []byte) {
 func (b *Broker) Close() error {
 	var err error
 	b.stopOnce.Do(func() {
+		b.stopAllSimulators()
 		if b.cancelSweeper != nil {
 			b.cancelSweeper()
 		}

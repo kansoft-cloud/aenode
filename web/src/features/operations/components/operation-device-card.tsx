@@ -85,9 +85,10 @@ export function OperationDeviceCard({
       size="sm"
       onClick={() => onOpenDetail(device)}
       className={cn(
-        "cursor-pointer justify-between transition-colors hover:bg-muted/30",
-        isAlarm && "border-destructive/50 bg-destructive/[0.04]",
-        !isAlarm && isActive && "border-emerald-700/60 bg-emerald-600/12 dark:border-emerald-400/55 dark:bg-emerald-500/10",
+        "cursor-pointer justify-between transition-colors",
+        !isAlarm && !isActive && "hover:ring-primary/50",
+        isAlarm && "ring-destructive/50 bg-destructive/[0.04] hover:ring-destructive",
+        !isAlarm && isActive && "ring-emerald-700/60 bg-emerald-600/12 hover:ring-emerald-700 dark:ring-emerald-400/55 dark:bg-emerald-500/10 dark:hover:ring-emerald-400",
         !device.is_online && "opacity-75"
       )}
     >

@@ -1,5 +1,6 @@
 import * as React from "react"
 import { Clock, GripVertical } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import {
   Card,
@@ -147,7 +148,14 @@ export function ControllerCard({
         )}
       >
         <CardHeader className="gap-1">
-          <CardTitle className="truncate">{controller.name}</CardTitle>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <CardTitle className="truncate">{controller.name}</CardTitle>
+            {controller.simulation_mode && (
+              <Badge variant="secondary" className="shrink-0 text-[10px]">
+                {t.system.controllers.simulationBadge}
+              </Badge>
+            )}
+          </div>
           <CardDescription className="truncate">
             {controller.zone?.name ?? t.system.pairing.noZone}
             {controller.type?.name ? ` · ${controller.type.name}` : ""}

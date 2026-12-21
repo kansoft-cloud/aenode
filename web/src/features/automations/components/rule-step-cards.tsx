@@ -163,11 +163,6 @@ export function RuleConditionsCard({
       title={t.automations.rules.conditions}
       headerTabs={headerTabs}
       headerExtra={headerExtra}
-      getRowClassName={(idx) => {
-        const matched = Boolean(conditionsMet?.[idx])
-        const pulsing = Boolean(pulsingIndices?.has(idx))
-        return matched || pulsing ? "border-sky-700/65 bg-sky-600/16 dark:border-sky-400/60 dark:bg-sky-500/14" : undefined
-      }}
       addLabel={t.automations.rules.addCondition}
       emptyLabel={t.automations.rules.emptyConditions}
       items={conditions}

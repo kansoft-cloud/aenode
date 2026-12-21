@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -317,7 +318,7 @@ export function SceneUpsertPage() {
               <CardContent className="min-h-0 flex-1 overflow-y-auto py-1">
                 <FieldGroup>
                   <Field>
-                    <FieldLabel>{t.automations.scenes.name}</FieldLabel>
+                    <FormFieldLabel required>{t.automations.scenes.name}</FormFieldLabel>
                     <Input
                       value={name}
                       disabled={isSceneActive}

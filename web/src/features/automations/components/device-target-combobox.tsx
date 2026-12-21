@@ -15,8 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
-import { isNearScrollBottom } from "@/shared/hooks/use-cursor-list"
+import { isNearScrollBottom, useCursorList } from "@/shared/hooks/use-cursor-list"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
 import {
   getAutomationDevice,
@@ -72,62 +73,35 @@ export function DeviceTargetPicker({
 }: DeviceTargetPickerProps) {
   const { t } = useI18n()
   const [query, setQuery] = React.useState("")
+  const [hasOpened, setHasOpened] = React.useState(false)
   const debouncedQuery = useDebouncedValue(query, 300)
-  const [searchResults, setSearchResults] = React.useState<
-    AutomationDeviceOption[] | null
-  >(null)
-  const [nextCursor, setNextCursor] = React.useState<string | undefined>(undefined)
-  const [hasMore, setHasMore] = React.useState(false)
-  const [loadingMore, setLoadingMore] = React.useState(false)
   const [fetchedSelected, setFetchedSelected] =
     React.useState<AutomationDeviceOption | null>(null)
 
-  const updateQuery = (next: string) => {
-    setQuery(next)
-    if (!next.trim()) {
-      setSearchResults(null)
-      setNextCursor(undefined)
-      setHasMore(false)
-    }
-  }
-
-  React.useEffect(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed) return
-    let cancelled = false
-    void searchAutomationDevices(purpose, trimmed)
-      .then((page) => {
-        if (cancelled) return
-        setSearchResults(page.items)
-        setNextCursor(page.next_cursor)
-        setHasMore(page.has_more)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setSearchResults([])
-        setHasMore(false)
-      })
+  const scrollListRef = React.useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    const stop = (e: Event) => e.stopPropagation()
+    node.addEventListener("wheel", stop, { passive: true })
+    node.addEventListener("touchmove", stop, { passive: true })
     return () => {
-      cancelled = true
+      node.removeEventListener("wheel", stop)
+      node.removeEventListener("touchmove", stop)
     }
-  }, [debouncedQuery, purpose])
+  }, [])
 
-  const loadMoreSearch = React.useCallback(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed || !hasMore || !nextCursor || loadingMore) return
-    setLoadingMore(true)
-    void searchAutomationDevices(purpose, trimmed, nextCursor)
-      .then((page) => {
-        setSearchResults((prev) => [...(prev ?? []), ...page.items])
-        setNextCursor(page.next_cursor)
-        setHasMore(page.has_more)
-      })
-      .finally(() => setLoadingMore(false))
-  }, [debouncedQuery, hasMore, loadingMore, nextCursor, purpose])
+  const { items: fetchedItems, loading, hasMore, loadingMore, loadMore } =
+    useCursorList(
+      (cursor, signal) =>
+        searchAutomationDevices(purpose, debouncedQuery.trim(), cursor, undefined, signal),
+      [debouncedQuery, purpose],
+      hasOpened
+    )
 
-  const items = debouncedQuery.trim()
-    ? (searchResults ?? initialDevices)
-    : initialDevices
+  const items = hasOpened && (!loading || fetchedItems.length > 0)
+    ? fetchedItems
+    : debouncedQuery.trim()
+      ? fetchedItems
+      : initialDevices
 
   const knownSelected = React.useMemo(() => {
     if (!deviceId) return null
@@ -192,18 +166,21 @@ export function DeviceTargetPicker({
           value={selectedDevice}
           itemToStringLabel={(d) => d.name}
           isItemEqualToValue={(a, b) => a.id === b.id}
+          onOpenChange={(open) => {
+            if (open) setHasOpened(true)
+          }}
           onValueChange={(dev) => {
             if (!dev) return
             const defPt = getDefaultDevicePoint(dev, purpose)
             onHydrateDevice?.(dev)
             onSelect(dev, defPt, true)
-            updateQuery("")
+            setQuery("")
           }}
           onInputValueChange={(inputVal, details) => {
             if (details.reason === "input-change") {
-              updateQuery(inputVal)
+              setQuery(inputVal)
             } else if (details.reason === "item-press") {
-              updateQuery("")
+              setQuery("")
             }
           }}
         >
@@ -212,10 +189,19 @@ export function DeviceTargetPicker({
             className="w-full min-w-0 [&_input]:truncate [&_input]:text-sm"
           />
           <ComboboxContent className="w-max max-w-[min(22rem,90vw)]">
-            <ComboboxEmpty className="px-3 py-3">{t.common.noSearchResults}</ComboboxEmpty>
+            {loading && displayItems.length === 0 ? (
+              <div className="flex items-center justify-center py-3">
+                <Spinner />
+              </div>
+            ) : (
+              <ComboboxEmpty className="px-3 py-3">{t.common.noSearchResults}</ComboboxEmpty>
+            )}
             <ComboboxList
+              ref={scrollListRef}
               onScroll={(e) => {
-                if (isNearScrollBottom(e.currentTarget)) loadMoreSearch()
+                if (hasMore && !loadingMore && isNearScrollBottom(e.currentTarget)) {
+                  void loadMore()
+                }
               }}
             >
               {(d: AutomationDeviceOption) => (
@@ -224,6 +210,11 @@ export function DeviceTargetPicker({
                 </ComboboxItem>
               )}
             </ComboboxList>
+            {loadingMore && (
+              <div className="flex items-center justify-center py-2">
+                <Spinner />
+              </div>
+            )}
           </ComboboxContent>
         </Combobox>
       </div>

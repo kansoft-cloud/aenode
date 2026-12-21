@@ -9,7 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   InputGroup,
@@ -60,7 +61,7 @@ export function LoginPage() {
       <main className="flex flex-1 items-center justify-center py-6">
         <Card className="w-full max-w-sm">
           <CardHeader className="items-center text-center">
-            <div className="mb-1 flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="mb-1 flex size-11 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
               <Cpu className="size-5" />
             </div>
             <CardTitle>{t.appName}</CardTitle>
@@ -71,9 +72,9 @@ export function LoginPage() {
             <form onSubmit={handleSubmit} noValidate>
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="username">
+                  <FormFieldLabel htmlFor="username" required>
                     {t.login.usernameLabel}
-                  </FieldLabel>
+                  </FormFieldLabel>
                   <Input
                     id="username"
                     name="username"
@@ -91,9 +92,9 @@ export function LoginPage() {
                 </Field>
 
                 <Field>
-                  <FieldLabel htmlFor="password">
+                  <FormFieldLabel htmlFor="password" required>
                     {t.login.passwordLabel}
-                  </FieldLabel>
+                  </FormFieldLabel>
                   <InputGroup>
                     <InputGroupInput
                       id="password"

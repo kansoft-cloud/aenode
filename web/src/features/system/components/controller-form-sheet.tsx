@@ -13,6 +13,7 @@ import { SortableContext, rectSortingStrategy, useSortable } from "@dnd-kit/sort
 import { CSS } from "@dnd-kit/utilities"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
@@ -144,7 +145,7 @@ export function ControllerFormSheet({
       <form onSubmit={onSubmit}>
         <FieldGroup>
           <Field>
-            <FieldLabel>{t.system.pairing.name}</FieldLabel>
+            <FormFieldLabel required>{t.system.pairing.name}</FormFieldLabel>
             <Input
               value={formName}
               onChange={(e) => setFormName(e.target.value)}

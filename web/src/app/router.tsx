@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Loader2 } from "lucide-react"
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router"
 import { useAuth } from "@/features/auth/auth-context"
@@ -20,17 +21,35 @@ import { SettingsRolesPage } from "@/features/settings/settings-roles-page"
 import { SettingsUsersPage } from "@/features/settings/settings-users-page"
 import { ControllerDetailPage } from "@/features/system/controller-detail-page"
 import { ControllersPage } from "@/features/system/controllers-page"
-import { LogsPage } from "@/features/system/logs-page"
+import { ActivityLogsPage, LogsRedirectPage, SystemLogsPage } from "@/features/system/logs-page"
 import { useI18n } from "@/i18n"
 import { AppShell } from "@/layouts/app-shell"
 import { getBasePath } from "@/shared/lib/base-path"
 import { hasPermission } from "@/shared/lib/permissions"
 
+declare global {
+  interface Window {
+    __AE_SET_SPLASH_STATUS__?: (msg: string) => void
+    __AE_HIDE_SPLASH__?: () => void
+  }
+}
+
 function SessionGate() {
   const { isChecking } = useAuth()
   const { t } = useI18n()
 
+  React.useEffect(() => {
+    if (isChecking) {
+      window.__AE_SET_SPLASH_STATUS__?.(t.session.checking)
+      return
+    }
+    window.__AE_HIDE_SPLASH__?.()
+  }, [isChecking, t.session.checking])
+
   if (isChecking) {
+    if (document.getElementById("app-splash")) {
+      return null
+    }
     return (
       <div className="flex min-h-dvh items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
@@ -105,8 +124,14 @@ export function AppRouter() {
                 <Route path="controllers" element={<ControllersPage />} />
                 <Route path="controllers/:controllerId" element={<ControllerDetailPage />} />
               </Route>
-              <Route element={<PermissionRoute checks={[["system", "read"], ["automation", "read"], ["device", "read"]]} />}>
-                <Route path="logs" element={<LogsPage />} />
+              <Route element={<PermissionRoute checks={[["system", "read"], ["automation", "read"]]} />}>
+                <Route path="logs" element={<LogsRedirectPage />} />
+              </Route>
+              <Route element={<PermissionRoute checks={[["system", "read"]]} />}>
+                <Route path="logs/system" element={<SystemLogsPage />} />
+              </Route>
+              <Route element={<PermissionRoute checks={[["automation", "read"]]} />}>
+                <Route path="logs/activity" element={<ActivityLogsPage />} />
               </Route>
               <Route path="settings" element={<SettingsPage />}>
                 <Route path="profile" element={<SettingsProfilePage />} />

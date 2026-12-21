@@ -13,6 +13,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { useI18n } from "@/i18n"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
+import { copyText } from "@/shared/lib/clipboard"
 import { parseControllerUIConfig, type ControllerUIConfig } from "../lib/controller-config-schema"
 import type { BoardProfileTemplate, IOPointItem } from "../types"
 import type { PointRequestTarget } from "./config-io-sections"
@@ -107,9 +108,11 @@ export function ConfigCardDialogs({
               type="button"
               variant="outline"
               onClick={() => {
-                void navigator.clipboard?.writeText(jsonDraft)
-                setCopiedJson(true)
-                setTimeout(() => setCopiedJson(false), 1500)
+                void copyText(jsonDraft).then((ok) => {
+                  if (!ok) return
+                  setCopiedJson(true)
+                  setTimeout(() => setCopiedJson(false), 1500)
+                })
               }}
             >
               {copiedJson ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}

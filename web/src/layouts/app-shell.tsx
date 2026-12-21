@@ -4,6 +4,7 @@ import {
   ChevronsUpDown,
   Cpu,
   FileText,
+  History,
   Layers,
   LayoutGrid,
   LogOut,
@@ -45,6 +46,7 @@ import {
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
+import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { TopControls } from "@/shared/components/top-controls"
 import { WsStatusBadge } from "@/shared/components/ws-status-badge"
 import { apiCursorRequest } from "@/shared/lib/api-client"
@@ -73,6 +75,8 @@ export function AppShell() {
   const [pendingPairings, setPendingPairings] = React.useState(0)
   const [userMenuOpen, setUserMenuOpen] = React.useState(false)
   const [moreOpen, setMoreOpen] = React.useState(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false)
+  const [loggingOut, setLoggingOut] = React.useState(false)
   const [nodeVersion, setNodeVersion] = React.useState<{
     version: string
     commit?: string
@@ -89,10 +93,7 @@ export function AppShell() {
   const canReadZones = hasPermission(perms, "zone", "read")
   const canReadControllers = hasPermission(perms, "controller", "read")
   const canReadAutomations = hasPermission(perms, "automation", "read")
-  const canViewLogs =
-    hasPermission(perms, "system", "read") ||
-    canReadAutomations ||
-    canReadDevices
+  const canReadSystem = hasPermission(perms, "system", "read")
 
   const refreshPairings = React.useCallback(() => {
     if (!canReadControllers) return
@@ -133,6 +134,16 @@ export function AppShell() {
 
   useWsTopic("controller.pairing", refreshPairings)
 
+  const handleConfirmLogout = React.useCallback(async () => {
+    setLoggingOut(true)
+    try {
+      await signOut()
+    } finally {
+      setLoggingOut(false)
+      setLogoutConfirmOpen(false)
+    }
+  }, [signOut])
+
   const groups: { label: string; items: NavItem[] }[] = [
     {
       label: t.nav.groups.operate,
@@ -167,7 +178,8 @@ export function AppShell() {
     {
       label: t.nav.groups.system,
       items: [
-        ...(canViewLogs ? [{ to: "/logs", label: t.nav.logs, icon: FileText }] : []),
+        ...(canReadSystem ? [{ to: "/logs/system", label: t.system.logs.system, icon: FileText }] : []),
+        ...(canReadAutomations ? [{ to: "/logs/activity", label: t.system.logs.automation, icon: History }] : []),
         { to: "/settings", label: t.nav.settings, icon: Settings },
       ],
     },
@@ -192,7 +204,8 @@ export function AppShell() {
   const mobileMore: NavItem[] = [
     ...(canReadDevices ? [{ to: "/devices", label: t.nav.devices, icon: Cpu }] : []),
     ...(canReadZones ? [{ to: "/zones", label: t.nav.zones, icon: MapPin }] : []),
-    ...(canViewLogs ? [{ to: "/logs", label: t.nav.logs, icon: FileText }] : []),
+    ...(canReadSystem ? [{ to: "/logs/system", label: t.system.logs.system, icon: FileText }] : []),
+    ...(canReadAutomations ? [{ to: "/logs/activity", label: t.system.logs.automation, icon: History }] : []),
     { to: "/settings", label: t.nav.settings, icon: Settings },
   ]
 
@@ -208,12 +221,42 @@ export function AppShell() {
           <SidebarHeader className="h-14 justify-center border-b">
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" asChild tooltip={t.appName}>
+                <SidebarMenuButton
+                  size="lg"
+                  asChild
+                  tooltip={nodeVersion ? `${t.appName} · ${nodeVersion.version}` : t.appName}
+                >
                   <NavLink to="/">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                       <Cpu className="size-4" />
                     </div>
-                    <span className="truncate font-semibold">{t.appName}</span>
+                    <div className="grid min-w-0 flex-1 text-left leading-tight">
+                      <span className="truncate font-semibold">{t.appName}</span>
+                      {nodeVersion &&
+                        (nodeVersion.commit || nodeVersion.build_date ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="w-fit max-w-full truncate text-[11px] text-muted-foreground tabular-nums">
+                                {nodeVersion.version}
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                              <div className="flex flex-col gap-0.5 text-[11px]">
+                                {nodeVersion.commit && (
+                                  <span>commit: {nodeVersion.commit}</span>
+                                )}
+                                {nodeVersion.build_date && (
+                                  <span>built: {nodeVersion.build_date}</span>
+                                )}
+                              </div>
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          <span className="truncate text-[11px] text-muted-foreground tabular-nums">
+                            {nodeVersion.version}
+                          </span>
+                        ))}
+                    </div>
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -239,6 +282,7 @@ export function AppShell() {
                             asChild
                             isActive={active}
                             tooltip={item.label}
+                            className="data-active:bg-primary/20 data-active:text-primary dark:data-active:bg-emerald-500/18 dark:data-active:text-emerald-400"
                           >
                             <NavLink to={item.to} end={item.end}>
                               <Icon />
@@ -269,7 +313,7 @@ export function AppShell() {
                       tooltip={user?.display_name || user?.username || t.settings.tabs.account}
                     >
                       <Avatar>
-                        <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+                        <AvatarFallback className="bg-primary/20 text-xs font-semibold text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                           {(user?.display_name || user?.username || "U")
                             .slice(0, 1)
                             .toUpperCase()}
@@ -315,7 +359,7 @@ export function AppShell() {
                       type="button"
                       onClick={() => {
                         setUserMenuOpen(false)
-                        void signOut()
+                        setLogoutConfirmOpen(true)
                       }}
                       className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-destructive transition-colors hover:bg-destructive/10"
                     >
@@ -326,29 +370,6 @@ export function AppShell() {
                 </Popover>
               </SidebarMenuItem>
             </SidebarMenu>
-            {nodeVersion && (
-              <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
-                {nodeVersion.commit || nodeVersion.build_date ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-block cursor-default text-[11px] text-muted-foreground tabular-nums">
-                        {nodeVersion.version}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      <div className="flex flex-col gap-0.5 text-[11px]">
-                        {nodeVersion.commit && <span>commit: {nodeVersion.commit}</span>}
-                        {nodeVersion.build_date && <span>built: {nodeVersion.build_date}</span>}
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                ) : (
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                    {nodeVersion.version}
-                  </span>
-                )}
-              </div>
-            )}
           </SidebarFooter>
 
           <SidebarRail />
@@ -356,14 +377,21 @@ export function AppShell() {
 
         {/* Main Content Area: only <main> scrolls */}
         <SidebarInset className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-6">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 md:px-6">
             <div className="flex items-center gap-2">
               <SidebarTrigger className="hidden md:inline-flex" />
               <div className="flex items-center gap-2 md:hidden">
-                <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                   <Cpu className="size-4" />
                 </div>
-                <span className="text-sm font-semibold">{t.appName}</span>
+                <div className="grid min-w-0 leading-tight">
+                  <span className="truncate text-sm font-semibold">{t.appName}</span>
+                  {nodeVersion && (
+                    <span className="truncate text-[11px] text-muted-foreground tabular-nums">
+                      {nodeVersion.version}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -374,7 +402,7 @@ export function AppShell() {
           </header>
 
           <main className="min-h-0 flex-1 overflow-y-auto">
-            <div className="w-full px-4 pt-4 pb-24 md:px-6 md:py-6">
+            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-24 md:px-6 md:py-6">
               <Outlet />
             </div>
           </main>
@@ -383,7 +411,7 @@ export function AppShell() {
         {/* Mobile Bottom Tab Bar (4 primary + More) */}
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t bg-background/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {mobilePrimary.map((item) => {
             const Icon = item.icon
@@ -394,7 +422,7 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   `flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-                    isActive ? "text-primary" : "text-muted-foreground"
+                    isActive ? "text-primary dark:text-emerald-400" : "text-muted-foreground"
                   }`
                 }
               >
@@ -415,7 +443,7 @@ export function AppShell() {
             type="button"
             onClick={() => setMoreOpen(true)}
             className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-              isMoreActive ? "text-primary" : "text-muted-foreground"
+              isMoreActive ? "text-primary dark:text-emerald-400" : "text-muted-foreground"
             }`}
           >
             <MoreHorizontal className="size-5" />
@@ -443,7 +471,7 @@ export function AppShell() {
                     navigate(item.to)
                   }}
                   className={`flex w-full items-center justify-between py-3.5 text-left text-sm font-medium ${
-                    active ? "text-primary" : "text-foreground"
+                    active ? "text-primary dark:text-emerald-400" : "text-foreground"
                   }`}
                 >
                   <span className="flex items-center gap-3">
@@ -462,6 +490,17 @@ export function AppShell() {
             </div>
           )}
         </ResponsiveSheet>
+
+        <ConfirmSheet
+          open={logoutConfirmOpen}
+          onClose={() => setLogoutConfirmOpen(false)}
+          onConfirm={() => void handleConfirmLogout()}
+          title={t.session.logout}
+          description={t.session.logoutConfirm}
+          confirmLabel={t.session.logout}
+          variant="destructive"
+          loading={loggingOut}
+        />
       </SidebarProvider>
     </TooltipProvider>
   )

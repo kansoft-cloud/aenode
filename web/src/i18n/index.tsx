@@ -10,9 +10,13 @@ const STORAGE_KEY = "ae_locale"
 const DICTIONARIES: Record<Locale, Translations> = { en, vi }
 
 function detectInitialLocale(): Locale {
-  const stored = localStorage.getItem(STORAGE_KEY)
-  if (stored === "en" || stored === "vi") {
-    return stored
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored === "en" || stored === "vi") {
+      return stored
+    }
+  } catch {
+    // Ignore storage errors in restricted/incognito contexts
   }
 
   const browserLang = navigator.language?.toLowerCase() ?? ""
@@ -56,7 +60,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = React.useState<Locale>(detectInitialLocale)
 
   const setLocale = React.useCallback((next: Locale) => {
-    localStorage.setItem(STORAGE_KEY, next)
+    try {
+      localStorage.setItem(STORAGE_KEY, next)
+    } catch {
+      // Ignore storage errors in restricted/incognito contexts
+    }
     setLocaleState(next)
   }, [])
 

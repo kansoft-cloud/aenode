@@ -17,7 +17,6 @@ import type {
   RS485RegisterConfig,
   RS485SlaveConfig,
 } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import { ConfigSectionCard, type PointRequestTarget } from "./config-io-sections"
 import { RS485SlaveSheet } from "./config-rs485-sheet"
 import { ChannelTile } from "./config-section-card"
@@ -40,7 +39,8 @@ interface RS485ConfigSectionProps {
   isCustom: boolean
   adapters: AdapterConfig[]
   slaves: RS485SlaveConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onChangeAdapters: (next: AdapterConfig[]) => void
   onChangeSlaves: (next: RS485SlaveConfig[]) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
@@ -53,7 +53,8 @@ export function RS485ConfigSection({
   isCustom,
   adapters,
   slaves,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onChangeAdapters,
   onChangeSlaves,
   onRequestCreatePoint,
@@ -326,7 +327,8 @@ export function RS485ConfigSection({
         open={editingSlaveIdx !== null && Boolean(editingSlave)}
         slaveIndex={editingSlaveIdx ?? 0}
         slave={editingSlave}
-        ioPoints={ioPoints}
+        controllerId={controllerId}
+        pointsVersion={pointsVersion}
         onClose={() => setEditingSlaveIdx(null)}
         onUpdateSlave={(patch) => editingSlaveIdx !== null && updateSlave(editingSlaveIdx, patch)}
         onDeleteSlave={() => {

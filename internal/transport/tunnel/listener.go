@@ -1,48 +1,41 @@
 package tunnel
 
 import (
+	"context"
 	"net"
-	"sync"
+
+	"github.com/quic-go/quic-go"
 )
 
-// singleConnListener wraps a virtual net.Conn (yamux.Stream) to be served by http.Serve
-type singleConnListener struct {
-	conn   net.Conn
-	once   sync.Once
-	closed chan struct{}
+// quicListener adapts a *quic.Conn to net.Listener so a single http.Server can serve all incoming streams.
+type quicListener struct {
+	conn   *quic.Conn
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
-func newSingleConnListener(c net.Conn) *singleConnListener {
-	return &singleConnListener{
-		conn:   c,
-		closed: make(chan struct{}),
+func newQUICListener(ctx context.Context, conn *quic.Conn) *quicListener {
+	cctx, cancel := context.WithCancel(ctx)
+	return &quicListener{
+		conn:   conn,
+		ctx:    cctx,
+		cancel: cancel,
 	}
 }
 
-func (l *singleConnListener) Accept() (net.Conn, error) {
-	var c net.Conn
-	l.once.Do(func() {
-		c = l.conn
-	})
-	if c != nil {
-		return c, nil
+func (l *quicListener) Accept() (net.Conn, error) {
+	stream, err := l.conn.AcceptStream(l.ctx)
+	if err != nil {
+		return nil, err
 	}
-	<-l.closed
-	return nil, net.ErrClosed
+	return wrapQUICStream(stream, l.conn.LocalAddr(), l.conn.RemoteAddr()), nil
 }
 
-func (l *singleConnListener) Close() error {
-	select {
-	case <-l.closed:
-	default:
-		close(l.closed)
-	}
-	return l.conn.Close()
+func (l *quicListener) Close() error {
+	l.cancel()
+	return nil
 }
 
-func (l *singleConnListener) Addr() net.Addr {
-	if l.conn != nil {
-		return l.conn.LocalAddr()
-	}
-	return &net.TCPAddr{IP: net.IPv4zero, Port: 0}
+func (l *quicListener) Addr() net.Addr {
+	return l.conn.LocalAddr()
 }

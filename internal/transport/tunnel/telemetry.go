@@ -13,7 +13,7 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/modules/controller"
 	sysmetrics "github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
 	"github.com/kansoft-cloud/aenode/internal/version"
-	"github.com/hashicorp/yamux"
+	"github.com/quic-go/quic-go"
 )
 
 // BuildTelemetrySnapshot builds the metrics payload frame for the Cloud Tunnel.
@@ -69,7 +69,7 @@ func BuildTelemetrySnapshot(metricsSvc *sysmetrics.Service, controllerSvc *contr
 		"uptime_seconds":  snap.System.UptimeSec,
 		"esp32_connected": activeControllers,
 		"esp32_devices":   esp32Devices,
-		"version":         "v1.0.0",
+		"version":         version.Current(),
 	}
 
 	frame := map[string]any{
@@ -80,13 +80,8 @@ func BuildTelemetrySnapshot(metricsSvc *sysmetrics.Service, controllerSvc *contr
 	return data
 }
 
-func (c *Client) runTelemetryLoop(ctx context.Context, session *yamux.Session) {
-	if session == nil || session.IsClosed() {
-		return
-	}
-
-	stream, err := session.Open()
-	if err != nil {
+func (c *Client) runTelemetryLoop(ctx context.Context, stream *quic.Stream, reader *bufio.Reader) {
+	if stream == nil || reader == nil {
 		return
 	}
 	defer stream.Close()
@@ -137,25 +132,34 @@ func (c *Client) runTelemetryLoop(ctx context.Context, session *yamux.Session) {
 	// Control frame reader from Cloud Server
 	go func() {
 		defer readCancel()
-		scanner := bufio.NewScanner(stream)
-		for scanner.Scan() {
-			line := bytes.TrimSpace(scanner.Bytes())
+		for {
+			rawLine, err := reader.ReadBytes('\n')
+			if err != nil && len(rawLine) == 0 {
+				return
+			}
+			line := bytes.TrimSpace(rawLine)
 			if len(line) == 0 {
+				if err != nil {
+					return
+				}
 				continue
 			}
 			var cmd struct {
-				Op        string   `json:"op"`
-				Type      string   `json:"type"`
-				Topics    []string `json:"topics"`
-				LeaseSec  int      `json:"lease_sec"`
-				PublicURL string   `json:"public_url"`
-				NodeCode  string   `json:"node_code"`
+				Op             string   `json:"op"`
+				Type           string   `json:"type"`
+				Topics         []string `json:"topics"`
+				LeaseSec       int      `json:"lease_sec"`
+				PublicURL      string   `json:"public_url"`
+				NodeCode       string   `json:"node_code"`
+				SessionMinutes int      `json:"session_minutes"`
+				URLExpiresAt   string   `json:"url_expires_at"`
+				ServerTime     string   `json:"server_time"`
 			}
 			if err := json.Unmarshal(line, &cmd); err != nil {
 				continue
 			}
 			if cmd.Type == "tunnel_rotated" || cmd.Op == "tunnel_rotated" {
-				c.UpdateRotatedURL(cmd.PublicURL, cmd.NodeCode)
+				c.UpdateRotatedURL(cmd.PublicURL, cmd.NodeCode, cmd.SessionMinutes, cmd.URLExpiresAt, cmd.ServerTime)
 				continue
 			}
 			leaseDur := time.Duration(cmd.LeaseSec) * time.Second
@@ -189,6 +193,9 @@ func (c *Client) runTelemetryLoop(ctx context.Context, session *yamux.Session) {
 				go func() { _ = writeBytes(pong) }()
 			}
 			subMu.Unlock()
+			if err != nil {
+				return
+			}
 		}
 	}()
 

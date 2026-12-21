@@ -54,6 +54,29 @@ func TestLoadCloudDisabled(t *testing.T) {
 	if cfg.CloudDisabled {
 		t.Fatalf("expected CloudDisabled=false when CLOUD_URL is set")
 	}
+	if cfg.CloudTLSInsecure {
+		t.Fatalf("expected CloudTLSInsecure=false by default")
+	}
+
+	t.Setenv("CLOUD_TLS_INSECURE", "true")
+	cfg = Load()
+	if !cfg.CloudTLSInsecure {
+		t.Fatalf("expected CloudTLSInsecure=true when CLOUD_TLS_INSECURE=true")
+	}
+}
+
+func TestLoadServerID(t *testing.T) {
+	t.Setenv("SERVER_ID", "")
+	cfg := Load()
+	if cfg.ServerID != "" {
+		t.Fatalf("expected empty ServerID when SERVER_ID env is unset, got %q", cfg.ServerID)
+	}
+
+	t.Setenv("SERVER_ID", "srv-custom-01")
+	cfg = Load()
+	if cfg.ServerID != "srv-custom-01" {
+		t.Fatalf("expected ServerID=srv-custom-01, got %q", cfg.ServerID)
+	}
 }
 
 func TestResolveDataDir(t *testing.T) {

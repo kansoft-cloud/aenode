@@ -6,6 +6,7 @@ import { DetailList, DetailRow } from "@/shared/components/detail-list"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { StatusBadge } from "@/shared/components/status-badge"
 import { formatDateTimeFull } from "@/shared/lib/format"
+import { copyText } from "@/shared/lib/clipboard"
 import type { AuditLogItem } from "../types"
 
 interface AuditLogDetailSheetProps {
@@ -51,13 +52,10 @@ function JsonBlock({ title, data }: { title: string; data: unknown }) {
   const formatted = React.useMemo(() => formatJsonValue(data), [data])
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(formatted)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
-    } catch {
-      // Ignore clipboard errors in restricted contexts
-    }
+    const ok = await copyText(formatted)
+    if (!ok) return
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1500)
   }
 
   return (

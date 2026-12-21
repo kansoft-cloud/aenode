@@ -3,7 +3,8 @@ import { Eye, EyeOff, KeyRound, Save } from "lucide-react"
 import { toast } from "sonner"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   InputGroup,
@@ -92,7 +93,7 @@ export function SettingsProfilePage() {
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
         <Avatar size="lg">
-          <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+          <AvatarFallback className="bg-primary/20 font-semibold text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
             {avatarInitial}
           </AvatarFallback>
         </Avatar>
@@ -122,9 +123,9 @@ export function SettingsProfilePage() {
         >
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="profile-display-name">
+              <FormFieldLabel htmlFor="profile-display-name" required>
                 {t.settings.users.displayName}
-              </FieldLabel>
+              </FormFieldLabel>
               <Input
                 id="profile-display-name"
                 value={displayName}
@@ -162,7 +163,7 @@ export function SettingsProfilePage() {
           </p>
         </div>
 
-        <div className="min-w-0 max-w-lg">
+        <div className="flex min-w-0 max-w-lg justify-end">
           <Button
             type="button"
             variant="outline"
@@ -184,9 +185,9 @@ export function SettingsProfilePage() {
         <form onSubmit={(e) => void handleChangePassword(e)}>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="profile-old-password">
+              <FormFieldLabel htmlFor="profile-old-password" required>
                 {t.settings.profile.oldPassword}
-              </FieldLabel>
+              </FormFieldLabel>
               <InputGroup>
                 <InputGroupInput
                   id="profile-old-password"
@@ -213,9 +214,9 @@ export function SettingsProfilePage() {
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="profile-new-password">
+              <FormFieldLabel htmlFor="profile-new-password" required>
                 {t.settings.profile.newPassword}
-              </FieldLabel>
+              </FormFieldLabel>
               <InputGroup>
                 <InputGroupInput
                   id="profile-new-password"
@@ -243,9 +244,9 @@ export function SettingsProfilePage() {
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="profile-confirm-password">
+              <FormFieldLabel htmlFor="profile-confirm-password" required>
                 {t.settings.profile.confirmPassword}
-              </FieldLabel>
+              </FormFieldLabel>
               <InputGroup>
                 <InputGroupInput
                   id="profile-confirm-password"

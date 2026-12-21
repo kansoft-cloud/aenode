@@ -49,6 +49,10 @@ func (s *Service) SetDBPath(dbPath string) {
 	s.dbPath = dbPath
 }
 
+func (s *Service) DBPath() string {
+	return s.dbPath
+}
+
 func (s *Service) SetRestartFn(fn func()) {
 	s.restartFn = fn
 }

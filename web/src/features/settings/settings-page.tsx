@@ -125,11 +125,11 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-xl font-bold tracking-tight">{t.settings.title}</h1>
+    <div className="flex h-[calc(100dvh-10.5rem)] flex-col gap-4 md:h-[calc(100dvh-6.5rem)]">
+      <h1 className="shrink-0 text-xl font-bold tracking-tight">{t.settings.title}</h1>
 
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
-        <aside className="flex flex-col gap-4 lg:w-60 lg:shrink-0">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card lg:flex-row">
+        <aside className="flex shrink-0 flex-col gap-4 border-b p-3 lg:w-60 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:bg-muted/20 lg:p-4">
           <nav
             aria-label={t.settings.title}
             className="hidden flex-col gap-4 lg:flex"
@@ -149,7 +149,7 @@ export function SettingsPage() {
                         className={({ isActive }) =>
                           `flex h-8 items-center gap-2 rounded-md px-2 text-sm transition-colors ${
                             isActive
-                              ? "bg-primary/10 font-medium text-primary"
+                              ? "bg-primary/20 font-medium text-primary dark:bg-emerald-500/18 dark:text-emerald-400"
                               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                           }`
                         }
@@ -166,7 +166,7 @@ export function SettingsPage() {
 
           <nav
             aria-label={t.settings.title}
-            className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden"
+            className="flex gap-1.5 overflow-x-auto lg:hidden"
           >
             {allItems.map((item) => {
               const Icon = item.icon
@@ -177,7 +177,7 @@ export function SettingsPage() {
                   className={({ isActive }) =>
                     `flex h-8 shrink-0 items-center gap-2 rounded-md border px-2.5 text-sm transition-colors ${
                       isActive
-                        ? "border-primary/20 bg-primary/10 font-medium text-primary"
+                        ? "border-primary/45 bg-primary/20 font-medium text-primary dark:border-emerald-500/45 dark:bg-emerald-500/18 dark:text-emerald-400"
                         : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`
                   }
@@ -190,7 +190,7 @@ export function SettingsPage() {
           </nav>
         </aside>
 
-        <div className="min-w-0 flex-1 @container">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 @container">
           <Outlet />
         </div>
       </div>

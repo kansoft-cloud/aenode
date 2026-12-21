@@ -14,7 +14,6 @@ import {
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import type { AnalogInputConfig, I2CExpanderConfig } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import type { PointRequestTarget } from "./config-io-sections"
 import { ConfigPointPicker } from "./config-point-picker"
 import { ChannelTile, ConfigSectionCard, FloatInput } from "./config-section-card"
@@ -25,7 +24,8 @@ interface AnalogInputsSectionProps {
   isCustom: boolean
   expanders?: I2CExpanderConfig[]
   items: AnalogInputConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onChange: (next: AnalogInputConfig[]) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
   onRemove?: () => void
@@ -37,7 +37,8 @@ export function AnalogInputsConfigSection({
   isCustom,
   expanders = [],
   items,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onChange,
   onRequestCreatePoint,
   onRemove,
@@ -169,7 +170,8 @@ export function AnalogInputsConfigSection({
               <FieldLabel>{cfgT.ioPointLabel}</FieldLabel>
               <ConfigPointPicker
                 binding={editing}
-                ioPoints={ioPoints}
+                controllerId={controllerId}
+                pointsVersion={pointsVersion}
                 defaultAutoName={editing.name || `${cfgT.analogInPrefix} ${editingIdx + 1}`}
                 onChange={(binding) => updateItem(editingIdx, binding)}
                 onRequestCreatePoint={() =>

@@ -1,14 +1,7 @@
+import * as React from "react"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Tooltip,
   TooltipContent,
@@ -16,23 +9,29 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
+import { AsyncCombobox } from "@/shared/components/async-combobox"
 import type { ChannelPointBinding } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
+import {
+  listControllerIOPointOptions,
+  type ControllerIOPointOption,
+} from "../system-api"
 
 const NONE_VAL = "__none__"
 const AUTO_VAL = "__auto__"
 
 interface ConfigPointPickerProps {
+  controllerId: string
+  pointsVersion?: number
   binding: ChannelPointBinding
-  ioPoints: IOPointItem[]
   defaultAutoName?: string
   onChange: (next: ChannelPointBinding) => void
   onRequestCreatePoint: () => void
 }
 
 export function ConfigPointPicker({
+  controllerId,
+  pointsVersion = 0,
   binding,
-  ioPoints,
   defaultAutoName = "",
   onChange,
   onRequestCreatePoint,
@@ -40,71 +39,83 @@ export function ConfigPointPicker({
   const { t } = useI18n()
   const cfgT = t.system.controllers.config
 
-  const selectValue = binding.point_id
-    ? binding.point_id
-    : binding.auto_create_point
-      ? AUTO_VAL
-      : NONE_VAL
-
-  const hasBoundPointInList = Boolean(
-    binding.point_id && ioPoints.some((pt) => pt.id === binding.point_id)
+  const noneOption = React.useMemo<ControllerIOPointOption>(
+    () => ({ id: NONE_VAL, name: cfgT.pointUnassigned, code: "" }),
+    [cfgT.pointUnassigned]
   )
+  const autoOption = React.useMemo<ControllerIOPointOption>(
+    () => ({ id: AUTO_VAL, name: cfgT.pointAutoCreate, code: "" }),
+    [cfgT.pointAutoCreate]
+  )
+  const pinnedOptions = React.useMemo(
+    () => [noneOption, autoOption],
+    [noneOption, autoOption]
+  )
+
+  const selectedOption = React.useMemo<ControllerIOPointOption>(() => {
+    if (binding.point_id) {
+      return {
+        id: binding.point_id,
+        name: binding.point_name || binding.point_code || cfgT.pointLinked,
+        code: binding.point_code || "",
+      }
+    }
+    return binding.auto_create_point ? autoOption : noneOption
+  }, [
+    autoOption,
+    binding.auto_create_point,
+    binding.point_code,
+    binding.point_id,
+    binding.point_name,
+    cfgT.pointLinked,
+    noneOption,
+  ])
+
+  const isAuto = !binding.point_id && Boolean(binding.auto_create_point)
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        <Select
-          value={selectValue}
-          onValueChange={(val) => {
-            if (val === NONE_VAL) {
-              onChange({
-                point_id: undefined,
-                point_code: undefined,
-                point_name: undefined,
-                auto_create_point: false,
-              })
-              return
+        <div className="min-w-0 flex-1">
+          <AsyncCombobox<ControllerIOPointOption>
+            value={selectedOption}
+            pinnedOptions={pinnedOptions}
+            showClear={false}
+            allowEmptyClear={false}
+            fetchDeps={[controllerId, pointsVersion]}
+            fetchPage={(search, cursor, signal) =>
+              listControllerIOPointOptions(controllerId, search, cursor, undefined, signal)
             }
-            if (val === AUTO_VAL) {
-              onChange({
-                point_id: undefined,
-                point_code: undefined,
-                point_name: binding.point_name?.trim() || undefined,
-                auto_create_point: true,
-              })
-              return
-            }
-            const picked = ioPoints.find((pt) => pt.id === val)
-            if (picked) {
+            placeholder={cfgT.pointUnassigned}
+            contentClassName="max-w-[min(22rem,90vw)]"
+            onChange={(picked) => {
+              if (!picked || picked.id === NONE_VAL) {
+                onChange({
+                  point_id: undefined,
+                  point_code: undefined,
+                  point_name: undefined,
+                  auto_create_point: false,
+                })
+                return
+              }
+              if (picked.id === AUTO_VAL) {
+                onChange({
+                  point_id: undefined,
+                  point_code: undefined,
+                  point_name: binding.point_name?.trim() || undefined,
+                  auto_create_point: true,
+                })
+                return
+              }
               onChange({
                 point_id: picked.id,
                 point_code: picked.code,
                 point_name: picked.name,
                 auto_create_point: false,
               })
-            }
-          }}
-        >
-          <SelectTrigger className="w-full min-w-0 flex-1">
-            <SelectValue placeholder={cfgT.pointUnassigned} />
-          </SelectTrigger>
-          <SelectContent className="max-w-[min(22rem,90vw)]">
-            <SelectGroup>
-              <SelectItem value={NONE_VAL}>{cfgT.pointUnassigned}</SelectItem>
-              <SelectItem value={AUTO_VAL}>{cfgT.pointAutoCreate}</SelectItem>
-              {binding.point_id && !hasBoundPointInList && (
-                <SelectItem value={binding.point_id}>
-                  {binding.point_name || binding.point_code || cfgT.pointLinked}
-                </SelectItem>
-              )}
-              {ioPoints.map((pt) => (
-                <SelectItem key={pt.id} value={pt.id}>
-                  {pt.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+            }}
+          />
+        </div>
 
         <TooltipProvider>
           <Tooltip>
@@ -124,7 +135,7 @@ export function ConfigPointPicker({
         </TooltipProvider>
       </div>
 
-      {selectValue === AUTO_VAL && (
+      {isAuto && (
         <Input
           value={binding.point_name ?? ""}
           onChange={(e) =>

@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 function getProgressBarColor(percent: number): string {
   if (percent >= 90) return "bg-red-500"
   if (percent >= 70) return "bg-amber-500"
-  return "bg-emerald-500"
+  return "bg-emerald-600 dark:bg-emerald-500"
 }
 
 export function MetricTile({

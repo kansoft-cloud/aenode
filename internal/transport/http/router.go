@@ -212,6 +212,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 
 			// Controller IO Points
 			if cfg.IOPointHandler != nil {
+				ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/{controllerId}/options/io-points", cfg.IOPointHandler.ListOptionsByController)
 				ctrlRouter.Route("/{controllerId}/io-points", func(pRouter chi.Router) {
 					pRouter.With(middleware.RequirePermission("controller", "read")).Get("/", cfg.IOPointHandler.ListByController)
 					pRouter.With(middleware.RequirePermission("controller", "read")).Get("/order", cfg.IOPointHandler.ListOrderByController)
@@ -389,6 +390,9 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				sysRouter.With(middleware.RequirePermission("system", "manage")).Delete("/cloud-config", cfg.CloudConfigHandler.UnlinkConfig)
 			}
 			if cfg.BackupHandler != nil {
+				sysRouter.With(middleware.RequirePermission("system", "read")).Get("/backup/cloud/status", cfg.BackupHandler.CloudStatus)
+				sysRouter.With(middleware.RequirePermission("system", "manage")).Put("/backup/cloud/settings", cfg.BackupHandler.UpdateCloudSettings)
+				sysRouter.With(middleware.RequirePermission("system", "manage")).Post("/backup/cloud/push", cfg.BackupHandler.CloudPush)
 				sysRouter.With(middleware.RequirePermission("system", "manage")).Get("/backup/export", cfg.BackupHandler.Export)
 				sysRouter.With(middleware.RequirePermission("system", "manage")).Post("/backup/import", cfg.BackupHandler.Import)
 			}

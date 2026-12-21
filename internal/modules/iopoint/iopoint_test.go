@@ -3,7 +3,10 @@ package iopoint_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -405,5 +408,153 @@ func TestIOPointRepository_SearchAndOrderByController(t *testing.T) {
 	}
 	if len(byCode) != 1 || byCode[0].ID != "pt-3" {
 		t.Fatalf("expected pt-3 for IO-003 search, got %+v", byCode)
+	}
+}
+
+func TestIOPointService_ConcurrentAutoCodeCreate(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "concurrent.db")
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+
+	if err := database.RunMigrations(db); err != nil {
+		t.Fatalf("run migrations: %v", err)
+	}
+	ctrlID := "ctrl-concurrent"
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, err := db.Exec(`INSERT INTO controllers (id, code, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+		ctrlID, "CTRL-CONC", "Concurrent Controller", now, now); err != nil {
+		t.Fatalf("insert controller: %v", err)
+	}
+
+	repo := iopoint.NewRepository(db)
+	ctrlRepo := controller.NewRepository(db)
+	bus := eventbus.New()
+	store := iopoint.NewRuntimeStore(repo, bus)
+	svc := iopoint.NewService(repo, ctrlRepo, store, bus)
+
+	const total = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, total)
+	codes := make(chan string, total)
+
+	for i := 0; i < total; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			pt, err := svc.Create(context.Background(), iopoint.CreateIOPointInput{
+				ControllerID: ctrlID,
+				Code:         "",
+				Name:         fmt.Sprintf("Relay %d", idx+1),
+				Role:         iopoint.RoleSwitchControl,
+				DataType:     iopoint.DataTypeBoolean,
+				AccessMode:   iopoint.AccessModeReadWrite,
+			})
+			if err != nil {
+				errs <- err
+				return
+			}
+			codes <- pt.Code
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	close(codes)
+
+	for err := range errs {
+		t.Fatalf("concurrent Create failed: %v", err)
+	}
+
+	seen := make(map[string]bool)
+	for c := range codes {
+		seen[c] = true
+	}
+	if len(seen) != total {
+		t.Fatalf("expected %d unique codes, got %d (%v)", total, len(seen), seen)
+	}
+	for i := 1; i <= total; i++ {
+		want := fmt.Sprintf("IO-%03d", i)
+		if !seen[want] {
+			t.Fatalf("missing expected code %s in %v", want, seen)
+		}
+	}
+}
+
+func TestIOPointService_ListOptionsByController(t *testing.T) {
+	db, ctrlID := setupTestDB(t)
+	defer db.Close()
+
+	ctx := context.Background()
+	repo := iopoint.NewRepository(db)
+	ctrlRepo := controller.NewRepository(db)
+	bus := eventbus.New()
+	store := iopoint.NewRuntimeStore(repo, bus)
+	svc := iopoint.NewService(repo, ctrlRepo, store, bus)
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	seed := []*iopoint.IOPoint{
+		{ID: "pt-opt-1", ControllerID: ctrlID, Code: "IO-001", Name: "Living Room Light", Role: iopoint.RoleSwitchControl, DataType: iopoint.DataTypeBoolean, AccessMode: iopoint.AccessModeReadWrite, DisplayOrder: 0, CreatedAt: now, UpdatedAt: now},
+		{ID: "pt-opt-2", ControllerID: ctrlID, Code: "IO-002", Name: "Kitchen Fan", Role: iopoint.RoleSwitchControl, DataType: iopoint.DataTypeBoolean, AccessMode: iopoint.AccessModeReadWrite, DisplayOrder: 1, CreatedAt: now, UpdatedAt: now},
+		{ID: "pt-opt-3", ControllerID: ctrlID, Code: "TEMP-03", Name: "Garden Sensor", Role: iopoint.RoleSensor, DataType: iopoint.DataTypeFloat, AccessMode: iopoint.AccessModeRead, DisplayOrder: 2, CreatedAt: now, UpdatedAt: now},
+	}
+	for _, p := range seed {
+		if err := repo.Create(ctx, p); err != nil {
+			t.Fatalf("Create %s: %v", p.ID, err)
+		}
+	}
+
+	// Page 1 (limit=2)
+	page1, meta1, err := svc.ListOptionsByController(ctx, ctrlID, "", "", 2)
+	if err != nil {
+		t.Fatalf("ListOptionsByController page 1: %v", err)
+	}
+	if len(page1) != 2 || !meta1.HasMore || meta1.NextCursor == "" {
+		t.Fatalf("unexpected page 1: len=%d meta=%+v", len(page1), meta1)
+	}
+	if page1[0].ID != "pt-opt-1" || page1[1].ID != "pt-opt-2" {
+		t.Fatalf("unexpected page 1 order: %+v", page1)
+	}
+
+	// Page 2
+	page2, meta2, err := svc.ListOptionsByController(ctx, ctrlID, "", meta1.NextCursor, 2)
+	if err != nil {
+		t.Fatalf("ListOptionsByController page 2: %v", err)
+	}
+	if len(page2) != 1 || meta2.HasMore || page2[0].ID != "pt-opt-3" {
+		t.Fatalf("unexpected page 2: len=%d meta=%+v", len(page2), meta2)
+	}
+
+	// Search by name (case-insensitive)
+	byName, _, err := svc.ListOptionsByController(ctx, ctrlID, "kitchen", "", 10)
+	if err != nil {
+		t.Fatalf("search by name: %v", err)
+	}
+	if len(byName) != 1 || byName[0].ID != "pt-opt-2" {
+		t.Fatalf("expected pt-opt-2, got %+v", byName)
+	}
+
+	// Search by code (case-insensitive)
+	byCode, _, err := svc.ListOptionsByController(ctx, ctrlID, "temp-03", "", 10)
+	if err != nil {
+		t.Fatalf("search by code: %v", err)
+	}
+	if len(byCode) != 1 || byCode[0].ID != "pt-opt-3" {
+		t.Fatalf("expected pt-opt-3, got %+v", byCode)
+	}
+
+	// Verify JSON payload only contains id, name, code
+	raw, err := json.Marshal(byCode[0])
+	if err != nil {
+		t.Fatalf("marshal option: %v", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatalf("unmarshal option: %v", err)
+	}
+	if len(m) != 3 || m["id"] != "pt-opt-3" || m["name"] != "Garden Sensor" || m["code"] != "TEMP-03" {
+		t.Fatalf("expected only id/name/code in JSON, got %v", m)
 	}
 }

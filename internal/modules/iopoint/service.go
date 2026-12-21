@@ -44,6 +44,7 @@ type Service struct {
 	dispatcher       CommandDispatcher
 	activityRecorder ActivityRecorder
 	inFlight         sync.Map
+	createMu         sync.Map
 }
 
 func NewService(repo Repository, ctrlRepo controller.Repository, store *RuntimeStore, bus *eventbus.Bus) *Service {
@@ -105,6 +106,20 @@ func (s *Service) ListByController(ctx context.Context, controllerID, role, sear
 	return items, meta, nil
 }
 
+func (s *Service) ListOptionsByController(ctx context.Context, controllerID, search, cursor string, limit int) ([]*ControllerIOPointOption, response.CursorMeta, error) {
+	if limit <= 0 {
+		limit = response.DefaultCursorLimit
+	}
+	options, err := s.repo.ListOptionsByController(ctx, controllerID, search, cursor, limit)
+	if err != nil {
+		return nil, response.CursorMeta{}, err
+	}
+	items, meta := response.SliceCursor(options, limit, func(p *ControllerIOPointOption) string {
+		return response.FormatOrderCursor(p.DisplayOrder, p.ID)
+	})
+	return items, meta, nil
+}
+
 func (s *Service) ListOrderByController(ctx context.Context, controllerID string) ([]*IOPointOrderItem, error) {
 	return s.repo.ListOrderByController(ctx, controllerID)
 }
@@ -136,6 +151,11 @@ func (s *Service) Create(ctx context.Context, input CreateIOPointInput) (*IOPoin
 	if err != nil {
 		return nil, err
 	}
+
+	muAny, _ := s.createMu.LoadOrStore(ctrl.ID, &sync.Mutex{})
+	mu := muAny.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
 
 	name := strings.TrimSpace(input.Name)
 	if name == "" {

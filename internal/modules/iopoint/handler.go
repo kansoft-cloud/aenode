@@ -110,6 +110,22 @@ func (h *Handler) ListByController(w http.ResponseWriter, r *http.Request) {
 	response.CursorSuccess(w, http.StatusOK, points, meta)
 }
 
+func (h *Handler) ListOptionsByController(w http.ResponseWriter, r *http.Request) {
+	controllerID := getControllerID(r)
+	search := strings.TrimSpace(r.URL.Query().Get("search"))
+	if search == "" {
+		search = strings.TrimSpace(r.URL.Query().Get("q"))
+	}
+	cursor, limit := response.ParseCursorParams(r)
+
+	options, meta, err := h.svc.ListOptionsByController(r.Context(), controllerID, search, cursor, limit)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	response.CursorSuccess(w, http.StatusOK, options, meta)
+}
+
 func (h *Handler) ListOrderByController(w http.ResponseWriter, r *http.Request) {
 	controllerID := getControllerID(r)
 	list, err := h.svc.ListOrderByController(r.Context(), controllerID)

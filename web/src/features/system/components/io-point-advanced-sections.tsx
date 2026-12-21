@@ -2,6 +2,7 @@ import * as React from "react"
 import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   Popover,
@@ -30,11 +31,11 @@ import {
 const STATUS_COLORS = ["green", "gray", "yellow", "red", "blue"] as const
 
 const COLOR_DOT_CLASS: Record<string, string> = {
-  green: "bg-emerald-500",
+  green: "bg-emerald-600",
   gray: "bg-muted-foreground",
   yellow: "bg-amber-500",
   red: "bg-destructive",
-  blue: "bg-blue-500",
+  blue: "bg-blue-600",
 }
 
 export function IoPointAlarmConfig({
@@ -52,7 +53,7 @@ export function IoPointAlarmConfig({
     <FieldGroup className="gap-3">
       {modes.length > 1 && (
         <Field>
-          <FieldLabel>{ioT.alarmMode}</FieldLabel>
+          <FormFieldLabel required>{ioT.alarmMode}</FormFieldLabel>
           <Select
             value={form.alarmMode}
             onValueChange={(v) => onChange((f) => ({ ...f, alarmMode: v as AlarmMode }))}
@@ -75,7 +76,7 @@ export function IoPointAlarmConfig({
 
       {form.alarmMode === "boolean" && (
         <Field>
-          <FieldLabel>{ioT.activeWhen}</FieldLabel>
+          <FormFieldLabel required>{ioT.activeWhen}</FormFieldLabel>
           <Select
             value={form.alarmActiveWhen ? "true" : "false"}
             onValueChange={(v) => onChange((f) => ({ ...f, alarmActiveWhen: v === "true" }))}
@@ -96,7 +97,7 @@ export function IoPointAlarmConfig({
       {form.alarmMode === "threshold" && (
         <div className="grid grid-cols-2 gap-2.5">
           <Field>
-            <FieldLabel>{ioT.thresholdOperator}</FieldLabel>
+            <FormFieldLabel required>{ioT.thresholdOperator}</FormFieldLabel>
             <Select
               value={form.alarmThresholdOperator}
               onValueChange={(v) => onChange((f) => ({ ...f, alarmThresholdOperator: v }))}
@@ -117,7 +118,7 @@ export function IoPointAlarmConfig({
             </Select>
           </Field>
           <Field>
-            <FieldLabel>{ioT.thresholdValue}</FieldLabel>
+            <FormFieldLabel required>{ioT.thresholdValue}</FormFieldLabel>
             <Input
               value={form.alarmThresholdValue}
               onChange={(e) =>
@@ -135,7 +136,7 @@ export function IoPointAlarmConfig({
       {form.alarmMode === "range" && (
         <>
           <Field>
-            <FieldLabel>{ioT.rangeMode}</FieldLabel>
+            <FormFieldLabel required>{ioT.rangeMode}</FormFieldLabel>
             <Select
               value={form.alarmRangeMode}
               onValueChange={(v) => onChange((f) => ({ ...f, alarmRangeMode: v }))}
@@ -153,7 +154,7 @@ export function IoPointAlarmConfig({
           </Field>
           <div className="grid grid-cols-2 gap-2.5">
             <Field>
-              <FieldLabel>{ioT.minValue}</FieldLabel>
+              <FormFieldLabel required>{ioT.minValue}</FormFieldLabel>
               <Input
                 value={form.alarmRangeMin}
                 onChange={(e) =>
@@ -166,7 +167,7 @@ export function IoPointAlarmConfig({
               />
             </Field>
             <Field>
-              <FieldLabel>{ioT.maxValue}</FieldLabel>
+              <FormFieldLabel required>{ioT.maxValue}</FormFieldLabel>
               <Input
                 value={form.alarmRangeMax}
                 onChange={(e) =>
@@ -184,7 +185,7 @@ export function IoPointAlarmConfig({
 
       {form.alarmMode !== "enum" && (
         <Field>
-          <FieldLabel>{ioT.alarmSeverity}</FieldLabel>
+          <FormFieldLabel required>{ioT.alarmSeverity}</FormFieldLabel>
           <Select
             value={form.alarmSeverity}
             onValueChange={(v) => onChange((f) => ({ ...f, alarmSeverity: v }))}
@@ -258,7 +259,7 @@ export function IoPointAlarmConfig({
 
       {form.alarmMode === "enum" && (
         <div className="space-y-2 pt-1">
-          <FieldLabel>{ioT.sectionAlarmMappings}</FieldLabel>
+          <FormFieldLabel required>{ioT.sectionAlarmMappings}</FormFieldLabel>
           {form.alarmEnumMappings.map((item, idx) => (
             <div key={item.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <Input

@@ -37,8 +37,9 @@ type Config struct {
 	AuditRetentionDays   int
 	CloudURL             string
 	CloudTunnelURL       string
-	CloudNodeToken                string
-	CloudDisabled                 bool
+	CloudNodeToken       string
+	CloudDisabled        bool
+	CloudTLSInsecure     bool
 	StartupControllerWaitTimeoutSec int
 }
 
@@ -94,14 +95,6 @@ func Load() *Config {
 	}
 
 	serverID := strings.TrimSpace(os.Getenv("SERVER_ID"))
-	if serverID == "" {
-		host, _ := os.Hostname()
-		if host != "" {
-			serverID = fmt.Sprintf("node-%s", host)
-		} else {
-			serverID = "node-local"
-		}
-	}
 
 	activityMode := strings.ToLower(strings.TrimSpace(getEnv("ACTIVITY_STORAGE_MODE", "buffered")))
 	if activityMode != "direct" {
@@ -148,6 +141,7 @@ func Load() *Config {
 		cloudURL = strings.TrimSpace(getEnv("CLOUD_TUNNEL_URL", ""))
 	}
 	cloudDisabled := hasCloudURL && strings.TrimSpace(rawCloudURL) == "" && cloudURL == ""
+	cloudTLSInsecure, _ := strconv.ParseBool(strings.TrimSpace(os.Getenv("CLOUD_TLS_INSECURE")))
 
 	return &Config{
 		Port:                 port,
@@ -178,6 +172,7 @@ func Load() *Config {
 		CloudTunnelURL:       cloudURL,
 		CloudNodeToken:       strings.TrimSpace(getEnv("CLOUD_NODE_TOKEN", "")),
 		CloudDisabled:        cloudDisabled,
+		CloudTLSInsecure:     cloudTLSInsecure,
 		StartupControllerWaitTimeoutSec: startupCtrlWaitSec,
 	}
 }

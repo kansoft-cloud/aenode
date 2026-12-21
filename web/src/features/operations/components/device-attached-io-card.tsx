@@ -63,14 +63,14 @@ export function DeviceAttachedIOCard({
                 return (
                   <div
                     key={p.id}
-                    className="group/io relative flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/40 p-3 transition-colors hover:border-primary/40 hover:bg-muted/65"
+                    className="group/io relative flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/40 p-3 transition-colors hover:border-primary/45 hover:bg-muted/65"
                   >
                     {(isPrimaryCmd || isPrimaryFb) && (
                       <div className="absolute -top-2 right-3 flex items-center gap-1">
                         {isPrimaryCmd && (
                           <Badge
                             variant="secondary"
-                            className="bg-background px-1.5 py-0 text-[10px] text-primary shadow-xs ring-1 ring-border"
+                            className="bg-background px-1.5 py-0 text-[10px] text-emerald-700 shadow-xs ring-1 ring-border dark:text-emerald-300"
                           >
                             {t.operations.manage.controlBadge}
                           </Badge>
@@ -86,7 +86,7 @@ export function DeviceAttachedIOCard({
                       </div>
                     )}
 
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                       <RoleIcon className="size-4" />
                     </div>
 

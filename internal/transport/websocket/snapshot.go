@@ -19,6 +19,7 @@ type nodeSnapshotProvider struct {
 	controllerRepo controller.Repository
 	pointStore     *iopoint.RuntimeStore
 	telemetryStore *controller.TelemetryStore
+	cloudStatusFn  func(context.Context) any
 }
 
 func NewSnapshotProvider(
@@ -26,13 +27,17 @@ func NewSnapshotProvider(
 	controllerRepo controller.Repository,
 	pointStore *iopoint.RuntimeStore,
 	telemetryStore *controller.TelemetryStore,
-) SnapshotProvider {
+) *nodeSnapshotProvider {
 	return &nodeSnapshotProvider{
 		metricsSvc:     metricsSvc,
 		controllerRepo: controllerRepo,
 		pointStore:     pointStore,
 		telemetryStore: telemetryStore,
 	}
+}
+
+func (p *nodeSnapshotProvider) SetCloudStatusProvider(fn func(context.Context) any) {
+	p.cloudStatusFn = fn
 }
 
 func (p *nodeSnapshotProvider) GetSnapshot(ctx context.Context, topic string) ([]any, bool) {
@@ -43,6 +48,12 @@ func (p *nodeSnapshotProvider) GetSnapshot(ctx context.Context, topic string) ([
 		}
 		snap := p.metricsSvc.GetSnapshot()
 		return []any{snap}, true
+
+	case "system.cloud":
+		if p.cloudStatusFn == nil {
+			return nil, false
+		}
+		return []any{p.cloudStatusFn(ctx)}, true
 
 	case "controller.status":
 		if p.controllerRepo == nil {

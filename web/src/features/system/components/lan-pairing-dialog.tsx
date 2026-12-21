@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -293,7 +294,7 @@ export function LanPairingDialog({
             <TabsContent value="create" className="pt-2">
               <FieldGroup>
                 <Field>
-                  <FieldLabel>{t.system.pairing.name}</FieldLabel>
+                  <FormFieldLabel required={mode === "create"}>{t.system.pairing.name}</FormFieldLabel>
                   <Input
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
@@ -339,7 +340,7 @@ export function LanPairingDialog({
             <TabsContent value="existing" className="pt-2">
               <FieldGroup>
                 <Field>
-                  <FieldLabel>{t.system.pairing.selectExisting}</FieldLabel>
+                  <FormFieldLabel required={mode === "existing"}>{t.system.pairing.selectExisting}</FormFieldLabel>
                   <AsyncCombobox
                     value={existingCtrl}
                     onChange={setExistingCtrl}
@@ -365,7 +366,7 @@ export function LanPairingDialog({
       {step === "connecting" && (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           {isActive ? (
-            <CheckCircle2 className="size-10 text-emerald-500" />
+            <CheckCircle2 className="size-10 text-emerald-700 dark:text-emerald-300" />
           ) : isFailed ? (
             <AlertCircle className="size-10 text-destructive" />
           ) : (

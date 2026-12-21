@@ -14,7 +14,6 @@ import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import type { AdapterConfig, CANSignalConfig } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import { CANSignalSheet } from "./config-can-sheet"
 import { ConfigSectionCard, type PointRequestTarget } from "./config-io-sections"
 import { ChannelTile } from "./config-section-card"
@@ -29,7 +28,8 @@ interface CANConfigSectionProps {
   isCustom: boolean
   adapters: AdapterConfig[]
   signals: CANSignalConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onChangeAdapters: (next: AdapterConfig[]) => void
   onChangeSignals: (next: CANSignalConfig[]) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
@@ -42,7 +42,8 @@ export function CANConfigSection({
   isCustom,
   adapters,
   signals,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onChangeAdapters,
   onChangeSignals,
   onRequestCreatePoint,
@@ -398,7 +399,8 @@ export function CANConfigSection({
         open={editingIdx !== null}
         signalIndex={editingIdx ?? 0}
         signal={editingIdx !== null ? signals[editingIdx] : undefined}
-        ioPoints={ioPoints}
+        controllerId={controllerId}
+        pointsVersion={pointsVersion}
         onClose={() => setEditingIdx(null)}
         onUpdate={(patch) => editingIdx !== null && updateSignal(editingIdx, patch)}
         onDelete={() => {

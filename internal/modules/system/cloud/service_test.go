@@ -14,13 +14,17 @@ import (
 )
 
 type mockTunnelUpdater struct {
-	lastURL     string
-	lastToken   string
-	calls       int
-	isConnected bool
-	publicURL   string
-	nodeCode    string
-	nodeName    string
+	lastURL        string
+	lastToken      string
+	calls          int
+	isConnected    bool
+	publicURL      string
+	nodeCode       string
+	nodeName       string
+	latencyMs      int64
+	lastPingAt     string
+	sessionMinutes int
+	urlExpiresAt   string
 }
 
 func (m *mockTunnelUpdater) UpdateConfig(cloudURL, nodeToken string) {
@@ -49,6 +53,13 @@ func (m *mockTunnelUpdater) WaitForConnection(ctx context.Context, timeout time.
 
 func (m *mockTunnelUpdater) GetActiveConfig() (string, string) {
 	return m.lastURL, m.lastToken
+}
+
+func (m *mockTunnelUpdater) GetMetrics() (int64, string, int, string) {
+	if !m.isConnected {
+		return -1, "", 0, ""
+	}
+	return m.latencyMs, m.lastPingAt, m.sessionMinutes, m.urlExpiresAt
 }
 
 func setupTestDB(t *testing.T) *sql.DB {
@@ -164,19 +175,18 @@ func TestCloudService_SaveConfig_SuccessAndNormalize(t *testing.T) {
 		t.Errorf("expected updater.lastToken 'ae-ntk-9999888877776666', got '%s'", updater.lastToken)
 	}
 
-	// 2. Save again with masked token prefix e.g. "ae-ntk-999..."
-	savedAgain, err := svc.SaveConfig(context.Background(), SaveConfigRequest{
+	// 2. Empty token or masked token prefix must be rejected
+	if _, err := svc.SaveConfig(context.Background(), SaveConfigRequest{
+		CloudURL:  "https://hub.kan.cloud",
+		NodeToken: "",
+	}); err != ErrInvalidNodeToken {
+		t.Errorf("expected ErrInvalidNodeToken for empty token, got %v", err)
+	}
+	if _, err := svc.SaveConfig(context.Background(), SaveConfigRequest{
 		CloudURL:  "https://hub.kan.cloud",
 		NodeToken: "ae-ntk-999...",
-	})
-	if err != nil {
-		t.Fatalf("SaveConfig with masked prefix failed: %v", err)
-	}
-	if savedAgain.TokenPrefix != "ae-ntk-999..." {
-		t.Errorf("expected preserved token prefix, got %s", savedAgain.TokenPrefix)
-	}
-	if updater.lastToken != "ae-ntk-9999888877776666" {
-		t.Errorf("expected preserved token, got '%s'", updater.lastToken)
+	}); err != ErrInvalidNodeToken {
+		t.Errorf("expected ErrInvalidNodeToken for masked token, got %v", err)
 	}
 }
 
@@ -283,15 +293,8 @@ func TestCloudService_UnlinkConfig(t *testing.T) {
 	defer db.Close()
 
 	updater := &mockTunnelUpdater{isConnected: true, publicURL: "https://hub.kan.cloud/t/test-node"}
-	svc := NewService(db, updater, "", "")
-
-	_, err := svc.SaveConfig(context.Background(), SaveConfigRequest{
-		CloudURL:  "https://hub.kan.cloud",
-		NodeToken: "ae-ntk-1122334455667788",
-	})
-	if err != nil {
-		t.Fatalf("SaveConfig failed: %v", err)
-	}
+	svc := NewService(db, updater, "https://hub.kan.cloud", "ae-env-1122334455667788")
+	svc.unlinkDelay = 0
 
 	unlinked, err := svc.UnlinkConfig(context.Background())
 	if err != nil {
@@ -304,7 +307,136 @@ func TestCloudService_UnlinkConfig(t *testing.T) {
 	if unlinked.Status != "unconfigured" {
 		t.Errorf("expected status 'unconfigured', got '%s'", unlinked.Status)
 	}
+	if unlinked.CloudURL != "https://hub.kan.cloud" {
+		t.Errorf("expected env cloud_url to be preserved as hint, got '%s'", unlinked.CloudURL)
+	}
+	if unlinked.TokenPrefix != "" {
+		t.Errorf("expected empty token_prefix after unlink, got '%s'", unlinked.TokenPrefix)
+	}
 	if updater.lastURL != "" || updater.lastToken != "" {
 		t.Errorf("expected empty updater values, got url '%s' token '%s'", updater.lastURL, updater.lastToken)
+	}
+
+	// GetConfig must stay unconfigured even with envNodeToken set
+	afterGet, err := svc.GetConfig(context.Background())
+	if err != nil {
+		t.Fatalf("GetConfig after unlink failed: %v", err)
+	}
+	if afterGet.IsConfigured || afterGet.Status != "unconfigured" || afterGet.TokenPrefix != "" {
+		t.Errorf("expected unconfigured state after unlink, got %+v", afterGet)
+	}
+
+	// Saving a new token clears cloud_unlinked and uses envCloudURL when req.CloudURL is empty
+	reconnected, err := svc.SaveConfig(context.Background(), SaveConfigRequest{
+		NodeToken: "ae-ntk-1122334455667788",
+	})
+	if err != nil {
+		t.Fatalf("SaveConfig after unlink failed: %v", err)
+	}
+	if !reconnected.IsConfigured || reconnected.CloudURL != "https://hub.kan.cloud" {
+		t.Errorf("expected reconfigured state, got %+v", reconnected)
+	}
+}
+
+func TestCloudService_SaveConfig_BlocksWhenConnected(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	updater := &mockTunnelUpdater{isConnected: true}
+	svc := NewService(db, updater, "https://hub.kan.cloud", "")
+	h := NewHandler(svc)
+
+	// 1. Service rejects when connected
+	_, err := svc.SaveConfig(context.Background(), SaveConfigRequest{
+		NodeToken: "ae-ntk-1122334455667788",
+	})
+	if err != ErrAlreadyConnected {
+		t.Fatalf("expected ErrAlreadyConnected, got %v", err)
+	}
+
+	// 2. Handler returns 409 Conflict with cloud_already_connected
+	bodyBytes, _ := json.Marshal(SaveConfigRequest{
+		NodeToken: "ae-ntk-1122334455667788",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/system/cloud-config", bytes.NewReader(bodyBytes))
+	rr := httptest.NewRecorder()
+	h.SaveConfig(rr, req)
+
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("expected 409 Conflict, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var errRes map[string]any
+	if err := json.Unmarshal(rr.Body.Bytes(), &errRes); err != nil {
+		t.Fatalf("unmarshal error response: %v", err)
+	}
+	errObj := errRes["error"].(map[string]any)
+	if errObj["code"] != "cloud_already_connected" {
+		t.Errorf("expected error code 'cloud_already_connected', got %v", errObj["code"])
+	}
+
+	// 3. When disconnected (e.g. unauthorized / configured), SaveConfig is allowed
+	updater.isConnected = false
+	saved, err := svc.SaveConfig(context.Background(), SaveConfigRequest{
+		NodeToken: "ae-ntk-2233445566778899",
+	})
+	if err != nil {
+		t.Fatalf("expected SaveConfig to succeed when not connected, got %v", err)
+	}
+	if saved.CloudURL != "https://hub.kan.cloud" || !saved.IsConfigured {
+		t.Errorf("unexpected saved config: %+v", saved)
+	}
+}
+
+func TestCloudService_GetPublicStatus_MetricsAndRedaction(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	exp := time.Now().UTC().Add(45 * time.Minute).Format(time.RFC3339)
+	updater := &mockTunnelUpdater{
+		lastURL:        "https://hub.kan.cloud",
+		lastToken:      "ae-secret-token-123456",
+		isConnected:    true,
+		publicURL:      "https://hub.kan.cloud/t/n-xyz123",
+		nodeCode:       "n-xyz123",
+		nodeName:       "Node A",
+		latencyMs:      28,
+		lastPingAt:     time.Now().UTC().Format(time.RFC3339),
+		sessionMinutes: 60,
+		urlExpiresAt:   exp,
+	}
+	svc := NewService(db, updater, "https://hub.kan.cloud", "")
+
+	cfg, err := svc.GetConfig(context.Background())
+	if err != nil {
+		t.Fatalf("GetConfig: %v", err)
+	}
+	if cfg.LatencyMs != 28 || cfg.SessionMinutes != 60 || cfg.URLExpiresAt != exp {
+		t.Fatalf("unexpected cloud metrics: %+v", cfg)
+	}
+	if cfg.ServerTime == "" {
+		t.Fatalf("expected cfg.ServerTime to be set")
+	}
+	if _, err := time.Parse(time.RFC3339, cfg.ServerTime); err != nil {
+		t.Fatalf("invalid cfg.ServerTime %q: %v", cfg.ServerTime, err)
+	}
+
+	pub := svc.GetPublicStatus(context.Background())
+	raw, _ := json.Marshal(pub)
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	if _, hasToken := m["token_prefix"]; hasToken {
+		t.Fatalf("GetPublicStatus must not expose token_prefix")
+	}
+	if _, hasCloudURL := m["cloud_url"]; hasCloudURL {
+		t.Fatalf("GetPublicStatus must not expose cloud_url")
+	}
+	if pub.LatencyMs != 28 || pub.PublicURL != "https://hub.kan.cloud/t/n-xyz123" || pub.URLExpiresAt != exp {
+		t.Fatalf("unexpected public status: %+v", pub)
+	}
+	if pub.ServerTime == "" {
+		t.Fatalf("expected pub.ServerTime to be set")
+	}
+	if _, err := time.Parse(time.RFC3339, pub.ServerTime); err != nil {
+		t.Fatalf("invalid pub.ServerTime %q: %v", pub.ServerTime, err)
 	}
 }

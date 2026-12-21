@@ -34,6 +34,10 @@ func (h *Handler) SaveConfig(w http.ResponseWriter, r *http.Request) {
 
 	cfg, err := h.svc.SaveConfig(r.Context(), req)
 	if err != nil {
+		if errors.Is(err, ErrAlreadyConnected) {
+			response.Error(w, http.StatusConflict, "cloud_already_connected", "Đang kết nối Cloud, vui lòng ngắt kết nối trước khi thay đổi")
+			return
+		}
 		if errors.Is(err, ErrInvalidCloudURL) {
 			response.Error(w, http.StatusBadRequest, "invalid_cloud_url", "Địa chỉ máy chủ Cloud không hợp lệ")
 			return

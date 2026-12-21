@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
@@ -493,7 +494,7 @@ export function ZonesPage() {
         <form onSubmit={(e) => void handleSaveZone(e)}>
           <FieldGroup>
             <Field>
-              <FieldLabel>{t.operations.manage.zoneName}</FieldLabel>
+              <FormFieldLabel required>{t.operations.manage.zoneName}</FormFieldLabel>
               <Input
                 value={zoneName}
                 onChange={(e) => setZoneName(e.target.value)}

@@ -1,7 +1,7 @@
 import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { createLogger, defineConfig } from "vite"
+import { createLogger, defineConfig, loadEnv } from "vite"
 
 const TRANSIENT_WS_ERROR_CODES = new Set([
   "ECONNREFUSED",
@@ -27,22 +27,27 @@ logger.error = (msg, options) => {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  base: "./",
-  customLogger: logger,
-  plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: {
-      "@": resolve(import.meta.dirname, "./src"),
-    },
-  },
-  server: {
-    proxy: {
-      "/api": {
-        target: "http://127.0.0.1:8080",
-        changeOrigin: true,
-        ws: true,
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, resolve(import.meta.dirname, ".."), "")
+  const backendPort = env.PORT?.trim() || "8080"
+
+  return {
+    base: "./",
+    customLogger: logger,
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        "@": resolve(import.meta.dirname, "./src"),
       },
     },
-  },
+    server: {
+      proxy: {
+        "/api": {
+          target: `http://127.0.0.1:${backendPort}`,
+          changeOrigin: true,
+          ws: true,
+        },
+      },
+    },
+  }
 })

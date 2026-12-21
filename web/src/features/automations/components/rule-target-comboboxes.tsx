@@ -7,15 +7,29 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox"
+import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
-import { isNearScrollBottom } from "@/shared/hooks/use-cursor-list"
+import { isNearScrollBottom, useCursorList } from "@/shared/hooks/use-cursor-list"
 import {
   getIOPoint,
   listAvailableScenes,
   searchIOPoints,
 } from "../automations-api"
 import type { NamedRef, SceneItem, SimpleIOPoint } from "../types"
+
+function useDialogScrollRef() {
+  return React.useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    const stop = (e: Event) => e.stopPropagation()
+    node.addEventListener("wheel", stop, { passive: true })
+    node.addEventListener("touchmove", stop, { passive: true })
+    return () => {
+      node.removeEventListener("wheel", stop)
+      node.removeEventListener("touchmove", stop)
+    }
+  }, [])
+}
 
 function formatPointLabel(pt: SimpleIOPoint): string {
   return pt.code ? `${pt.name} (${pt.code})` : pt.name
@@ -40,58 +54,19 @@ export function IOPointCombobox({
 }: IOPointComboboxProps) {
   const { t } = useI18n()
   const [query, setQuery] = React.useState("")
+  const [hasOpened, setHasOpened] = React.useState(false)
   const debouncedQuery = useDebouncedValue(query, 300)
-  const [searchResults, setSearchResults] = React.useState<
-    SimpleIOPoint[] | null
-  >(null)
-  const [nextCursor, setNextCursor] = React.useState<string | undefined>(undefined)
-  const [hasMore, setHasMore] = React.useState(false)
-  const [loadingMore, setLoadingMore] = React.useState(false)
   const [fetchedSelected, setFetchedSelected] =
     React.useState<SimpleIOPoint | null>(null)
+  const scrollListRef = useDialogScrollRef()
 
-  const updateQuery = (next: string) => {
-    setQuery(next)
-    if (!next.trim()) {
-      setSearchResults(null)
-      setNextCursor(undefined)
-      setHasMore(false)
-    }
-  }
-
-  React.useEffect(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed) return
-    let cancelled = false
-    void searchIOPoints(trimmed, undefined, undefined, undefined, accessMode)
-      .then((page) => {
-        if (cancelled) return
-        setSearchResults(page.items)
-        setNextCursor(page.next_cursor)
-        setHasMore(page.has_more)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setSearchResults([])
-        setHasMore(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [accessMode, debouncedQuery])
-
-  const loadMoreSearch = React.useCallback(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed || !hasMore || !nextCursor || loadingMore) return
-    setLoadingMore(true)
-    void searchIOPoints(trimmed, nextCursor, undefined, undefined, accessMode)
-      .then((page) => {
-        setSearchResults((prev) => [...(prev ?? []), ...page.items])
-        setNextCursor(page.next_cursor)
-        setHasMore(page.has_more)
-      })
-      .finally(() => setLoadingMore(false))
-  }, [accessMode, debouncedQuery, hasMore, nextCursor, loadingMore])
+  const { items: fetchedItems, loading, hasMore, loadingMore, loadMore } =
+    useCursorList(
+      (cursor, signal) =>
+        searchIOPoints(debouncedQuery.trim(), cursor, undefined, signal, accessMode),
+      [accessMode, debouncedQuery],
+      hasOpened
+    )
 
   const filteredInitial = React.useMemo(
     () =>
@@ -101,9 +76,11 @@ export function IOPointCombobox({
     [accessMode, initialItems]
   )
 
-  const items = debouncedQuery.trim()
-    ? (searchResults ?? filteredInitial)
-    : filteredInitial
+  const items = hasOpened && (!loading || fetchedItems.length > 0)
+    ? fetchedItems
+    : debouncedQuery.trim()
+      ? fetchedItems
+      : filteredInitial
 
   const knownSelected = React.useMemo(() => {
     if (!value) return null
@@ -157,18 +134,21 @@ export function IOPointCombobox({
       value={selectedItem}
       itemToStringLabel={formatPointLabel}
       isItemEqualToValue={(a, b) => a.id === b.id}
+      onOpenChange={(open) => {
+        if (open) setHasOpened(true)
+      }}
       onValueChange={(val) => {
         if (val) {
           onSelect(val)
           onHydrate?.(val)
-          updateQuery("")
+          setQuery("")
         }
       }}
       onInputValueChange={(inputVal, details) => {
         if (details.reason === "input-change") {
-          updateQuery(inputVal)
+          setQuery(inputVal)
         } else if (details.reason === "item-press") {
-          updateQuery("")
+          setQuery("")
         }
       }}
     >
@@ -177,10 +157,19 @@ export function IOPointCombobox({
         className="w-full min-w-0 [&_input]:truncate [&_input]:text-sm"
       />
       <ComboboxContent className="w-max max-w-[min(22rem,90vw)]">
-        <ComboboxEmpty className="px-3 py-3">{t.common.noSearchResults}</ComboboxEmpty>
+        {loading && displayItems.length === 0 ? (
+          <div className="flex items-center justify-center py-3">
+            <Spinner />
+          </div>
+        ) : (
+          <ComboboxEmpty className="px-3 py-3">{t.common.noSearchResults}</ComboboxEmpty>
+        )}
         <ComboboxList
+          ref={scrollListRef}
           onScroll={(e) => {
-            if (isNearScrollBottom(e.currentTarget)) loadMoreSearch()
+            if (hasMore && !loadingMore && isNearScrollBottom(e.currentTarget)) {
+              void loadMore()
+            }
           }}
         >
           {(pt: SimpleIOPoint) => (
@@ -189,6 +178,11 @@ export function IOPointCombobox({
             </ComboboxItem>
           )}
         </ComboboxList>
+        {loadingMore && (
+          <div className="flex items-center justify-center py-2">
+            <Spinner />
+          </div>
+        )}
       </ComboboxContent>
     </Combobox>
   )
@@ -215,60 +209,29 @@ export function SceneCombobox({
 }: SceneComboboxProps) {
   const { t } = useI18n()
   const [query, setQuery] = React.useState("")
+  const [hasOpened, setHasOpened] = React.useState(false)
   const debouncedQuery = useDebouncedValue(query, 300)
-  const [searchResults, setSearchResults] = React.useState<SceneItem[] | null>(
-    null
-  )
-  const [nextCursor, setNextCursor] = React.useState<string | undefined>(undefined)
-  const [hasMore, setHasMore] = React.useState(false)
-  const [loadingMore, setLoadingMore] = React.useState(false)
+  const scrollListRef = useDialogScrollRef()
 
-  const updateQuery = (next: string) => {
-    setQuery(next)
-    if (!next.trim()) {
-      setSearchResults(null)
-      setNextCursor(undefined)
-      setHasMore(false)
-    }
-  }
+  const { items: fetchedItems, loading, hasMore, loadingMore, loadMore } =
+    useCursorList(
+      (cursor, signal) =>
+        listAvailableScenes({
+          ruleId,
+          sceneId,
+          search: debouncedQuery.trim(),
+          cursor,
+          signal,
+        }),
+      [debouncedQuery, ruleId, sceneId],
+      hasOpened
+    )
 
-  React.useEffect(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed) return
-    let cancelled = false
-    void listAvailableScenes({ ruleId, sceneId, search: trimmed })
-      .then((page) => {
-        if (cancelled) return
-        setSearchResults(page.items)
-        setNextCursor(page.next_cursor)
-        setHasMore(page.has_more)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setSearchResults([])
-        setHasMore(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [debouncedQuery, ruleId, sceneId])
-
-  const loadMoreSearch = React.useCallback(() => {
-    const trimmed = debouncedQuery.trim()
-    if (!trimmed || !hasMore || !nextCursor || loadingMore) return
-    setLoadingMore(true)
-    void listAvailableScenes({ ruleId, sceneId, search: trimmed, cursor: nextCursor })
-      .then((page) => {
-        setSearchResults((prev) => [...(prev ?? []), ...page.items])
-        setNextCursor(page.next_cursor)
-        setHasMore(page.has_more)
-      })
-      .finally(() => setLoadingMore(false))
-  }, [debouncedQuery, ruleId, sceneId, hasMore, nextCursor, loadingMore])
-
-  const items = debouncedQuery.trim()
-    ? (searchResults ?? initialItems)
-    : initialItems
+  const items = hasOpened && (!loading || fetchedItems.length > 0)
+    ? fetchedItems
+    : debouncedQuery.trim()
+      ? fetchedItems
+      : initialItems
 
   const selectedItem = React.useMemo<SceneItem | null>(() => {
     if (!value) return null
@@ -305,17 +268,20 @@ export function SceneCombobox({
       value={selectedItem}
       itemToStringLabel={(sc) => sc.name}
       isItemEqualToValue={(a, b) => a.id === b.id}
+      onOpenChange={(open) => {
+        if (open) setHasOpened(true)
+      }}
       onValueChange={(val) => {
         if (val) {
           onSelect(val)
-          updateQuery("")
+          setQuery("")
         }
       }}
       onInputValueChange={(inputVal, details) => {
         if (details.reason === "input-change") {
-          updateQuery(inputVal)
+          setQuery(inputVal)
         } else if (details.reason === "item-press") {
-          updateQuery("")
+          setQuery("")
         }
       }}
     >
@@ -325,10 +291,19 @@ export function SceneCombobox({
         className="w-full min-w-0 [&_input]:truncate [&_input]:text-sm"
       />
       <ComboboxContent className="w-max max-w-[min(22rem,90vw)]">
-        <ComboboxEmpty className="px-3 py-3">{t.common.noSearchResults}</ComboboxEmpty>
+        {loading && displayItems.length === 0 ? (
+          <div className="flex items-center justify-center py-3">
+            <Spinner />
+          </div>
+        ) : (
+          <ComboboxEmpty className="px-3 py-3">{t.common.noSearchResults}</ComboboxEmpty>
+        )}
         <ComboboxList
+          ref={scrollListRef}
           onScroll={(e) => {
-            if (isNearScrollBottom(e.currentTarget)) loadMoreSearch()
+            if (hasMore && !loadingMore && isNearScrollBottom(e.currentTarget)) {
+              void loadMore()
+            }
           }}
         >
           {(sc: SceneItem) => (
@@ -337,6 +312,11 @@ export function SceneCombobox({
             </ComboboxItem>
           )}
         </ComboboxList>
+        {loadingMore && (
+          <div className="flex items-center justify-center py-2">
+            <Spinner />
+          </div>
+        )}
       </ComboboxContent>
     </Combobox>
   )

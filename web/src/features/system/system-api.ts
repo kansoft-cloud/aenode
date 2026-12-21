@@ -137,6 +137,28 @@ export function approvePairing(
   })
 }
 
+export interface ControllerIOPointOption {
+  id: string
+  name: string
+  code: string
+}
+
+export function listControllerIOPointOptions(
+  controllerId: string,
+  search = "",
+  cursor?: string,
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
+): Promise<CursorPage<ControllerIOPointOption>> {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (cursor) params.set("cursor", cursor)
+  if (search.trim()) params.set("search", search.trim())
+  return apiCursorRequest<ControllerIOPointOption>(
+    `/api/v1/controllers/${controllerId}/options/io-points?${params.toString()}`,
+    { signal }
+  )
+}
+
 export function listControllerIOPoints(
   controllerId: string,
   cursor?: string,

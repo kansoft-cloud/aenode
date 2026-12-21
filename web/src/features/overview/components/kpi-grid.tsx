@@ -51,11 +51,15 @@ export function KpiGrid({ kpis }: KpiGridProps) {
     <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
       {items.map((item) => {
         const Icon = item.icon
+        const ratio =
+          item.data.total > 0
+            ? Math.min(100, Math.max(0, (item.data.active / item.data.total) * 100))
+            : 0
         return (
           <Card
             key={item.key}
             size="sm"
-            className="cursor-pointer transition-colors hover:bg-muted/50 active:scale-[0.99]"
+            className="cursor-pointer transition-colors hover:border-primary/30 hover:bg-muted/40 active:scale-[0.99]"
             onClick={() => navigate(item.to)}
           >
             <CardContent className="flex flex-col justify-between gap-3">
@@ -63,17 +67,25 @@ export function KpiGrid({ kpis }: KpiGridProps) {
                 <span className="text-xs font-medium text-muted-foreground">
                   {item.label}
                 </span>
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                   <Icon className="size-4" />
                 </div>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold tabular-nums">
-                  {item.data.active}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  / {item.data.total} {item.subLabel}
-                </span>
+              <div className="space-y-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-bold tabular-nums">
+                    {item.data.active}
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    / {item.data.total} {item.subLabel}
+                  </span>
+                </div>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary/80 transition-all duration-300 dark:bg-emerald-400"
+                    style={{ width: `${ratio}%` }}
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>

@@ -27,6 +27,7 @@ import {
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   InputGroup,
@@ -231,7 +232,7 @@ export function SettingsCatalogTypePage({ kind }: SettingsCatalogTypePageProps) 
           <div />
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           {isReordering ? (
             <>
               <Button
@@ -375,7 +376,7 @@ export function SettingsCatalogTypePage({ kind }: SettingsCatalogTypePageProps) 
         <form onSubmit={(e) => void handleSave(e)}>
           <FieldGroup>
             <Field>
-              <FieldLabel>{t.settings.types.name}</FieldLabel>
+              <FormFieldLabel required>{t.settings.types.name}</FormFieldLabel>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}

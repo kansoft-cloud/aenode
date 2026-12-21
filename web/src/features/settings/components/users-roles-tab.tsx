@@ -230,7 +230,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
             />
           </InputGroup>
           {canManageUsers && (
-            <Button type="button" onClick={() => openUserSheet()}>
+            <Button type="button" className="ml-auto" onClick={() => openUserSheet()}>
               <Plus data-icon="inline-start" />
               <span>{t.settings.users.add}</span>
             </Button>
@@ -262,7 +262,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                         <AvatarFallback
                           className={
                             isActive
-                              ? "bg-primary/10 font-semibold text-primary"
+                              ? "bg-emerald-600/20 font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
                               : "bg-muted font-semibold text-muted-foreground"
                           }
                         >
@@ -290,7 +290,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                           : t.settings.users.disabled
                       }
                       className={`mt-1 size-2.5 shrink-0 rounded-full ${
-                        isActive ? "bg-emerald-500" : "bg-muted-foreground/40"
+                        isActive ? "bg-emerald-600 dark:bg-emerald-500" : "bg-muted-foreground/40"
                       }`}
                     />
                   </div>
@@ -353,7 +353,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
             />
           </InputGroup>
           {canManageUsers && (
-            <Button type="button" onClick={() => openRoleSheet()}>
+            <Button type="button" className="ml-auto" onClick={() => openRoleSheet()}>
               <Plus data-icon="inline-start" />
               <span>{t.settings.roles.add}</span>
             </Button>

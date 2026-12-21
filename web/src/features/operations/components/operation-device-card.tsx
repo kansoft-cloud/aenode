@@ -87,7 +87,7 @@ export function OperationDeviceCard({
       className={cn(
         "cursor-pointer justify-between transition-colors hover:bg-muted/30",
         isAlarm && "border-destructive/50 bg-destructive/[0.04]",
-        !isAlarm && isActive && "border-primary/40 bg-primary/[0.03]",
+        !isAlarm && isActive && "border-emerald-700/60 bg-emerald-600/12 dark:border-emerald-400/55 dark:bg-emerald-500/10",
         !device.is_online && "opacity-75"
       )}
     >
@@ -132,7 +132,7 @@ export function OperationDeviceCard({
                   className={cn(
                     "size-2 rounded-full",
                     device.is_online
-                      ? "bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
+                      ? "bg-emerald-600 shadow-[0_0_0_3px_rgba(5,150,105,0.24)] dark:bg-emerald-500"
                       : "bg-muted-foreground/40"
                   )}
                 />

@@ -11,7 +11,6 @@ import type {
   RelayChannelConfig,
   ShiftRegisterConfig,
 } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import { DiDetailSheet, RelayDetailSheet } from "./config-channel-sheets"
 import { ChannelTile, ConfigSectionCard, type ConfigSectionTone } from "./config-section-card"
 
@@ -29,14 +28,12 @@ export type PointRequestTarget =
 
 function formatBindingLabel(
   binding: ChannelPointBinding,
-  ioPoints: IOPointItem[],
   autoLabel: string,
   unassignedLabel: string
 ): { text: string; muted: boolean } {
   if (binding.point_id) {
-    const found = ioPoints.find((p) => p.id === binding.point_id)
     return {
-      text: found?.name || binding.point_name || binding.point_code || unassignedLabel,
+      text: binding.point_name || binding.point_code || unassignedLabel,
       muted: false,
     }
   }
@@ -53,7 +50,8 @@ interface RelaysConfigSectionProps {
   isCustom: boolean
   expanders: I2CExpanderConfig[]
   shiftRegisters: ShiftRegisterConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onChange: (next: ControllerUIConfig["relays"]) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
   onRemove?: () => void
@@ -66,7 +64,8 @@ export function RelaysConfigSection({
   isCustom,
   expanders,
   shiftRegisters,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onChange,
   onRequestCreatePoint,
   onRemove,
@@ -158,7 +157,6 @@ export function RelaysConfigSection({
             {relays.channels.map((ch, idx) => {
               const status = formatBindingLabel(
                 ch,
-                ioPoints,
                 `${cfgT.relayPrefix} ${idx + 1}`,
                 cfgT.unassignedShort
               )
@@ -191,7 +189,8 @@ export function RelaysConfigSection({
         isCustom={isCustom}
         expanders={expanders}
         shiftRegisters={shiftRegisters}
-        ioPoints={ioPoints}
+        controllerId={controllerId}
+        pointsVersion={pointsVersion}
         onClose={() => setEditingIdx(null)}
         onChange={(patch) => editingIdx !== null && updateChannel(editingIdx, patch)}
         onDelete={editingIdx !== null ? () => removeChannel(editingIdx) : undefined}
@@ -210,7 +209,8 @@ interface DigitalInputsConfigSectionProps {
   relays: RelayChannelConfig[]
   isCustom: boolean
   expanders: I2CExpanderConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onChange: (next: ControllerUIConfig["digital_inputs"]) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
   onRemove?: () => void
@@ -223,7 +223,8 @@ export function DigitalInputsConfigSection({
   relays,
   isCustom,
   expanders,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onChange,
   onRequestCreatePoint,
   onRemove,
@@ -319,7 +320,6 @@ export function DigitalInputsConfigSection({
               const linked = isChannelLinked(ch)
               const status = formatBindingLabel(
                 ch,
-                ioPoints,
                 `${cfgT.diPrefix} ${idx + 1}`,
                 cfgT.unassignedShort
               )
@@ -363,7 +363,8 @@ export function DigitalInputsConfigSection({
         relays={relays}
         isCustom={isCustom}
         expanders={expanders}
-        ioPoints={ioPoints}
+        controllerId={controllerId}
+        pointsVersion={pointsVersion}
         onClose={() => setEditingIdx(null)}
         onChange={(patch) => editingIdx !== null && updateChannel(editingIdx, patch)}
         onDelete={editingIdx !== null ? () => removeChannel(editingIdx) : undefined}

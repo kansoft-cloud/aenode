@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	sysmetrics "github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
@@ -15,10 +16,16 @@ type MetricsProvider interface {
 	GetSnapshot() sysmetrics.Snapshot
 }
 
+// CloudStatusProvider cung cấp trạng thái Cloud Tunnel an toàn cho Overview.
+type CloudStatusProvider interface {
+	GetOverviewCloud(ctx context.Context) OverviewCloud
+}
+
 // Service tổng hợp dữ liệu cho màn hình Tổng quan (Overview).
 type Service struct {
-	db         *sql.DB
-	metricsSvc MetricsProvider
+	db            *sql.DB
+	metricsSvc    MetricsProvider
+	cloudProvider CloudStatusProvider
 }
 
 // NewService tạo mới Overview Service.
@@ -29,11 +36,16 @@ func NewService(db *sql.DB, metricsSvc MetricsProvider) *Service {
 	}
 }
 
+// SetCloudStatusProvider gắn provider lấy trạng thái Cloud Tunnel cho Overview.
+func (s *Service) SetCloudStatusProvider(p CloudStatusProvider) {
+	s.cloudProvider = p
+}
+
 // GetOverview lấy toàn bộ dữ liệu tổng hợp tức thì.
 func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 	data := &OverviewData{
 		Chart24h:         make([]OverviewChartPoint, 0, 24),
-		RecentActivities: make([]OverviewRecentActivity, 0, 4),
+		RecentActivities: make([]OverviewRecentActivity, 0, 10),
 	}
 
 	// 1. Health & Hardware Resources
@@ -52,6 +64,18 @@ func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 			DiskTotalBytes:       snap.Disk.TotalBytes,
 			NetworkRxBytesPerSec: float64(snap.Network.RxBytesPerSec),
 			NetworkTxBytesPerSec: float64(snap.Network.TxBytesPerSec),
+			DBSizeBytes:          snap.Database.SizeBytes,
+			DBEstimatedGzipBytes: snap.Database.EstimatedGzipBytes,
+		}
+	}
+
+	// 1b. Cloud Tunnel Status
+	if s.cloudProvider != nil {
+		data.Cloud = s.cloudProvider.GetOverviewCloud(ctx)
+	} else {
+		data.Cloud = OverviewCloud{
+			Status:    "unconfigured",
+			LatencyMs: -1,
 		}
 	}
 
@@ -69,7 +93,7 @@ func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 	}
 	data.Chart24h = chartPoints
 
-	// 4. Recent Activities (Top 4)
+	// 4. Recent Activities (Top 6)
 	recent, err := s.queryRecentActivities(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("query overview recent activities: %w", err)
@@ -209,21 +233,22 @@ type rawActivityDetails struct {
 
 func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentActivity, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, source_type, source_name, action_type, target_name, details, status, created_at
+		SELECT id, source_type, source_name, action_type, target_name, details, status, error_code, error_message, duration_ms, created_at
 		FROM activity_logs
 		ORDER BY created_at DESC
-		LIMIT 4;
+		LIMIT 10;
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("query recent activity_logs: %w", err)
 	}
 	defer rows.Close()
 
-	list := make([]OverviewRecentActivity, 0, 4)
+	list := make([]OverviewRecentActivity, 0, 10)
 	for rows.Next() {
 		var item OverviewRecentActivity
 		var sourceName, actionType string
-		var targetName sql.NullString
+		var targetName, errorCode, errorMessage sql.NullString
+		var durationMs sql.NullInt64
 		var detailsStr string
 
 		if err := rows.Scan(
@@ -234,6 +259,9 @@ func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentAc
 			&targetName,
 			&detailsStr,
 			&item.Status,
+			&errorCode,
+			&errorMessage,
+			&durationMs,
 			&item.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan recent activity: %w", err)
@@ -243,6 +271,15 @@ func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentAc
 		item.ActionType = actionType
 		if targetName.Valid {
 			item.TargetName = targetName.String
+		}
+		if errorCode.Valid {
+			item.ErrorCode = errorCode.String
+		}
+		if errorMessage.Valid {
+			item.ErrorMessage = errorMessage.String
+		}
+		if durationMs.Valid {
+			item.DurationMs = durationMs.Int64
 		}
 
 		var details rawActivityDetails
@@ -298,6 +335,10 @@ func (s *Service) queryRecentActivities(ctx context.Context) ([]OverviewRecentAc
 				item.Title = actionType
 			}
 			item.Subtitle = actionType
+		}
+
+		if strings.EqualFold(strings.TrimSpace(item.Title), strings.TrimSpace(item.Subtitle)) {
+			item.Subtitle = ""
 		}
 
 		list = append(list, item)

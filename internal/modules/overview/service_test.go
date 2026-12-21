@@ -59,6 +59,7 @@ func setupTestDB(t *testing.T) *sql.DB {
 		target_name TEXT,
 		details TEXT NOT NULL,
 		status TEXT NOT NULL,
+		error_code TEXT,
 		error_message TEXT,
 		duration_ms INTEGER NOT NULL,
 		created_at TEXT NOT NULL
@@ -124,6 +125,10 @@ func TestOverviewService_GetOverview(t *testing.T) {
 				RxBytesPerSec: 1024,
 				TxBytesPerSec: 2048,
 			},
+			Database: sysmetrics.DatabaseMetrics{
+				SizeBytes:          4200000,
+				EstimatedGzipBytes: 1100000,
+			},
 		},
 	}
 
@@ -136,6 +141,9 @@ func TestOverviewService_GetOverview(t *testing.T) {
 	// Verify Health
 	if data.Health.Score != 95 || data.Health.Status != "good" || data.Health.UptimeSec != 3600 {
 		t.Errorf("unexpected health data: %+v", data.Health)
+	}
+	if data.Health.DBSizeBytes != 4200000 || data.Health.DBEstimatedGzipBytes != 1100000 {
+		t.Errorf("unexpected db size metrics: %+v", data.Health)
 	}
 
 	// Verify KPIs
@@ -195,5 +203,81 @@ func TestOverviewHandler_GetOverview(t *testing.T) {
 	}
 	if len(resp.Data.Chart24h) != 24 {
 		t.Errorf("expected 24 chart points, got %d", len(resp.Data.Chart24h))
+	}
+}
+
+func TestOverviewService_RecentActivitiesLimitAndDedupe(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	now := time.Now().UTC()
+	for i := 0; i < 12; i++ {
+		ts := now.Add(time.Duration(i) * time.Second).Format(time.RFC3339)
+		_, err := db.Exec(`
+			INSERT INTO activity_logs (id, source_type, source_name, action_type, target_type, target_name, details, status, duration_ms, created_at)
+			VALUES (?, 'rule', 'Test', 'rule_fire', 'device', 'Test', '{}', 'success', 5, ?);
+		`, string(rune('a'+i)), ts)
+		if err != nil {
+			t.Fatalf("failed to seed activity log %d: %v", i, err)
+		}
+	}
+
+	svc := NewService(db, &mockMetricsProvider{})
+	data, err := svc.GetOverview(context.Background())
+	if err != nil {
+		t.Fatalf("GetOverview error: %v", err)
+	}
+
+	if len(data.RecentActivities) != 10 {
+		t.Fatalf("expected 10 recent activities, got %d", len(data.RecentActivities))
+	}
+	for i, act := range data.RecentActivities {
+		if act.Subtitle != "" {
+			t.Errorf("activity[%d] expected empty subtitle when title == subtitle, got %q", i, act.Subtitle)
+		}
+		if act.DurationMs != 5 {
+			t.Errorf("activity[%d] expected duration_ms=5, got %d", i, act.DurationMs)
+		}
+	}
+}
+
+type mockCloudStatusProvider struct {
+	cloud OverviewCloud
+}
+
+func (m mockCloudStatusProvider) GetOverviewCloud(_ context.Context) OverviewCloud {
+	return m.cloud
+}
+
+func TestOverviewService_CloudStatusProvider(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	svc := NewService(db, &mockMetricsProvider{})
+	data, err := svc.GetOverview(context.Background())
+	if err != nil {
+		t.Fatalf("GetOverview nil provider: %v", err)
+	}
+	if data.Cloud.Status != "unconfigured" || data.Cloud.LatencyMs != -1 {
+		t.Fatalf("expected default unconfigured cloud status, got %+v", data.Cloud)
+	}
+
+	svc.SetCloudStatusProvider(mockCloudStatusProvider{
+		cloud: OverviewCloud{
+			Status:         "connected",
+			IsConfigured:   true,
+			IsConnected:    true,
+			PublicURL:      "https://hub.kan.cloud/t/n-abc123",
+			LatencyMs:      42,
+			SessionMinutes: 60,
+			URLExpiresAt:   "2026-12-20T15:00:00Z",
+		},
+	})
+	data, err = svc.GetOverview(context.Background())
+	if err != nil {
+		t.Fatalf("GetOverview with provider: %v", err)
+	}
+	if !data.Cloud.IsConnected || data.Cloud.LatencyMs != 42 || data.Cloud.PublicURL != "https://hub.kan.cloud/t/n-abc123" {
+		t.Fatalf("unexpected overview cloud status: %+v", data.Cloud)
 	}
 }

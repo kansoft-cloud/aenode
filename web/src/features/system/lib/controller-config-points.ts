@@ -1,5 +1,4 @@
 import type { PointRequestTarget } from "../components/config-io-sections"
-import { createIOPoint } from "../system-api"
 import type { IOPointItem } from "../types"
 import type { ChannelPointBinding, ControllerUIConfig } from "./controller-config-schema"
 
@@ -91,8 +90,7 @@ export function bindPointToUIConfig(
   }
 }
 
-export async function resolveAutoCreatedPoints(
-  controllerId: string,
+export function prepareAutoCreatedPoints(
   cfg: ControllerUIConfig,
   defaults: {
     relayPrefix: string
@@ -103,130 +101,56 @@ export async function resolveAutoCreatedPoints(
     pcntPrefix?: string
     onewirePrefix?: string
   }
-): Promise<{ config: ControllerUIConfig; created: IOPointItem[] }> {
-  const created: IOPointItem[] = []
-  const ensureBinding = async <T extends ChannelPointBinding>(
-    item: T,
-    role: string,
-    data_type: string,
-    access_mode: string,
-    fallbackName?: string
-  ): Promise<T> => {
+): ControllerUIConfig {
+  const ensureName = <T extends ChannelPointBinding>(item: T, fallbackName?: string): T => {
     if (!item.auto_create_point || item.point_id) {
       return item
     }
-    const name = item.point_name?.trim() || fallbackName?.trim()
+    if (item.point_name?.trim()) {
+      return item
+    }
+    const name = fallbackName?.trim()
     if (!name) {
       return item
     }
-    const pt = await createIOPoint(controllerId, {
-      code: "",
-      name,
-      role,
-      data_type,
-      access_mode,
-    })
-    created.push(pt)
-    return {
-      ...item,
-      point_id: pt.id,
-      point_code: pt.code,
-      point_name: pt.name,
-      auto_create_point: false,
-    }
+    return { ...item, point_name: name }
   }
 
-  const nextRelays = await Promise.all(
-    cfg.relays.channels.map((ch, i) =>
-      ensureBinding(ch, "switch_control", "boolean", "read_write", `${defaults.relayPrefix} ${i + 1}`)
-    )
+  const nextRelays = cfg.relays.channels.map((ch, i) =>
+    ensureName(ch, `${defaults.relayPrefix} ${i + 1}`)
   )
-  const nextDIs = await Promise.all(
-    cfg.digital_inputs.channels.map((ch, i) =>
-      ensureBinding(ch, "status", "boolean", "read", `${defaults.diPrefix} ${i + 1}`)
-    )
+  const nextDIs = cfg.digital_inputs.channels.map((ch, i) =>
+    ensureName(ch, `${defaults.diPrefix} ${i + 1}`)
   )
-  const nextSlaves = await Promise.all(
-    cfg.rs485_slaves.map(async (s) => ({
-      ...s,
-      registers: await Promise.all(
-        s.registers.map((r) => {
-          const isWrite = r.function_code === 5 || r.function_code === 6 || r.function_code === 16
-          const dt = r.data_type === "bool" ? "boolean" : r.data_type.includes("float") ? "float" : "integer"
-          const role = dt === "boolean" ? (isWrite ? "switch_control" : "status") : "sensor"
-          return ensureBinding(r, role, dt, isWrite ? "read_write" : "read", `${s.name} ${r.address}`)
-        })
-      ),
-    }))
+  const nextSlaves = cfg.rs485_slaves.map((s) => ({
+    ...s,
+    registers: s.registers.map((r) => ensureName(r, `${s.name} ${r.address}`)),
+  }))
+  const nextSignals = cfg.can_signals.map((sig, i) =>
+    ensureName(sig, sig.name?.trim() || `${defaults.canSignalPrefix} ${i + 1}`)
   )
-  const nextSignals = await Promise.all(
-    cfg.can_signals.map((sig, i) =>
-      ensureBinding(
-        sig,
-        sig.direction === "tx" ? "level_control" : "sensor",
-        "float",
-        sig.direction === "tx" ? "read_write" : "read",
-        sig.name?.trim() || `${defaults.canSignalPrefix} ${i + 1}`
-      )
-    )
+  const nextAI = (cfg.analog_inputs ?? []).map((ai, i) =>
+    ensureName(ai, ai.name?.trim() || `${defaults.analogInPrefix || "AI"} ${i + 1}`)
   )
-  const nextAI = await Promise.all(
-    (cfg.analog_inputs ?? []).map((ai, i) =>
-      ensureBinding(
-        ai,
-        "sensor",
-        "float",
-        "read",
-        ai.name?.trim() || `${defaults.analogInPrefix || "AI"} ${i + 1}`
-      )
-    )
+  const nextAO = (cfg.analog_outputs ?? []).map((ao, i) =>
+    ensureName(ao, ao.name?.trim() || `${defaults.analogOutPrefix || "AO"} ${i + 1}`)
   )
-  const nextAO = await Promise.all(
-    (cfg.analog_outputs ?? []).map((ao, i) =>
-      ensureBinding(
-        ao,
-        "level_control",
-        "float",
-        "read_write",
-        ao.name?.trim() || `${defaults.analogOutPrefix || "AO"} ${i + 1}`
-      )
-    )
+  const nextPcnt = (cfg.pulse_counters ?? []).map((pc, i) =>
+    ensureName(pc, pc.name?.trim() || `${defaults.pcntPrefix || "PCNT"} ${i + 1}`)
   )
-  const nextPcnt = await Promise.all(
-    (cfg.pulse_counters ?? []).map((pc, i) =>
-      ensureBinding(
-        pc,
-        "sensor",
-        "float",
-        "read",
-        pc.name?.trim() || `${defaults.pcntPrefix || "PCNT"} ${i + 1}`
-      )
-    )
-  )
-  const nextOw = await Promise.all(
-    (cfg.onewire_sensors ?? []).map((ow, i) =>
-      ensureBinding(
-        ow,
-        "sensor",
-        "float",
-        "read",
-        ow.name?.trim() || `${defaults.onewirePrefix || "DS18B20"} ${i + 1}`
-      )
-    )
+  const nextOw = (cfg.onewire_sensors ?? []).map((ow, i) =>
+    ensureName(ow, ow.name?.trim() || `${defaults.onewirePrefix || "DS18B20"} ${i + 1}`)
   )
 
   return {
-    created,
-    config: {
-      ...cfg,
-      relays: { ...cfg.relays, count: nextRelays.length, channels: nextRelays },
-      digital_inputs: { count: nextDIs.length, channels: nextDIs },
-      analog_inputs: nextAI,
-      analog_outputs: nextAO,
-      pulse_counters: nextPcnt,
-      onewire_sensors: nextOw,
-      rs485_slaves: nextSlaves,
-      can_signals: nextSignals,
-    },
+    ...cfg,
+    relays: { ...cfg.relays, count: nextRelays.length, channels: nextRelays },
+    digital_inputs: { count: nextDIs.length, channels: nextDIs },
+    analog_inputs: nextAI,
+    analog_outputs: nextAO,
+    pulse_counters: nextPcnt,
+    onewire_sensors: nextOw,
+    rs485_slaves: nextSlaves,
+    can_signals: nextSignals,
   }
 }

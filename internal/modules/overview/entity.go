@@ -53,9 +53,26 @@ type OverviewRecentActivity struct {
 	CreatedAt  string `json:"created_at"`
 }
 
+// OverviewCloud thông tin trạng thái Cloud Tunnel an toàn hiển thị trên Tổng quan.
+type OverviewCloud struct {
+	Status         string `json:"status"`
+	IsConfigured   bool   `json:"is_configured"`
+	IsConnected    bool   `json:"is_connected"`
+	PublicURL      string `json:"public_url,omitempty"`
+	NodeCode       string `json:"node_code,omitempty"`
+	NodeName       string `json:"node_name,omitempty"`
+	AuthError      string `json:"auth_error,omitempty"`
+	LatencyMs      int64  `json:"latency_ms"`
+	LastPingAt     string `json:"last_ping_at,omitempty"`
+	SessionMinutes int    `json:"session_minutes"`
+	URLExpiresAt   string `json:"url_expires_at,omitempty"`
+	ServerTime     string `json:"server_time,omitempty"`
+}
+
 // OverviewData toàn bộ dữ liệu trả về cho màn hình Tổng quan.
 type OverviewData struct {
 	Health           OverviewHealth           `json:"health"`
+	Cloud            OverviewCloud            `json:"cloud"`
 	KPIs             OverviewKPIs             `json:"kpis"`
 	Chart24h         []OverviewChartPoint     `json:"chart_24h"`
 	RecentActivities []OverviewRecentActivity `json:"recent_activities"`

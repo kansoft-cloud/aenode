@@ -183,7 +183,7 @@ export function OverviewSkeleton() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-        <Card className="lg:col-span-5">
+        <Card className="lg:col-span-6 xl:col-span-5">
           <CardContent className="flex h-36 flex-col justify-between gap-3 py-4">
             <div className="flex items-center gap-4">
               <Skeleton className="size-16 shrink-0 rounded-full" />
@@ -200,7 +200,7 @@ export function OverviewSkeleton() {
           </CardContent>
         </Card>
 
-        <Card className="hidden lg:col-span-7 lg:block">
+        <Card className="hidden lg:col-span-6 lg:block xl:col-span-7">
           <CardContent className="flex h-36 flex-col justify-between gap-3 py-4">
             <Skeleton className="h-3.5 w-36" />
             <div className="grid grid-cols-3 gap-3">

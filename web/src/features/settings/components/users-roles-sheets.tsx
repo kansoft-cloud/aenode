@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -85,7 +86,7 @@ export function UserFormSheet({
       <form onSubmit={onSubmit}>
         <FieldGroup>
           <Field>
-            <FieldLabel>{t.session.username}</FieldLabel>
+            <FormFieldLabel required={!readOnly}>{t.session.username}</FormFieldLabel>
             <Input
               value={username}
               onChange={(e) => setUsername(e.target.value.toLowerCase())}
@@ -99,7 +100,7 @@ export function UserFormSheet({
           </Field>
           {!editingUser && (
             <Field>
-              <FieldLabel>{t.settings.users.password}</FieldLabel>
+              <FormFieldLabel required={!readOnly}>{t.settings.users.password}</FormFieldLabel>
               <Input
                 type="password"
                 value={password}
@@ -110,7 +111,7 @@ export function UserFormSheet({
             </Field>
           )}
           <Field>
-            <FieldLabel>{t.settings.users.displayName}</FieldLabel>
+            <FormFieldLabel required={!readOnly}>{t.settings.users.displayName}</FormFieldLabel>
             <Input
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
@@ -120,7 +121,7 @@ export function UserFormSheet({
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field>
-              <FieldLabel>{t.session.role}</FieldLabel>
+              <FormFieldLabel required={!readOnly}>{t.session.role}</FormFieldLabel>
               {readOnly ? (
                 <Input value={userRole?.name ?? "-"} disabled />
               ) : (
@@ -136,7 +137,7 @@ export function UserFormSheet({
               )}
             </Field>
             <Field>
-              <FieldLabel>{t.settings.users.status}</FieldLabel>
+              <FormFieldLabel required={!readOnly}>{t.settings.users.status}</FormFieldLabel>
               <Select value={userStatus} onValueChange={setUserStatus} disabled={readOnly}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
@@ -211,7 +212,7 @@ export function RoleFormSheet({
         <FieldGroup>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field>
-              <FieldLabel>{t.settings.roles.name}</FieldLabel>
+              <FormFieldLabel required={!permsDisabled}>{t.settings.roles.name}</FormFieldLabel>
               <Input
                 value={roleName}
                 onChange={(e) => setRoleName(e.target.value)}

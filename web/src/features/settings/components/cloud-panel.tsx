@@ -1,19 +1,43 @@
 import * as React from "react"
-import { Check, Cloud, CloudOff, Copy, Link2, Unlink } from "lucide-react"
+import {
+  AlertCircle,
+  Check,
+  Cloud,
+  CloudOff,
+  Copy,
+  ExternalLink,
+  Globe,
+  Layers,
+  Link2,
+  ShieldCheck,
+  Sparkles,
+  Unlink,
+} from "lucide-react"
 import { toast } from "sonner"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
-import { hasPermission } from "@/shared/lib/permissions"
-import { copyText } from "@/shared/lib/clipboard"
+import {
+  CloudLatencyBadge,
+  useTunnelCountdown,
+} from "@/shared/components/cloud-latency-badge"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { FormFieldsSkeleton } from "@/shared/components/skeletons"
 import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
-import { getCloudConfig, saveCloudConfig, unlinkCloudConfig } from "../settings-api"
+import { copyText } from "@/shared/lib/clipboard"
+import { hasPermission } from "@/shared/lib/permissions"
+import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
+import {
+  getCloudConfig,
+  saveCloudConfig,
+  unlinkCloudConfig,
+} from "../settings-api"
 import type { CloudConfig } from "../types"
 
 function getCloudTone(status: string): StatusTone {
@@ -40,6 +64,23 @@ export function CloudPanel() {
     tErrorRef.current = tError
   }, [tError])
 
+  const mountedRef = React.useRef(true)
+  React.useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const refreshCloudConfig = React.useCallback(async () => {
+    try {
+      const next = await getCloudConfig()
+      if (mountedRef.current) setCloud(next)
+    } catch {
+      // Keep current view; WS or next retry will update
+    }
+  }, [])
+
   React.useEffect(() => {
     let active = true
     void getCloudConfig()
@@ -58,16 +99,43 @@ export function CloudPanel() {
     }
   }, [])
 
+  React.useEffect(() => {
+    if (cloud?.status !== "configured") return
+    let active = true
+    const timer = window.setInterval(() => {
+      void getCloudConfig()
+        .then((next) => {
+          if (active) setCloud(next)
+        })
+        .catch(() => {})
+    }, 3000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [cloud?.status])
+
+  useWsTopic("system.cloud", (msg: WsMessage) => {
+    if (msg.type !== "event" && msg.type !== "snapshot") return
+    const payload = msg.payload as Partial<CloudConfig> | undefined
+    if (!payload) return
+    setCloud((prev) => (prev ? { ...prev, ...payload } : prev))
+  })
+
   const handleSaveCloud = async (e: React.FormEvent) => {
     e.preventDefault()
+    const trimmed = nodeToken.trim()
+    if (!trimmed) return
     setSaving(true)
     try {
-      const next = await saveCloudConfig({
-        cloud_url: (cloud?.cloud_url || "").trim(),
-        node_token: nodeToken.trim(),
-      })
+      const next = await saveCloudConfig({ node_token: trimmed })
       setCloud(next)
       setNodeToken("")
+      toast.success(
+        next.is_connected
+          ? t.system.cloud.connectedSuccess
+          : t.system.cloud.savedSuccess
+      )
     } catch (err) {
       toast.error(tError(err))
     } finally {
@@ -78,10 +146,11 @@ export function CloudPanel() {
   const handleUnlink = async () => {
     setUnlinking(true)
     try {
-      await unlinkCloudConfig()
-      const next = await getCloudConfig()
+      const next = await unlinkCloudConfig()
       setCloud(next)
+      setNodeToken("")
       setUnlinkOpen(false)
+      toast.success(t.system.cloud.unlinkedSuccess)
     } catch (err) {
       toast.error(tError(err))
     } finally {
@@ -98,6 +167,31 @@ export function CloudPanel() {
     window.setTimeout(() => setCopied(false), 1500)
   }
 
+  const isConnected = cloud?.status === "connected" || Boolean(cloud?.is_connected)
+  const hasCloudUrl = Boolean(cloud?.cloud_url)
+  const countdown = useTunnelCountdown(
+    cloud?.url_expires_at,
+    cloud?.session_minutes,
+    cloud?.server_time,
+    refreshCloudConfig
+  )
+  const expiryLabel = countdown.isPermanent
+    ? t.system.cloud.permanent
+    : countdown.isRotating
+      ? t.system.cloud.rotating
+      : countdown.label
+        ? t.system.cloud.expiresIn.replace("{time}", countdown.label)
+        : "-"
+  const unauthorizedMessage =
+    cloud?.auth_error === "quota_exceeded"
+      ? t.system.cloud.errorQuotaExceeded
+      : cloud?.auth_error === "node_disabled"
+        ? t.system.cloud.errorNodeDisabled
+        : cloud?.auth_error === "server_id_mismatch"
+          ? t.system.cloud.errorServerIdMismatch
+          : cloud?.auth_error === "invalid_token"
+            ? t.system.cloud.errorInvalidToken
+            : t.system.cloud.unauthorizedHint
   const cloudStatusLabel =
     cloud?.status === "connected"
       ? t.system.cloud.connected
@@ -107,21 +201,106 @@ export function CloudPanel() {
           ? t.system.cloud.configured
           : t.system.cloud.unconfigured
 
+  const cloudSteps = [
+    {
+      title: t.system.cloud.promo.step1Title,
+      desc: t.system.cloud.promo.step1Desc,
+    },
+    {
+      title: t.system.cloud.promo.step2Title,
+      desc: t.system.cloud.promo.step2Desc,
+    },
+    {
+      title: t.system.cloud.promo.step3Title,
+      desc: t.system.cloud.promo.step3Desc,
+    },
+  ]
+
   return (
     <div className="flex flex-col gap-5">
+      {!loading && !isConnected && (
+        <div className="relative overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-br from-primary/8 via-card to-card p-4 sm:p-5">
+          <div className="flex flex-col gap-4 @xl:flex-row @xl:items-start @xl:justify-between">
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+                <Sparkles className="size-3" />
+                <span>{t.system.cloud.promo.badge}</span>
+              </span>
+              <h3 className="text-base font-semibold tracking-tight text-foreground">
+                {t.system.cloud.promo.title}
+              </h3>
+              <p className="max-w-2xl text-sm text-muted-foreground">
+                {t.system.cloud.promo.description}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-0.5">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
+                  <Globe className="size-3.5 shrink-0 text-primary" />
+                  <span>{t.system.cloud.promo.benefitRemote}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
+                  <ShieldCheck className="size-3.5 shrink-0 text-primary" />
+                  <span>{t.system.cloud.promo.benefitBackup}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
+                  <Layers className="size-3.5 shrink-0 text-primary" />
+                  <span>{t.system.cloud.promo.benefitFleet}</span>
+                </span>
+              </div>
+            </div>
+
+            {hasCloudUrl && cloud?.cloud_url && (
+              <div className="flex shrink-0 flex-col items-start gap-1.5 @xl:items-end">
+                <Button asChild size="sm">
+                  <a
+                    href={cloud.cloud_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>{t.system.cloud.promo.openCloud}</span>
+                    <ExternalLink data-icon="inline-end" />
+                  </a>
+                </Button>
+                <span
+                  title={cloud.cloud_url}
+                  className="max-w-[240px] truncate font-mono text-[11px] text-muted-foreground"
+                >
+                  {cloud.cloud_url}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 grid gap-3 border-t border-border/60 pt-4 @xl:grid-cols-3">
+            {cloudSteps.map((step, idx) => (
+              <div key={step.title} className="flex items-start gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary tabular-nums">
+                  {idx + 1}
+                </span>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-semibold text-foreground">
+                    {step.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{step.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <Separator />
 
       <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2.5">
             <div
               className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
-                cloud?.is_connected
+                isConnected
                   ? "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
                   : "bg-muted text-muted-foreground"
               }`}
             >
-              {cloud?.is_connected ? (
+              {isConnected ? (
                 <Cloud className="size-4" />
               ) : (
                 <CloudOff className="size-4" />
@@ -137,42 +316,113 @@ export function CloudPanel() {
               <StatusBadge
                 tone={getCloudTone(cloud.status)}
                 label={cloudStatusLabel}
-                pulse={cloud.is_connected}
+                pulse={isConnected}
               />
             </div>
           )}
         </div>
 
-        <div className="min-w-0 max-w-lg">
+        <div className="flex min-w-0 max-w-lg flex-col gap-3">
           {loading ? (
             <FormFieldsSkeleton rows={2} />
           ) : (
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <Link2 className="size-3.5" />
-                  <span>{t.system.cloud.publicUrl}</span>
-                </span>
-                {cloud?.public_url && (
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={t.system.logs.copy}
-                    onClick={() => void handleCopyPublicUrl()}
-                  >
-                    {copied ? (
-                      <Check className="text-emerald-700 dark:text-emerald-400" />
-                    ) : (
-                      <Copy className="text-muted-foreground" />
-                    )}
-                  </Button>
-                )}
+            <>
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <Link2 className="size-3.5" />
+                    <span>{t.system.cloud.publicUrl}</span>
+                  </span>
+                  {cloud?.public_url && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t.system.cloud.openUrl}
+                        asChild
+                      >
+                        <a
+                          href={cloud.public_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink className="text-muted-foreground" />
+                        </a>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t.system.logs.copy}
+                        onClick={() => void handleCopyPublicUrl()}
+                      >
+                        {copied ? (
+                          <Check className="text-emerald-700 dark:text-emerald-400" />
+                        ) : (
+                          <Copy className="text-muted-foreground" />
+                        )}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <p className="mt-1.5 font-mono text-xs break-all text-foreground">
+                  {cloud?.public_url || "-"}
+                </p>
               </div>
-              <p className="mt-1.5 font-mono text-xs break-all text-foreground">
-                {cloud?.public_url || "-"}
-              </p>
-            </div>
+
+              {isConnected && (
+                <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-2">
+                  {cloud?.node_name && (
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted-foreground">
+                        {t.system.cloud.nodeName}
+                      </span>
+                      <span className="text-sm font-medium text-foreground">
+                        {cloud.node_name}
+                      </span>
+                    </div>
+                  )}
+                  {cloud?.node_code && (
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted-foreground">
+                        {t.system.cloud.nodeCode}
+                      </span>
+                      <span className="font-mono text-sm text-foreground">
+                        {cloud.node_code}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs text-muted-foreground">
+                      {t.system.cloud.latency}
+                    </span>
+                    <CloudLatencyBadge
+                      latencyMs={cloud?.latency_ms}
+                      isConnected={isConnected}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs text-muted-foreground">
+                      {t.system.cloud.tunnelExpiry}
+                    </span>
+                    <span
+                      title={countdown.formattedExpiryTime ?? undefined}
+                      className="text-sm font-medium text-foreground tabular-nums"
+                    >
+                      {expiryLabel}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {cloud?.status === "configured" && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Spinner className="size-3.5" />
+                  <span>{t.system.cloud.connectingHint}</span>
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>
@@ -180,59 +430,100 @@ export function CloudPanel() {
       <Separator />
 
       <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
-        <div className="space-y-1">
-          <h3 className="text-sm font-medium">{t.system.cloud.save}</h3>
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-medium">
+            {isConnected ? t.system.cloud.nodeInfo : t.system.cloud.connect}
+          </h3>
           <p className="text-sm break-all text-muted-foreground">
-            {cloud?.is_configured
-              ? cloud.cloud_url
-              : t.system.cloud.unconfigured}
+            {cloud?.cloud_url || t.system.cloud.unconfigured}
           </p>
         </div>
 
-        <div className="min-w-0 max-w-lg">
+        <div className="flex min-w-0 max-w-lg flex-col gap-4">
           {loading ? (
             <FormFieldsSkeleton rows={1} />
+          ) : isConnected ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                {t.system.cloud.disconnectToChange}
+              </p>
+              {canManage && (
+                <div className="flex items-center justify-end">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={() => setUnlinkOpen(true)}
+                  >
+                    <Unlink data-icon="inline-start" />
+                    <span>{t.system.cloud.unlink}</span>
+                  </Button>
+                </div>
+              )}
+            </div>
           ) : (
-            <form onSubmit={(e) => void handleSaveCloud(e)}>
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="node-token">
-                    {t.system.cloud.nodeToken}
-                  </FieldLabel>
-                  <Input
-                    id="node-token"
-                    type="password"
-                    value={nodeToken}
-                    onChange={(e) => setNodeToken(e.target.value)}
-                    disabled={!canManage}
-                    placeholder={
-                      cloud?.token_prefix
-                        ? `${cloud.token_prefix}••••••••`
-                        : "nt_..."
-                    }
-                  />
-                </Field>
+            <>
+              {!hasCloudUrl && (
+                <Alert variant="destructive">
+                  <AlertCircle />
+                  <AlertDescription>
+                    {t.system.cloud.missingCloudUrl}
+                  </AlertDescription>
+                </Alert>
+              )}
 
-                {canManage && (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {cloud?.is_configured && (
+              {hasCloudUrl && cloud?.status === "unauthorized" && (
+                <Alert variant="destructive">
+                  <AlertCircle />
+                  <AlertDescription>
+                    {unauthorizedMessage}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <form onSubmit={(e) => void handleSaveCloud(e)}>
+                <FieldGroup>
+                  <Field>
+                    <FormFieldLabel htmlFor="node-token" required>
+                      {t.system.cloud.nodeToken}
+                    </FormFieldLabel>
+                    <Input
+                      id="node-token"
+                      type="password"
+                      value={nodeToken}
+                      onChange={(e) => setNodeToken(e.target.value)}
+                      disabled={!canManage || !hasCloudUrl}
+                      placeholder={
+                        cloud?.token_prefix
+                          ? `${cloud.token_prefix}••••••••`
+                          : "ae-..."
+                      }
+                    />
+                  </Field>
+
+                  {canManage && (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {cloud?.is_configured && (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          onClick={() => setUnlinkOpen(true)}
+                        >
+                          <Unlink data-icon="inline-start" />
+                          <span>{t.system.cloud.unlink}</span>
+                        </Button>
+                      )}
                       <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={() => setUnlinkOpen(true)}
+                        type="submit"
+                        disabled={saving || !nodeToken.trim() || !hasCloudUrl}
                       >
-                        <Unlink data-icon="inline-start" />
-                        <span>{t.system.cloud.unlink}</span>
+                        {saving && <Spinner data-icon="inline-start" />}
+                        <span>{t.system.cloud.save}</span>
                       </Button>
-                    )}
-                    <Button type="submit" disabled={saving}>
-                      {saving && <Spinner data-icon="inline-start" />}
-                      <span>{t.system.cloud.save}</span>
-                    </Button>
-                  </div>
-                )}
-              </FieldGroup>
-            </form>
+                    </div>
+                  )}
+                </FieldGroup>
+              </form>
+            </>
           )}
         </div>
       </section>

@@ -16,7 +16,6 @@ import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import type { CANSignalConfig } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import type { PointRequestTarget } from "./config-io-sections"
 import { ConfigPointPicker } from "./config-point-picker"
 import { FloatInput } from "./config-section-card"
@@ -25,7 +24,8 @@ interface CANSignalSheetProps {
   open: boolean
   signalIndex: number
   signal: CANSignalConfig | undefined
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onClose: () => void
   onUpdate: (patch: Partial<CANSignalConfig>) => void
   onDelete: () => void
@@ -36,7 +36,8 @@ export function CANSignalSheet({
   open,
   signalIndex,
   signal,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onClose,
   onUpdate,
   onDelete,
@@ -87,7 +88,8 @@ export function CANSignalSheet({
             <FieldLabel>{cfgT.ioPointLabel}</FieldLabel>
             <ConfigPointPicker
               binding={signal}
-              ioPoints={ioPoints}
+              controllerId={controllerId}
+              pointsVersion={pointsVersion}
               defaultAutoName={signal.name || `${cfgT.signalDefaultName} ${signalIndex + 1}`}
               onChange={(binding) => onUpdate(binding)}
               onRequestCreatePoint={() =>

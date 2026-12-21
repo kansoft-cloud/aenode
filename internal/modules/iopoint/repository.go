@@ -24,9 +24,17 @@ type PointValueUpdate struct {
 	LastSeenAt string
 }
 
+type ControllerIOPointOption struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Code         string `json:"code"`
+	DisplayOrder int    `json:"-"`
+}
+
 type Repository interface {
 	List(ctx context.Context, search, cursor string, limit int) ([]*IOPoint, error)
 	ListByController(ctx context.Context, controllerID, role, search string, unassigned bool, cursor string, limit int) ([]*IOPoint, error)
+	ListOptionsByController(ctx context.Context, controllerID, search, cursor string, limit int) ([]*ControllerIOPointOption, error)
 	NextDisplayOrderByController(ctx context.Context, controllerID string) (int, error)
 	ListOrderByController(ctx context.Context, controllerID string) ([]*IOPointOrderItem, error)
 	UpdateOrderByController(ctx context.Context, controllerID string, pointIDs []string, updatedAt string) error
@@ -198,6 +206,46 @@ func (r *sqlRepository) ListByController(ctx context.Context, controllerID, role
 	return list, rows.Err()
 }
 
+func (r *sqlRepository) ListOptionsByController(ctx context.Context, controllerID, search, cursor string, limit int) ([]*ControllerIOPointOption, error) {
+	query := `SELECT id, name, code, display_order FROM io_points WHERE controller_id = ?`
+	args := []any{controllerID}
+
+	if search = strings.TrimSpace(search); search != "" {
+		query += ` AND (LOWER(name) LIKE LOWER(?) OR LOWER(code) LIKE LOWER(?))`
+		pattern := "%" + search + "%"
+		args = append(args, pattern, pattern)
+	}
+	if cursor != "" {
+		if order, id, ok := response.ParseOrderCursor(cursor); ok {
+			query += ` AND (display_order > ? OR (display_order = ? AND id < ?))`
+			args = append(args, order, order, id)
+		} else {
+			query += ` AND id < ?`
+			args = append(args, cursor)
+		}
+	}
+	query += ` ORDER BY display_order ASC, id DESC`
+	if limit > 0 {
+		query += ` LIMIT ?`
+		args = append(args, limit+1)
+	}
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]*ControllerIOPointOption, 0)
+	for rows.Next() {
+		var opt ControllerIOPointOption
+		if err := rows.Scan(&opt.ID, &opt.Name, &opt.Code, &opt.DisplayOrder); err != nil {
+			return nil, err
+		}
+		list = append(list, &opt)
+	}
+	return list, rows.Err()
+}
 
 func (r *sqlRepository) GetByID(ctx context.Context, id string) (*IOPoint, error) {
 	query := baseSelect + ` WHERE p.id = ?`
@@ -305,7 +353,7 @@ func (r *sqlRepository) Delete(ctx context.Context, id string) error {
 var codeDigitsRegex = regexp.MustCompile(`^IO-(\d+)$`)
 
 func (r *sqlRepository) GetNextCode(ctx context.Context, controllerID string) (string, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT code FROM io_points WHERE controller_id = ? AND code LIKE 'IO-%' ORDER BY code DESC LIMIT 100`, controllerID)
+	rows, err := r.db.QueryContext(ctx, `SELECT code FROM io_points WHERE controller_id = ? AND code LIKE 'IO-%'`, controllerID)
 	if err != nil {
 		return "IO-001", nil
 	}

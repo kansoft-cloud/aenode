@@ -46,8 +46,24 @@ export interface OverviewRecentActivity {
   created_at: string
 }
 
+export interface OverviewCloud {
+  status: "connected" | "configured" | "unconfigured" | "unauthorized" | string
+  is_configured: boolean
+  is_connected: boolean
+  public_url?: string
+  node_code?: string
+  node_name?: string
+  auth_error?: string
+  latency_ms: number
+  last_ping_at?: string
+  session_minutes: number
+  url_expires_at?: string
+  server_time?: string
+}
+
 export interface OverviewData {
   health: OverviewHealth
+  cloud: OverviewCloud
   kpis: OverviewKPIs
   chart_24h: OverviewChartPoint[]
   recent_activities: OverviewRecentActivity[]

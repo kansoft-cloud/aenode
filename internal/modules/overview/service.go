@@ -16,10 +16,16 @@ type MetricsProvider interface {
 	GetSnapshot() sysmetrics.Snapshot
 }
 
+// CloudStatusProvider cung cấp trạng thái Cloud Tunnel an toàn cho Overview.
+type CloudStatusProvider interface {
+	GetOverviewCloud(ctx context.Context) OverviewCloud
+}
+
 // Service tổng hợp dữ liệu cho màn hình Tổng quan (Overview).
 type Service struct {
-	db         *sql.DB
-	metricsSvc MetricsProvider
+	db            *sql.DB
+	metricsSvc    MetricsProvider
+	cloudProvider CloudStatusProvider
 }
 
 // NewService tạo mới Overview Service.
@@ -28,6 +34,11 @@ func NewService(db *sql.DB, metricsSvc MetricsProvider) *Service {
 		db:         db,
 		metricsSvc: metricsSvc,
 	}
+}
+
+// SetCloudStatusProvider gắn provider lấy trạng thái Cloud Tunnel cho Overview.
+func (s *Service) SetCloudStatusProvider(p CloudStatusProvider) {
+	s.cloudProvider = p
 }
 
 // GetOverview lấy toàn bộ dữ liệu tổng hợp tức thì.
@@ -55,6 +66,16 @@ func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 			NetworkTxBytesPerSec: float64(snap.Network.TxBytesPerSec),
 			DBSizeBytes:          snap.Database.SizeBytes,
 			DBEstimatedGzipBytes: snap.Database.EstimatedGzipBytes,
+		}
+	}
+
+	// 1b. Cloud Tunnel Status
+	if s.cloudProvider != nil {
+		data.Cloud = s.cloudProvider.GetOverviewCloud(ctx)
+	} else {
+		data.Cloud = OverviewCloud{
+			Status:    "unconfigured",
+			LatencyMs: -1,
 		}
 	}
 

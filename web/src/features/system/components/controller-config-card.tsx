@@ -27,7 +27,7 @@ import { hasPermission } from "@/shared/lib/permissions"
 import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
 import {
   bindPointToUIConfig,
-  resolveAutoCreatedPoints,
+  prepareAutoCreatedPoints,
 } from "../lib/controller-config-points"
 import {
   applyBoardProfileTemplate,
@@ -41,10 +41,9 @@ import {
   applyControllerConfig,
   getControllerConfig,
   listBoardProfiles,
-  listControllerIOPoints,
   saveControllerConfig,
 } from "../system-api"
-import type { BoardProfileTemplate, IOPointItem } from "../types"
+import type { BoardProfileTemplate } from "../types"
 import { ConfigCardDialogs } from "./config-card-dialogs"
 import { ConfigExtraSections } from "./config-extra-sections"
 import { type PointRequestTarget } from "./config-io-sections"
@@ -89,7 +88,7 @@ export function ControllerConfigCard({
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
   const [profiles, setProfiles] = React.useState<BoardProfileTemplate[]>([])
-  const [ioPoints, setIoPoints] = React.useState<IOPointItem[]>([])
+  const [pointsVersion, setPointsVersion] = React.useState(0)
   const [uiConfig, setUiConfig] = React.useState<ControllerUIConfig>(() =>
     createEmptyUIConfig("custom")
   )
@@ -109,13 +108,9 @@ export function ControllerConfigCard({
     void Promise.all([
       getControllerConfig(controllerId).catch(() => null),
       listBoardProfiles().catch(() => [] as BoardProfileTemplate[]),
-      listControllerIOPoints(controllerId, undefined, undefined, 256)
-        .then((p) => p.items)
-        .catch(() => [] as IOPointItem[]),
-    ]).then(([cfg, profs, pts]) => {
+    ]).then(([cfg, profs]) => {
       if (!active) return
       setProfiles(profs)
-      setIoPoints(pts)
       if (cfg) {
         const parsed = parseControllerUIConfig(cfg.config_json, cfg.board_profile || "custom")
         const matched = findBoardProfile(profs, parsed.board_profile)
@@ -168,7 +163,7 @@ export function ControllerConfigCard({
   const handleSaveConfig = async (applyNow: boolean) => {
     setSaving(true)
     try {
-      const { config: hydrated, created } = await resolveAutoCreatedPoints(controllerId, uiConfig, {
+      const prepared = prepareAutoCreatedPoints(uiConfig, {
         relayPrefix: cfgT.relayPrefix,
         diPrefix: cfgT.diPrefix,
         canSignalPrefix: cfgT.signalDefaultName,
@@ -177,16 +172,20 @@ export function ControllerConfigCard({
         pcntPrefix: cfgT.pcntPrefix,
         onewirePrefix: cfgT.onewirePrefix,
       })
-      if (created.length > 0) {
-        setIoPoints((prev) => [...prev, ...created])
-      }
-      setUiConfig(hydrated)
-      const serialized = serializeControllerUIConfig(hydrated)
+      const serialized = serializeControllerUIConfig(prepared)
       const saved = await saveControllerConfig(controllerId, {
-        board_profile: hydrated.board_profile || "custom",
+        board_profile: prepared.board_profile || "custom",
         config_json: serialized,
       })
-      setSavedSnapshot(serialized)
+      const parsed = parseControllerUIConfig(
+        saved.config_json,
+        saved.board_profile || prepared.board_profile || "custom"
+      )
+      const matched = findBoardProfile(profiles, parsed.board_profile)
+      const hydrated = matched ? { ...parsed, board_profile: matched.id } : parsed
+      setUiConfig(hydrated)
+      setSavedSnapshot(serializeControllerUIConfig(hydrated))
+      setPointsVersion((v) => v + 1)
       const target = applyNow ? await applyControllerConfig(controllerId) : saved
       setApplyStatus(target.apply_status)
       setAppliedAt(target.applied_at || null)
@@ -379,11 +378,12 @@ export function ControllerConfigCard({
 
             <ConfigExtraSections
               key={uiConfig.board_profile || "custom"}
+              controllerId={controllerId}
+              pointsVersion={pointsVersion}
               isCustom={isCustom}
               showRs485Profile={Boolean(selectedProfile?.has_rs485)}
               showCanProfile={Boolean(selectedProfile?.has_can)}
               uiConfig={uiConfig}
-              ioPoints={ioPoints}
               onPatchConfig={(patch) => setUiConfig((prev) => ({ ...prev, ...patch }))}
               onRequestCreatePoint={setCreatePointTarget}
             />
@@ -416,7 +416,7 @@ export function ControllerConfigCard({
         onCloseCreatePoint={() => setCreatePointTarget(null)}
         onPointCreated={(created) => {
           if (createPointTarget) {
-            setIoPoints((prev) => [...prev, created])
+            setPointsVersion((v) => v + 1)
             setUiConfig((prev) => bindPointToUIConfig(prev, createPointTarget, created))
           }
         }}

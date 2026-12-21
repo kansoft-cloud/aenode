@@ -2,6 +2,7 @@ import * as React from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -152,7 +153,7 @@ export function IoPointUpsertSheet({
       >
         <FieldGroup className="gap-3">
           <Field>
-            <FieldLabel>{ioT.name}</FieldLabel>
+            <FormFieldLabel required>{ioT.name}</FormFieldLabel>
             <Input
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -162,7 +163,7 @@ export function IoPointUpsertSheet({
           </Field>
 
           <Field>
-            <FieldLabel>{ioT.role}</FieldLabel>
+            <FormFieldLabel required>{ioT.role}</FormFieldLabel>
             <Select
               value={form.role}
               onValueChange={(v) =>
@@ -203,7 +204,7 @@ export function IoPointUpsertSheet({
 
           <div className="grid grid-cols-2 gap-2.5">
             <Field>
-              <FieldLabel>{ioT.dataType}</FieldLabel>
+              <FormFieldLabel required>{ioT.dataType}</FormFieldLabel>
               <Select
                 value={form.dataType}
                 onValueChange={(v) =>
@@ -226,7 +227,7 @@ export function IoPointUpsertSheet({
             </Field>
 
             <Field>
-              <FieldLabel>{ioT.accessMode}</FieldLabel>
+              <FormFieldLabel required>{ioT.accessMode}</FormFieldLabel>
               <Select
                 value={form.accessMode}
                 onValueChange={(v) =>

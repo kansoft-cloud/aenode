@@ -1,7 +1,6 @@
 import { useI18n } from "@/i18n"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import type { ControllerUIConfig } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import { RS485ConfigSection } from "./config-bus-sections"
 import { CANConfigSection } from "./config-can-section"
 import type { PointRequestTarget } from "./config-io-sections"
@@ -13,7 +12,8 @@ interface ConfigExtraProtocolsProps {
   openCan: boolean
   isCustom: boolean
   uiConfig: ControllerUIConfig
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onPatchConfig: (patch: Partial<ControllerUIConfig>) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
   onRemoveRs485?: () => void
@@ -33,7 +33,8 @@ export function ConfigExtraProtocols({
   openCan,
   isCustom,
   uiConfig,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onPatchConfig,
   onRequestCreatePoint,
   onRemoveRs485,
@@ -56,7 +57,8 @@ export function ConfigExtraProtocols({
           isCustom={isCustom}
           adapters={uiConfig.adapters}
           slaves={uiConfig.rs485_slaves}
-          ioPoints={ioPoints}
+          controllerId={controllerId}
+          pointsVersion={pointsVersion}
           onChangeAdapters={(adapters) => onPatchConfig({ adapters })}
           onChangeSlaves={(rs485_slaves) => onPatchConfig({ rs485_slaves })}
           onRequestCreatePoint={onRequestCreatePoint}
@@ -71,7 +73,8 @@ export function ConfigExtraProtocols({
           isCustom={isCustom}
           adapters={uiConfig.adapters}
           signals={uiConfig.can_signals}
-          ioPoints={ioPoints}
+          controllerId={controllerId}
+          pointsVersion={pointsVersion}
           onChangeAdapters={(adapters) => onPatchConfig({ adapters })}
           onChangeSignals={(can_signals) => onPatchConfig({ can_signals })}
           onRequestCreatePoint={onRequestCreatePoint}

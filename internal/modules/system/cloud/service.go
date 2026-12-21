@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/kansoft-cloud/aenode/internal/database"
@@ -15,6 +16,7 @@ import (
 var (
 	ErrInvalidCloudURL  = errors.New("INVALID_CLOUD_URL")
 	ErrInvalidNodeToken = errors.New("INVALID_NODE_TOKEN")
+	ErrAlreadyConnected = errors.New("CLOUD_ALREADY_CONNECTED")
 )
 
 // CleanCloudURL chuẩn hóa địa chỉ máy chủ Cloud hiển thị cho người dùng,
@@ -121,13 +123,33 @@ type TunnelUpdater interface {
 	GetAuthError() string
 	WaitForConnection(ctx context.Context, timeout time.Duration) bool
 	GetActiveConfig() (cloudURL, nodeToken string)
+	GetMetrics() (latencyMs int64, lastPingAt string, sessionMinutes int, urlExpiresAt string)
 }
 
 type Service struct {
-	db           *sql.DB
-	tunnelClient TunnelUpdater
-	envCloudURL  string
-	envNodeToken string
+	db              *sql.DB
+	tunnelClient    TunnelUpdater
+	envCloudURL     string
+	envNodeToken    string
+	mu              sync.Mutex
+	unlinkDelay     time.Duration
+	unlinkTimer     *time.Timer
+	onConfigChanged func()
+}
+
+func (s *Service) SetOnConfigChanged(fn func()) {
+	s.mu.Lock()
+	s.onConfigChanged = fn
+	s.mu.Unlock()
+}
+
+func (s *Service) notifyConfigChanged() {
+	s.mu.Lock()
+	fn := s.onConfigChanged
+	s.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func NewService(db *sql.DB, tunnelClient TunnelUpdater, envCloudURL, envNodeToken string) *Service {
@@ -136,10 +158,30 @@ func NewService(db *sql.DB, tunnelClient TunnelUpdater, envCloudURL, envNodeToke
 		tunnelClient: tunnelClient,
 		envCloudURL:  envCloudURL,
 		envNodeToken: envNodeToken,
+		unlinkDelay:  300 * time.Millisecond,
+	}
+}
+
+func (s *Service) isUnlinked() bool {
+	val, _ := database.GetSetting(s.db, "cloud_unlinked")
+	return val == "true"
+}
+
+func (s *Service) unlinkedConfig() *Config {
+	return &Config{
+		CloudURL:     CleanCloudURL(s.envCloudURL),
+		IsConfigured: false,
+		IsConnected:  false,
+		Status:       "unconfigured",
+		LatencyMs:    -1,
 	}
 }
 
 func (s *Service) GetConfig(ctx context.Context) (*Config, error) {
+	if s.isUnlinked() {
+		return s.unlinkedConfig(), nil
+	}
+
 	var cloudURL, nodeToken string
 	if s.tunnelClient != nil {
 		cloudURL, nodeToken = s.tunnelClient.GetActiveConfig()
@@ -167,10 +209,15 @@ func (s *Service) GetConfig(ctx context.Context) (*Config, error) {
 
 	isConnected := false
 	authError := ""
+	latencyMs := int64(-1)
+	lastPingAt := ""
+	sessionMinutes := 0
+	urlExpiresAt := ""
 	if s.tunnelClient != nil {
 		var livePublicURL, liveCode, liveName string
 		isConnected, livePublicURL, liveCode, liveName = s.tunnelClient.GetStatus()
 		authError = s.tunnelClient.GetAuthError()
+		latencyMs, lastPingAt, sessionMinutes, urlExpiresAt = s.tunnelClient.GetMetrics()
 		if livePublicURL != "" {
 			publicURL = livePublicURL
 		}
@@ -200,24 +247,62 @@ func (s *Service) GetConfig(ctx context.Context) (*Config, error) {
 	}
 
 	return &Config{
-		CloudURL:     cloudURL,
-		TokenPrefix:  tokenPrefix,
-		PublicURL:    publicURL,
-		NodeCode:     nodeCode,
-		NodeName:     nodeName,
-		IsConfigured: isConfigured,
-		IsConnected:  isConnected,
-		AuthError:    authError,
-		Status:       status,
+		CloudURL:       cloudURL,
+		TokenPrefix:    tokenPrefix,
+		PublicURL:      publicURL,
+		NodeCode:       nodeCode,
+		NodeName:       nodeName,
+		IsConfigured:   isConfigured,
+		IsConnected:    isConnected,
+		AuthError:      authError,
+		Status:         status,
+		LatencyMs:      latencyMs,
+		LastPingAt:     lastPingAt,
+		SessionMinutes: sessionMinutes,
+		URLExpiresAt:   urlExpiresAt,
+		ServerTime:     time.Now().UTC().Format(time.RFC3339),
 	}, nil
 }
 
-func (s *Service) SaveConfig(ctx context.Context, req SaveConfigRequest) (*Config, error) {
-	rawURL := strings.TrimSpace(req.CloudURL)
-	nodeToken := strings.TrimSpace(req.NodeToken)
+// GetPublicStatus trả về trạng thái Cloud an toàn (không lộ token/cloud_url) cho Overview và WS.
+func (s *Service) GetPublicStatus(ctx context.Context) PublicStatus {
+	cfg, err := s.GetConfig(ctx)
+	if err != nil || cfg == nil {
+		return PublicStatus{
+			Status:    "unconfigured",
+			LatencyMs: -1,
+		}
+	}
+	return PublicStatus{
+		Status:         cfg.Status,
+		IsConfigured:   cfg.IsConfigured,
+		IsConnected:    cfg.IsConnected,
+		PublicURL:      cfg.PublicURL,
+		NodeCode:       cfg.NodeCode,
+		NodeName:       cfg.NodeName,
+		AuthError:      cfg.AuthError,
+		LatencyMs:      cfg.LatencyMs,
+		LastPingAt:     cfg.LastPingAt,
+		SessionMinutes: cfg.SessionMinutes,
+		URLExpiresAt:   cfg.URLExpiresAt,
+		ServerTime:     cfg.ServerTime,
+	}
+}
 
+func (s *Service) SaveConfig(ctx context.Context, req SaveConfigRequest) (*Config, error) {
+	unlinked := s.isUnlinked()
+	if !unlinked && s.tunnelClient != nil {
+		if isConnected, _, _, _ := s.tunnelClient.GetStatus(); isConnected {
+			return nil, ErrAlreadyConnected
+		}
+	}
+
+	rawURL := strings.TrimSpace(s.envCloudURL)
 	if rawURL == "" {
-		return nil, ErrInvalidCloudURL
+		rawURL = strings.TrimSpace(req.CloudURL)
+	}
+	if rawURL == "" {
+		rawURL, _ = database.GetSetting(s.db, "cloud_tunnel_url")
 	}
 
 	cleanURL := CleanCloudURL(rawURL)
@@ -225,26 +310,20 @@ func (s *Service) SaveConfig(ctx context.Context, req SaveConfigRequest) (*Confi
 		return nil, ErrInvalidCloudURL
 	}
 
-	existingToken, _ := database.GetSetting(s.db, "cloud_node_token")
-	if existingToken == "" {
-		existingToken = s.envNodeToken
-	}
-
-	// Nếu người dùng không nhập token mới hoặc gửi lại token_prefix bị mask (kết thúc bằng "...")
-	if nodeToken == "" || strings.HasSuffix(nodeToken, "...") {
-		prefixToCheck := strings.TrimSuffix(nodeToken, "...")
-		if existingToken != "" && (nodeToken == "" || strings.HasPrefix(existingToken, prefixToCheck)) {
-			nodeToken = existingToken
-		} else {
-			return nil, ErrInvalidNodeToken
-		}
-	}
-
-	if nodeToken == "" || !strings.HasPrefix(nodeToken, "ae-") || len(nodeToken) < 16 {
+	nodeToken := strings.TrimSpace(req.NodeToken)
+	if nodeToken == "" || !strings.HasPrefix(nodeToken, "ae-") || len(nodeToken) < 16 || strings.HasSuffix(nodeToken, "...") {
 		return nil, ErrInvalidNodeToken
 	}
 
-	// Xóa trạng thái kết nối cũ trước để tránh trả về dữ liệu/code cũ (ví dụ: node-farm)
+	s.mu.Lock()
+	if s.unlinkTimer != nil {
+		s.unlinkTimer.Stop()
+		s.unlinkTimer = nil
+	}
+	s.mu.Unlock()
+
+	// Xóa cờ ngắt kết nối và trạng thái kết nối cũ trước khi lưu cấu hình mới
+	_ = database.SetSetting(s.db, "cloud_unlinked", "")
 	_ = database.SetSetting(s.db, "cloud_public_url", "")
 	_ = database.SetSetting(s.db, "cloud_node_code", "")
 	_ = database.SetSetting(s.db, "cloud_node_name", "")
@@ -262,6 +341,7 @@ func (s *Service) SaveConfig(ctx context.Context, req SaveConfigRequest) (*Confi
 		s.tunnelClient.WaitForConnection(ctx, 3*time.Second)
 	}
 
+	s.notifyConfigChanged()
 	return s.GetConfig(ctx)
 }
 
@@ -271,10 +351,28 @@ func (s *Service) UnlinkConfig(ctx context.Context) (*Config, error) {
 	_ = database.SetSetting(s.db, "cloud_public_url", "")
 	_ = database.SetSetting(s.db, "cloud_node_code", "")
 	_ = database.SetSetting(s.db, "cloud_node_name", "")
-
-	if s.tunnelClient != nil {
-		s.tunnelClient.UpdateConfig("", "")
+	if err := database.SetSetting(s.db, "cloud_unlinked", "true"); err != nil {
+		return nil, err
 	}
 
-	return s.GetConfig(ctx)
+	s.mu.Lock()
+	if s.unlinkTimer != nil {
+		s.unlinkTimer.Stop()
+		s.unlinkTimer = nil
+	}
+	if s.tunnelClient != nil {
+		if s.unlinkDelay <= 0 {
+			s.tunnelClient.UpdateConfig("", "")
+		} else {
+			tc := s.tunnelClient
+			// Trì hoãn đóng tunnel để HTTP 200 kịp trả về khi người dùng thao tác qua Cloud Public URL
+			s.unlinkTimer = time.AfterFunc(s.unlinkDelay, func() {
+				tc.UpdateConfig("", "")
+			})
+		}
+	}
+	s.mu.Unlock()
+
+	s.notifyConfigChanged()
+	return s.unlinkedConfig(), nil
 }

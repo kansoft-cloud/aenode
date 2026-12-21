@@ -14,7 +14,6 @@ import {
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import type { OneWireSensorConfig, PulseCounterConfig } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import type { PointRequestTarget } from "./config-io-sections"
 import { ConfigPointPicker } from "./config-point-picker"
 import { ChannelTile, ConfigSectionCard, FloatInput } from "./config-section-card"
@@ -24,7 +23,8 @@ interface PulseCountersSectionProps {
   defaultOpen?: boolean
   isCustom: boolean
   items: PulseCounterConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onChange: (next: PulseCounterConfig[]) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
   onRemove?: () => void
@@ -35,7 +35,8 @@ export function PulseCountersConfigSection({
   defaultOpen = false,
   isCustom,
   items,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onChange,
   onRequestCreatePoint,
   onRemove,
@@ -165,7 +166,8 @@ export function PulseCountersConfigSection({
               <FieldLabel>{cfgT.ioPointLabel}</FieldLabel>
               <ConfigPointPicker
                 binding={editing}
-                ioPoints={ioPoints}
+                controllerId={controllerId}
+                pointsVersion={pointsVersion}
                 defaultAutoName={editing.name || `${cfgT.pcntPrefix} ${editingIdx + 1}`}
                 onChange={(binding) => updateItem(editingIdx, binding)}
                 onRequestCreatePoint={() =>
@@ -241,7 +243,8 @@ interface OneWireSectionProps {
   defaultOpen?: boolean
   isCustom: boolean
   items: OneWireSensorConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onChange: (next: OneWireSensorConfig[]) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
   onRemove?: () => void
@@ -252,7 +255,8 @@ export function OneWireConfigSection({
   defaultOpen = false,
   isCustom,
   items,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onChange,
   onRequestCreatePoint,
   onRemove,
@@ -379,7 +383,8 @@ export function OneWireConfigSection({
               <FieldLabel>{cfgT.ioPointLabel}</FieldLabel>
               <ConfigPointPicker
                 binding={editing}
-                ioPoints={ioPoints}
+                controllerId={controllerId}
+                pointsVersion={pointsVersion}
                 defaultAutoName={editing.name || `${cfgT.onewirePrefix} ${editingIdx + 1}`}
                 onChange={(binding) => updateItem(editingIdx, binding)}
                 onRequestCreatePoint={() =>

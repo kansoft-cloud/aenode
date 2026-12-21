@@ -3,6 +3,7 @@ package controller_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -293,5 +294,171 @@ func TestSaveConfig_RejectsInvalidRuntimeConfig(t *testing.T) {
 	})
 	if !errors.Is(err, controller.ErrInvalidConfig) {
 		t.Fatalf("expected ErrInvalidConfig, got %v", err)
+	}
+}
+
+func TestControllerConfig_SaveAutoCreatesIOPointsSequentially(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	repo := controller.NewRepository(db)
+	svc := controller.NewService(repo, nil, nil, nil, nil)
+	ctx := context.Background()
+
+	ctrl, err := svc.CreateController(ctx, controller.CreateControllerInput{Name: "ESP32 Auto"})
+	if err != nil {
+		t.Fatalf("create controller: %v", err)
+	}
+
+	// Pre-seed IO-001 and IO-003 (simulating IO-002 deleted earlier)
+	for i, code := range []string{"IO-001", "IO-003"} {
+		if _, err := db.Exec(`INSERT INTO io_points (id, controller_id, code, name, role, data_type, access_mode, display_order, created_at, updated_at)
+			VALUES (?, ?, ?, ?, 'switch_control', 'boolean', 'read_write', ?, '2026-12-21T00:00:00Z', '2026-12-21T00:00:00Z')`,
+			"seed-"+code, ctrl.ID, code, "Seed "+code, i); err != nil {
+			t.Fatalf("seed %s: %v", code, err)
+		}
+	}
+
+	cfgJSON := `{
+		"schema_version": "3.0",
+		"board_profile": "custom",
+		"is_custom": true,
+		"relays": {
+			"driver": "gpio",
+			"count": 3,
+			"channels": [
+				{"index": 0, "source": "gpio", "pin": 10, "point_name": "Rơ-le 1", "auto_create_point": true},
+				{"index": 1, "source": "gpio", "pin": 11, "point_name": "Rơ-le 2", "auto_create_point": true},
+				{"index": 2, "source": "gpio", "pin": 12, "point_name": "Rơ-le 3", "auto_create_point": true}
+			]
+		},
+		"digital_inputs": {
+			"count": 1,
+			"channels": [
+				{"index": 0, "source": "gpio", "pin": 13, "auto_create_point": true}
+			]
+		}
+	}`
+
+	saved, err := svc.SaveConfig(ctx, ctrl.ID, controller.SaveControllerConfigInput{
+		BoardProfile: "custom",
+		ConfigJSON:   cfgJSON,
+	})
+	if err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	var parsed struct {
+		Relays struct {
+			Channels []struct {
+				PointID         string `json:"point_id"`
+				PointCode       string `json:"point_code"`
+				PointName       string `json:"point_name"`
+				AutoCreatePoint bool   `json:"auto_create_point"`
+			} `json:"channels"`
+		} `json:"relays"`
+		DigitalInputs struct {
+			Channels []struct {
+				PointID         string `json:"point_id"`
+				PointCode       string `json:"point_code"`
+				PointName       string `json:"point_name"`
+				AutoCreatePoint bool   `json:"auto_create_point"`
+			} `json:"channels"`
+		} `json:"digital_inputs"`
+	}
+	if err := json.Unmarshal([]byte(saved.ConfigJSON), &parsed); err != nil {
+		t.Fatalf("unmarshal saved config_json: %v", err)
+	}
+
+	expectedCodes := []string{"IO-004", "IO-005", "IO-006"}
+	for i, ch := range parsed.Relays.Channels {
+		if ch.PointID == "" || ch.PointCode != expectedCodes[i] || ch.AutoCreatePoint {
+			t.Fatalf("relay %d mismatch: %+v", i, ch)
+		}
+	}
+	di0 := parsed.DigitalInputs.Channels[0]
+	if di0.PointID == "" || di0.PointCode != "IO-007" || di0.PointName != "DI 1" || di0.AutoCreatePoint {
+		t.Fatalf("di 0 mismatch: %+v", di0)
+	}
+
+	if saved.RuntimeJSON == nil {
+		t.Fatalf("expected runtime_json to be compiled")
+	}
+	for _, code := range []string{"IO-004", "IO-005", "IO-006", "IO-007"} {
+		if !strings.Contains(*saved.RuntimeJSON, code) {
+			t.Fatalf("expected runtime_json to contain %s, got %s", code, *saved.RuntimeJSON)
+		}
+	}
+
+	rows, err := db.Query(`SELECT code, display_order FROM io_points WHERE controller_id = ? ORDER BY display_order ASC`, ctrl.ID)
+	if err != nil {
+		t.Fatalf("query io_points: %v", err)
+	}
+	defer rows.Close()
+
+	var gotCodes []string
+	var gotOrders []int
+	for rows.Next() {
+		var code string
+		var order int
+		if err := rows.Scan(&code, &order); err != nil {
+			t.Fatalf("scan io_point: %v", err)
+		}
+		gotCodes = append(gotCodes, code)
+		gotOrders = append(gotOrders, order)
+	}
+	wantCodes := []string{"IO-001", "IO-003", "IO-004", "IO-005", "IO-006", "IO-007"}
+	if strings.Join(gotCodes, ",") != strings.Join(wantCodes, ",") {
+		t.Fatalf("expected codes %v, got %v", wantCodes, gotCodes)
+	}
+	for i, order := range gotOrders {
+		if order != i {
+			t.Fatalf("expected sequential display_order %d, got %d", i, order)
+		}
+	}
+}
+
+func TestControllerConfig_SaveAutoCreatesRollbackOnCompileError(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	repo := controller.NewRepository(db)
+	svc := controller.NewService(repo, nil, nil, nil, nil)
+	ctx := context.Background()
+
+	ctrl, err := svc.CreateController(ctx, controller.CreateControllerInput{Name: "ESP32 Rollback"})
+	if err != nil {
+		t.Fatalf("create controller: %v", err)
+	}
+
+	// Duplicate GPIO pin 10 on two relays causes CompileRuntimeConfig to fail validation
+	cfgJSON := `{
+		"schema_version": "3.0",
+		"board_profile": "custom",
+		"is_custom": true,
+		"relays": {
+			"driver": "gpio",
+			"count": 2,
+			"channels": [
+				{"index": 0, "source": "gpio", "pin": 10, "point_name": "Relay 1", "auto_create_point": true},
+				{"index": 1, "source": "gpio", "pin": 10, "point_name": "Relay 2", "auto_create_point": true}
+			]
+		}
+	}`
+
+	_, err = svc.SaveConfig(ctx, ctrl.ID, controller.SaveControllerConfigInput{
+		BoardProfile: "custom",
+		ConfigJSON:   cfgJSON,
+	})
+	if !errors.Is(err, controller.ErrInvalidConfig) {
+		t.Fatalf("expected ErrInvalidConfig, got %v", err)
+	}
+
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM io_points WHERE controller_id = ?`, ctrl.ID).Scan(&count); err != nil {
+		t.Fatalf("count io_points: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("expected 0 io_points after rollback, got %d", count)
 	}
 }

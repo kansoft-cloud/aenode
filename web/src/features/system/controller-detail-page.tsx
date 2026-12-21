@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
@@ -411,7 +412,7 @@ export function ControllerDetailPage() {
                   <div className="flex flex-col gap-4">
                     <FieldGroup>
                       <Field>
-                        <FieldLabel>{t.system.pairing.name}</FieldLabel>
+                        <FormFieldLabel required>{t.system.pairing.name}</FormFieldLabel>
                         <Input
                           value={name}
                           onChange={(e) => setName(e.target.value)}

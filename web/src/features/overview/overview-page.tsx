@@ -9,6 +9,7 @@ import { OverviewSkeleton } from "@/shared/components/skeletons"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { isAbortError } from "@/shared/lib/api-client"
+import { hasPermission } from "@/shared/lib/permissions"
 import { useWsStatus, useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
 import { Chart24h } from "./components/chart-24h"
 import { HardwareCard } from "./components/hardware-card"
@@ -17,7 +18,7 @@ import { HealthCard } from "./components/health-card"
 import { KpiGrid } from "./components/kpi-grid"
 import { RecentActivities } from "./components/recent-activities"
 import { fetchOverview } from "./overview-api"
-import type { OverviewData, OverviewHealth } from "./types"
+import type { OverviewCloud, OverviewData, OverviewHealth } from "./types"
 
 const FALLBACK_POLL_MS = 30_000
 const EVENT_DEBOUNCE_MS = 1_500
@@ -73,6 +74,13 @@ const EMPTY_DATA: OverviewData = {
     network_tx_bytes_sec: 0,
     db_size_bytes: 0,
     db_estimated_gzip_bytes: 0,
+  },
+  cloud: {
+    status: "unconfigured",
+    is_configured: false,
+    is_connected: false,
+    latency_ms: -1,
+    session_minutes: 0,
   },
   kpis: {
     controllers: { active: 0, total: 0 },
@@ -200,6 +208,16 @@ export function OverviewPage() {
     }))
   })
 
+  useWsTopic("system.cloud", (msg: WsMessage) => {
+    if (msg.type !== "event" && msg.type !== "snapshot") return
+    const payload = msg.payload as OverviewCloud | undefined
+    if (!payload) return
+    setData((prev) => ({
+      ...prev,
+      cloud: payload,
+    }))
+  })
+
   const handleDomainEvent = React.useCallback(
     (msg: WsMessage) => {
       if (msg.type !== "event") return
@@ -212,13 +230,21 @@ export function OverviewPage() {
   useWsTopic("iopoint.state", handleDomainEvent)
 
   const displayName = user?.display_name || user?.username || ""
+  const canManageSystem = hasPermission(user?.role?.permissions, "system", "manage")
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold tracking-tight">
-          {t.overview.title}
-        </h1>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight">
+            {t.overview.title}
+          </h1>
+          {displayName && (
+            <p className="truncate text-xs text-muted-foreground">
+              {t.overview.greeting}, {displayName}
+            </p>
+          )}
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -268,16 +294,18 @@ export function OverviewPage() {
             </Alert>
           )}
 
-          {/* Row 1: Health Summary + Hardware Resources (stacked mobile, 5/7 split desktop) */}
+          {/* Row 1: Health + Cloud Tunnel (left) & Hardware Resources (right) */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-6 xl:col-span-5">
               <HealthCard
-                userName={displayName}
                 health={data.health}
+                cloud={data.cloud}
+                canManageCloud={canManageSystem}
+                onCloudExpired={scheduleOverviewRefresh}
                 onOpenDetails={() => setHardwareOpen(true)}
               />
             </div>
-            <div className="hidden lg:col-span-7 lg:block">
+            <div className="hidden lg:col-span-6 lg:block xl:col-span-7">
               <HardwareCard health={data.health} />
             </div>
           </div>

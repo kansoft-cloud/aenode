@@ -34,4 +34,46 @@ export interface CloudConfig {
   is_connected: boolean
   auth_error?: string
   status: "connected" | "configured" | "unconfigured" | "unauthorized" | string
+  latency_ms?: number
+  last_ping_at?: string
+  session_minutes?: number
+  url_expires_at?: string
+  server_time?: string
+}
+
+export interface CloudBackupPolicy {
+  enabled: boolean
+  plan_code: "free" | "pro" | "enterprise" | string
+  max_size_bytes: number
+  max_backups: number
+  auto_interval_hours: number
+  auto_leeway_minutes: number
+  manual_cooldown_minutes: number
+  next_auto_due_at?: string
+  manual_cooldown_until?: string
+  last_sha256?: string
+  in_grace_period: boolean
+}
+
+export interface CloudBackupStatus {
+  cloud_linked: boolean
+  auto_enabled: boolean
+  in_progress: boolean
+  db_size_bytes: number
+  policy?: CloudBackupPolicy
+  policy_fetched_at?: string
+  policy_error?: string
+  last_pushed_at?: string
+  last_pushed_sha256?: string
+  last_size_bytes: number
+  last_error?: string
+  last_error_at?: string
+}
+
+export interface CloudBackupPushResult {
+  file_name: string
+  size_bytes: number
+  sha256: string
+  deduplicated: boolean
+  created_at: string
 }

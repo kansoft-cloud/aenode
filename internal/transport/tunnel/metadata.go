@@ -27,10 +27,9 @@ type CPUMetadata struct {
 }
 
 type HostMetadataInfo struct {
-	Hostname  string `json:"hostname"`
-	MachineID string `json:"machine_id,omitempty"`
-	ServerID  string `json:"server_id,omitempty"`
-	NumCPU    int    `json:"num_cpu"`
+	Hostname string `json:"hostname"`
+	ServerID string `json:"server_id,omitempty"`
+	NumCPU   int    `json:"num_cpu"`
 }
 
 type NetworkMetadata struct {
@@ -144,10 +143,9 @@ func BuildHostMetadata(cfg Config, version string) []byte {
 		OS:  osMeta,
 		CPU: cpuMeta,
 		Host: HostMetadataInfo{
-			Hostname:  hostname,
-			MachineID: cfg.MachineID,
-			ServerID:  cfg.ServerID,
-			NumCPU:    runtime.NumCPU(),
+			Hostname: hostname,
+			ServerID: cfg.ServerID,
+			NumCPU:   runtime.NumCPU(),
 		},
 		Network: netMeta,
 		Version: version,

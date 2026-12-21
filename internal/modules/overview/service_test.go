@@ -236,3 +236,44 @@ func TestOverviewService_RecentActivitiesLimitAndDedupe(t *testing.T) {
 		}
 	}
 }
+
+type mockCloudStatusProvider struct {
+	cloud OverviewCloud
+}
+
+func (m mockCloudStatusProvider) GetOverviewCloud(_ context.Context) OverviewCloud {
+	return m.cloud
+}
+
+func TestOverviewService_CloudStatusProvider(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	svc := NewService(db, &mockMetricsProvider{})
+	data, err := svc.GetOverview(context.Background())
+	if err != nil {
+		t.Fatalf("GetOverview nil provider: %v", err)
+	}
+	if data.Cloud.Status != "unconfigured" || data.Cloud.LatencyMs != -1 {
+		t.Fatalf("expected default unconfigured cloud status, got %+v", data.Cloud)
+	}
+
+	svc.SetCloudStatusProvider(mockCloudStatusProvider{
+		cloud: OverviewCloud{
+			Status:         "connected",
+			IsConfigured:   true,
+			IsConnected:    true,
+			PublicURL:      "https://hub.kan.cloud/t/n-abc123",
+			LatencyMs:      42,
+			SessionMinutes: 60,
+			URLExpiresAt:   "2026-12-20T15:00:00Z",
+		},
+	})
+	data, err = svc.GetOverview(context.Background())
+	if err != nil {
+		t.Fatalf("GetOverview with provider: %v", err)
+	}
+	if !data.Cloud.IsConnected || data.Cloud.LatencyMs != 42 || data.Cloud.PublicURL != "https://hub.kan.cloud/t/n-abc123" {
+		t.Fatalf("unexpected overview cloud status: %+v", data.Cloud)
+	}
+}

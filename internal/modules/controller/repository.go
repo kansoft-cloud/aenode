@@ -47,6 +47,7 @@ type Repository interface {
 
 	GetControllerConfig(ctx context.Context, controllerID string) (*ControllerConfig, error)
 	SaveControllerConfig(ctx context.Context, cfg *ControllerConfig) error
+	SaveControllerConfigWithAutoPoints(ctx context.Context, cfg *ControllerConfig, compileFn func(boardProfile, configJSON string) (string, error)) error
 	UpdateControllerConfigApplyStatus(ctx context.Context, controllerID, status string, requestedAt, appliedAt, applyError *string) error
 	UnbindIOPoint(ctx context.Context, controllerID, pointID string) error
 }

@@ -14,7 +14,6 @@ import {
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import type { RS485RegisterConfig, RS485SlaveConfig } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import type { PointRequestTarget } from "./config-io-sections"
 import { ConfigPointPicker } from "./config-point-picker"
 import { FloatInput } from "./config-section-card"
@@ -23,7 +22,8 @@ interface RS485SlaveSheetProps {
   open: boolean
   slaveIndex: number
   slave: RS485SlaveConfig | undefined
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onClose: () => void
   onUpdateSlave: (patch: Partial<RS485SlaveConfig>) => void
   onDeleteSlave: () => void
@@ -37,7 +37,8 @@ export function RS485SlaveSheet({
   open,
   slaveIndex,
   slave,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onClose,
   onUpdateSlave,
   onDeleteSlave,
@@ -222,7 +223,8 @@ export function RS485SlaveSheet({
                       </span>
                       <ConfigPointPicker
                         binding={reg}
-                        ioPoints={ioPoints}
+                        controllerId={controllerId}
+                        pointsVersion={pointsVersion}
                         defaultAutoName={`${slave.name} ${reg.address}`}
                         onChange={(binding) => onUpdateRegister(rIdx, binding)}
                         onRequestCreatePoint={() =>

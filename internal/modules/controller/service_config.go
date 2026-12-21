@@ -66,28 +66,18 @@ func (s *Service) SaveConfig(ctx context.Context, controllerID string, input Sav
 		configID = u.String()
 	}
 
-	runtimeJSON, err := CompileRuntimeConfig(boardProfile, configJSON)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidConfig, err)
-	}
-	var runtimePtr *string
-	if runtimeJSON != "" {
-		runtimePtr = &runtimeJSON
-	}
-
 	cfg := &ControllerConfig{
 		ID:           configID,
 		ControllerID: controllerID,
 		BoardProfile: boardProfile,
 		ConfigJSON:   configJSON,
 		ConfigSHA256: &shaStr,
-		RuntimeJSON:  runtimePtr,
 		ApplyStatus:  "unapplied",
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	}
 
-	if err := s.repo.SaveControllerConfig(ctx, cfg); err != nil {
+	if err := s.repo.SaveControllerConfigWithAutoPoints(ctx, cfg, CompileRuntimeConfig); err != nil {
 		return nil, err
 	}
 

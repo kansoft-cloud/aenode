@@ -9,7 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   InputGroup,
@@ -71,9 +72,9 @@ export function LoginPage() {
             <form onSubmit={handleSubmit} noValidate>
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="username">
+                  <FormFieldLabel htmlFor="username" required>
                     {t.login.usernameLabel}
-                  </FieldLabel>
+                  </FormFieldLabel>
                   <Input
                     id="username"
                     name="username"
@@ -91,9 +92,9 @@ export function LoginPage() {
                 </Field>
 
                 <Field>
-                  <FieldLabel htmlFor="password">
+                  <FormFieldLabel htmlFor="password" required>
                     {t.login.passwordLabel}
-                  </FieldLabel>
+                  </FormFieldLabel>
                   <InputGroup>
                     <InputGroupInput
                       id="password"

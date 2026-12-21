@@ -3,12 +3,15 @@ import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/i18n"
 import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
 import { formatBytesMinKB, formatUptime } from "@/shared/lib/format"
-import type { OverviewHealth } from "../types"
+import type { OverviewCloud, OverviewHealth } from "../types"
+import { CloudTunnelSection } from "./cloud-tunnel-card"
 import { getResourceDotClass } from "./hardware-card"
 
 interface HealthCardProps {
-  userName: string
   health: OverviewHealth
+  cloud: OverviewCloud
+  canManageCloud: boolean
+  onCloudExpired?: () => void | Promise<void>
   onOpenDetails: () => void
 }
 
@@ -23,8 +26,10 @@ function getStatusStyle(status: string, score: number): { ring: string; tone: St
 }
 
 export function HealthCard({
-  userName,
   health,
+  cloud,
+  canManageCloud,
+  onCloudExpired,
   onOpenDetails,
 }: HealthCardProps) {
   const { t } = useI18n()
@@ -45,114 +50,122 @@ export function HealthCard({
   return (
     <Card className="flex h-full flex-col">
       <CardContent className="flex flex-1 flex-col justify-between gap-4">
-        {/* Mobile: interactive button opening HardwareDialog */}
-        <button
-          type="button"
-          onClick={onOpenDetails}
-          className="flex w-full flex-col gap-3 text-left lg:hidden"
-        >
-          <div className="flex w-full items-center gap-4">
-            <div className="relative flex size-16 shrink-0 items-center justify-center">
-              <svg className="size-16 -rotate-90" viewBox="0 0 64 64">
-                <circle
-                  cx="32"
-                  cy="32"
-                  r={radius}
-                  fill="none"
-                  strokeWidth="6"
-                  className="stroke-muted"
-                />
-                <circle
-                  cx="32"
-                  cy="32"
-                  r={radius}
-                  fill="none"
-                  strokeWidth="6"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={strokeDashoffset}
-                  className={`stroke-current transition-all duration-500 ${colors.ring}`}
-                />
-              </svg>
-              <span className="absolute text-sm font-bold tabular-nums">
-                {score}
-              </span>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-base font-semibold">
-                  {t.overview.greeting}, {userName}
-                </h2>
-                <StatusBadge tone={colors.tone} label={statusLabel} />
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t.overview.uptime}:{" "}
-                <span className="font-medium text-foreground tabular-nums">
-                  {formatUptime(health.uptime_sec)}
+        {/* Mobile: interactive Health summary + independent Cloud Tunnel */}
+        <div className="flex flex-1 flex-col gap-3 lg:hidden">
+          <button
+            type="button"
+            onClick={onOpenDetails}
+            className="flex w-full flex-col gap-3 text-left"
+          >
+            <div className="flex w-full items-center gap-4">
+              <div className="relative flex size-16 shrink-0 items-center justify-center">
+                <svg className="size-16 -rotate-90" viewBox="0 0 64 64">
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r={radius}
+                    fill="none"
+                    strokeWidth="6"
+                    className="stroke-muted"
+                  />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r={radius}
+                    fill="none"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={strokeDashoffset}
+                    className={`stroke-current transition-all duration-500 ${colors.ring}`}
+                  />
+                </svg>
+                <span className="absolute text-sm font-bold tabular-nums">
+                  {score}
                 </span>
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t.overview.hardware.tapHint}
-              </p>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate text-base font-semibold">
+                    {t.overview.nodeHealth}
+                  </h2>
+                  <StatusBadge tone={colors.tone} label={statusLabel} />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t.overview.uptime}:{" "}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatUptime(health.uptime_sec)}
+                  </span>
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t.overview.hardware.tapHint}
+                </p>
+              </div>
+
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
             </div>
 
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </div>
+            <div className="grid w-full grid-cols-2 gap-x-4 gap-y-2 border-t pt-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <span
+                    className={`size-2 shrink-0 rounded-full ${getResourceDotClass(health.cpu_percent)}`}
+                  />
+                  <Cpu className="size-3.5 shrink-0" />
+                  <span>{t.overview.hardware.cpu}</span>
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {health.cpu_percent.toFixed(0)}%
+                </span>
+              </div>
 
-          <div className="grid w-full grid-cols-2 gap-x-4 gap-y-2 border-t pt-3 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span
-                  className={`size-2 shrink-0 rounded-full ${getResourceDotClass(health.cpu_percent)}`}
-                />
-                <Cpu className="size-3.5 shrink-0" />
-                <span>{t.overview.hardware.cpu}</span>
-              </span>
-              <span className="font-semibold tabular-nums">
-                {health.cpu_percent.toFixed(0)}%
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <span
+                    className={`size-2 shrink-0 rounded-full ${getResourceDotClass(health.memory_percent)}`}
+                  />
+                  <MemoryStick className="size-3.5 shrink-0" />
+                  <span>{t.overview.hardware.memory}</span>
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {health.memory_percent.toFixed(0)}%
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <span
+                    className={`size-2 shrink-0 rounded-full ${getResourceDotClass(health.disk_percent)}`}
+                  />
+                  <HardDrive className="size-3.5 shrink-0" />
+                  <span>{t.overview.hardware.disk}</span>
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {health.disk_percent.toFixed(0)}%
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <Database className="size-3.5 shrink-0" />
+                  <span>{t.overview.hardware.database}</span>
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {formatBytesMinKB(health.db_size_bytes)}
+                </span>
+              </div>
             </div>
+          </button>
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span
-                  className={`size-2 shrink-0 rounded-full ${getResourceDotClass(health.memory_percent)}`}
-                />
-                <MemoryStick className="size-3.5 shrink-0" />
-                <span>{t.overview.hardware.memory}</span>
-              </span>
-              <span className="font-semibold tabular-nums">
-                {health.memory_percent.toFixed(0)}%
-              </span>
-            </div>
+          <CloudTunnelSection
+            cloud={cloud}
+            canManage={canManageCloud}
+            onExpired={onCloudExpired}
+          />
+        </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span
-                  className={`size-2 shrink-0 rounded-full ${getResourceDotClass(health.disk_percent)}`}
-                />
-                <HardDrive className="size-3.5 shrink-0" />
-                <span>{t.overview.hardware.disk}</span>
-              </span>
-              <span className="font-semibold tabular-nums">
-                {health.disk_percent.toFixed(0)}%
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Database className="size-3.5 shrink-0" />
-                <span>{t.overview.hardware.database}</span>
-              </span>
-              <span className="font-semibold tabular-nums">
-                {formatBytesMinKB(health.db_size_bytes)}
-              </span>
-            </div>
-          </div>
-        </button>
-
-        {/* Desktop: non-interactive Health Summary */}
+        {/* Desktop: Health Summary + merged Cloud Tunnel */}
         <div className="hidden flex-1 flex-col justify-between gap-3 lg:flex">
           <div className="flex items-center gap-4">
             <div className="relative flex size-16 shrink-0 items-center justify-center">
@@ -182,28 +195,28 @@ export function HealthCard({
               </span>
             </div>
 
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-xs font-medium text-muted-foreground">
-                {t.overview.nodeHealth}
-              </p>
-              <h2 className="truncate text-base font-semibold leading-tight">
-                {t.overview.greeting}, {userName}
-              </h2>
-              <div>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold leading-tight">
+                  {t.overview.nodeHealth}
+                </h2>
                 <StatusBadge tone={colors.tone} label={statusLabel} />
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Clock className="size-3.5 shrink-0" />
+                <span>{t.overview.uptime}:</span>
+                <span className="font-semibold text-foreground tabular-nums">
+                  {formatUptime(health.uptime_sec)}
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t pt-2.5 text-xs">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Clock className="size-3.5 shrink-0" />
-              <span>{t.overview.uptime}</span>
-            </span>
-            <span className="font-semibold text-foreground tabular-nums">
-              {formatUptime(health.uptime_sec)}
-            </span>
-          </div>
+          <CloudTunnelSection
+            cloud={cloud}
+            canManage={canManageCloud}
+            onExpired={onCloudExpired}
+          />
         </div>
       </CardContent>
     </Card>

@@ -19,7 +19,6 @@ import type {
   RelayChannelConfig,
   ShiftRegisterConfig,
 } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import { ConfigPointPicker } from "./config-point-picker"
 
 interface RelayDetailSheetProps {
@@ -29,7 +28,8 @@ interface RelayDetailSheetProps {
   isCustom: boolean
   expanders: I2CExpanderConfig[]
   shiftRegisters: ShiftRegisterConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onClose: () => void
   onChange: (patch: Partial<RelayChannelConfig>) => void
   onDelete?: () => void
@@ -43,7 +43,8 @@ export function RelayDetailSheet({
   isCustom,
   expanders,
   shiftRegisters,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onClose,
   onChange,
   onDelete,
@@ -92,7 +93,8 @@ export function RelayDetailSheet({
             <FieldLabel>{cfgT.ioPointLabel}</FieldLabel>
             <ConfigPointPicker
               binding={channel}
-              ioPoints={ioPoints}
+              controllerId={controllerId}
+              pointsVersion={pointsVersion}
               defaultAutoName={`${cfgT.relayPrefix} ${index + 1}`}
               onChange={(binding) => onChange(binding)}
               onRequestCreatePoint={onRequestCreatePoint}
@@ -189,7 +191,8 @@ interface DiDetailSheetProps {
   relays: RelayChannelConfig[]
   isCustom: boolean
   expanders: I2CExpanderConfig[]
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onClose: () => void
   onChange: (patch: Partial<DigitalInputChannelConfig>) => void
   onDelete?: () => void
@@ -203,7 +206,8 @@ export function DiDetailSheet({
   relays,
   isCustom,
   expanders,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onClose,
   onChange,
   onDelete,
@@ -249,7 +253,8 @@ export function DiDetailSheet({
             <FieldLabel>{cfgT.ioPointLabel}</FieldLabel>
             <ConfigPointPicker
               binding={channel}
-              ioPoints={ioPoints}
+              controllerId={controllerId}
+              pointsVersion={pointsVersion}
               defaultAutoName={`${cfgT.diPrefix} ${index + 1}`}
               onChange={(binding) => onChange(binding)}
               onRequestCreatePoint={onRequestCreatePoint}

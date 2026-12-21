@@ -156,6 +156,7 @@ func shouldSkipAuditPattern(pattern string) bool {
 		"/skip-step",
 		"/runtime-config/sync",
 		"/runtime-config/apply-result",
+		"/backup/cloud/push",
 	}
 	for _, s := range skipSuffixes {
 		if strings.HasSuffix(pattern, s) {
@@ -218,6 +219,8 @@ func resolveAuditTarget(pattern, method string) (resourceType, action string) {
 		} else {
 			action = "save_cloud"
 		}
+	case strings.HasSuffix(pattern, "/backup/cloud/settings"):
+		action = "update_backup_settings"
 	case strings.HasSuffix(pattern, "/backup/export"):
 		action = "export"
 	case strings.HasSuffix(pattern, "/backup/import"):

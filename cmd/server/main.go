@@ -301,7 +301,8 @@ func runServer() bool {
 	metricsCollector := sysmetrics.NewCollector(cfg.DataDir, cfg.DBPath())
 	metricsEvaluator := sysmetrics.NewEvaluator()
 	metricsSvc := sysmetrics.NewService(metricsCollector, metricsEvaluator, bus, wsHub, log)
-	wsHub.SetSnapshotProvider(transportws.NewSnapshotProvider(metricsSvc, controllerRepo, pointStore, controllerTelemetryStore))
+	snapProvider := transportws.NewSnapshotProvider(metricsSvc, controllerRepo, pointStore, controllerTelemetryStore)
+	wsHub.SetSnapshotProvider(snapProvider)
 	metricsCtx, metricsCancel := context.WithCancel(context.Background())
 	defer metricsCancel()
 	go metricsSvc.Start(metricsCtx)
@@ -349,25 +350,29 @@ func runServer() bool {
 	pointSvc.SetCommandDispatcher(mqttBroker)
 
 	// 12. Cloud Reverse Tunnel & Cloud Config Service
-	cloudURL := cfg.CloudURL
-	if cloudURL == "" && !cfg.CloudDisabled {
-		cloudURL, _ = database.GetSetting(db, "cloud_tunnel_url")
-	} else if cloudURL != "" {
-		_ = database.SetSetting(db, "cloud_tunnel_url", cfg.CloudURL)
-	}
-	cloudToken := cfg.CloudNodeToken
-	if cloudToken == "" && !cfg.CloudDisabled {
-		cloudToken, _ = database.GetSetting(db, "cloud_node_token")
-	} else if cloudToken != "" {
-		_ = database.SetSetting(db, "cloud_node_token", cfg.CloudNodeToken)
+	cloudUnlinked, _ := database.GetSetting(db, "cloud_unlinked")
+	var cloudURL, cloudToken string
+	if cloudUnlinked != "true" {
+		cloudURL = cfg.CloudURL
+		if cloudURL == "" && !cfg.CloudDisabled {
+			cloudURL, _ = database.GetSetting(db, "cloud_tunnel_url")
+		} else if cloudURL != "" {
+			_ = database.SetSetting(db, "cloud_tunnel_url", cfg.CloudURL)
+		}
+		cloudToken = cfg.CloudNodeToken
+		if cloudToken == "" && !cfg.CloudDisabled {
+			cloudToken, _ = database.GetSetting(db, "cloud_node_token")
+		} else if cloudToken != "" {
+			_ = database.SetSetting(db, "cloud_node_token", cfg.CloudNodeToken)
+		}
 	}
 
 	tunnelClient := tunnel.NewClient(tunnel.Config{
-		CloudURL:  cloudURL,
-		ServerID:  cfg.ServerID,
-		MachineID: cfg.ServerID,
-		NodeName:  cfg.NodeName,
-		NodeToken: cloudToken,
+		CloudURL:    cloudURL,
+		ServerID:    cfg.ServerID,
+		NodeName:    cfg.NodeName,
+		NodeToken:   cloudToken,
+		TLSInsecure: cfg.CloudTLSInsecure,
 	}, nil, log)
 
 	if !cfg.CloudDisabled {
@@ -401,6 +406,17 @@ func runServer() bool {
 	cloudService := cloud.NewService(db, tunnelClient, cfg.CloudURL, cfg.CloudNodeToken)
 	cloudHandler := cloud.NewHandler(cloudService)
 
+	tunnelClient.SetPingDemandChecker(func() bool {
+		return wsHub.HasSubscribers("system.cloud")
+	})
+	tunnelClient.SetOnStatusChanged(func(_ tunnel.StatusSnapshot) {
+		bus.Publish("system.cloud", cloudService.GetPublicStatus(context.Background()))
+	})
+	overviewSvc.SetCloudStatusProvider(overviewCloudAdapter{svc: cloudService})
+	snapProvider.SetCloudStatusProvider(func(ctx context.Context) any {
+		return cloudService.GetPublicStatus(ctx)
+	})
+
 	backupSvc := backup.NewService(db, cfg.ServerID, cfg.DataDir)
 	backupSvc.SetDBPath(cfg.DBPath())
 	restartCh := make(chan struct{}, 1)
@@ -417,7 +433,14 @@ func runServer() bool {
 	backupHandler := backup.NewHandler(backupSvc)
 
 	backupWorker := backup.NewWorker(backupSvc, db, log)
+	backupWorker.SetAuditRecorder(auditSvc)
+	backupHandler.SetWorker(backupWorker)
+	backupHandler.SetAuditRecorder(auditSvc)
+	cloudService.SetOnConfigChanged(backupWorker.ResetCloudState)
 	backupWorker.SetCloudConfigProvider(func() (string, string) {
+		if unlinked, _ := database.GetSetting(db, "cloud_unlinked"); unlinked == "true" {
+			return "", ""
+		}
 		if tunnelClient != nil {
 			u, t := tunnelClient.GetActiveConfig()
 			if u != "" && t != "" {
@@ -432,6 +455,9 @@ func runServer() bool {
 	// 13. Router
 	cloudTokenVerifier := func(tokenHash string) bool {
 		if tokenHash == "" {
+			return false
+		}
+		if unlinked, _ := database.GetSetting(db, "cloud_unlinked"); unlinked == "true" {
 			return false
 		}
 		var tokens []string
@@ -568,6 +594,28 @@ func runServer() bool {
 	}
 
 	return restart
+}
+
+type overviewCloudAdapter struct {
+	svc *cloud.Service
+}
+
+func (a overviewCloudAdapter) GetOverviewCloud(ctx context.Context) overview.OverviewCloud {
+	st := a.svc.GetPublicStatus(ctx)
+	return overview.OverviewCloud{
+		Status:         st.Status,
+		IsConfigured:   st.IsConfigured,
+		IsConnected:    st.IsConnected,
+		PublicURL:      st.PublicURL,
+		NodeCode:       st.NodeCode,
+		NodeName:       st.NodeName,
+		AuthError:      st.AuthError,
+		LatencyMs:      st.LatencyMs,
+		LastPingAt:     st.LastPingAt,
+		SessionMinutes: st.SessionMinutes,
+		URLExpiresAt:   st.URLExpiresAt,
+		ServerTime:     st.ServerTime,
+	}
 }
 
 type deviceTargetAdapter struct {

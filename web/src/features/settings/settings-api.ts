@@ -12,6 +12,8 @@ import { withBasePath } from "@/shared/lib/base-path"
 import type {
   CatalogKind,
   CatalogTypeItem,
+  CloudBackupPushResult,
+  CloudBackupStatus,
   CloudConfig,
   RoleItem,
   UserItem,
@@ -164,7 +166,7 @@ export function getCloudConfig() {
   return apiRequest<CloudConfig>("/api/v1/system/cloud-config")
 }
 
-export function saveCloudConfig(input: { cloud_url: string; node_token: string }) {
+export function saveCloudConfig(input: { node_token: string }) {
   return apiRequest<CloudConfig>("/api/v1/system/cloud-config", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -173,7 +175,28 @@ export function saveCloudConfig(input: { cloud_url: string; node_token: string }
 }
 
 export function unlinkCloudConfig() {
-  return apiAction("/api/v1/system/cloud-config", { method: "DELETE" })
+  return apiRequest<CloudConfig>("/api/v1/system/cloud-config", {
+    method: "DELETE",
+  })
+}
+
+export function getCloudBackupStatus(refresh = false) {
+  const qs = refresh ? "?refresh=true" : ""
+  return apiRequest<CloudBackupStatus>(`/api/v1/system/backup/cloud/status${qs}`)
+}
+
+export function updateCloudBackupSettings(autoEnabled: boolean) {
+  return apiRequest<CloudBackupStatus>("/api/v1/system/backup/cloud/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ auto_enabled: autoEnabled }),
+  })
+}
+
+export function pushCloudBackup() {
+  return apiRequest<CloudBackupPushResult>("/api/v1/system/backup/cloud/push", {
+    method: "POST",
+  })
 }
 
 export async function downloadBackupArchive(): Promise<void> {

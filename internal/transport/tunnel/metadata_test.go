@@ -7,9 +7,8 @@ import (
 
 func TestBuildHostMetadata(t *testing.T) {
 	cfg := Config{
-		ServerID:  "srv-123",
-		MachineID: "mach-456",
-		NodeName:  "TestNode",
+		ServerID: "srv-123",
+		NodeName: "TestNode",
 	}
 
 	raw := BuildHostMetadata(cfg, "v1.2.3")
@@ -38,8 +37,8 @@ func TestBuildHostMetadata(t *testing.T) {
 		t.Fatalf("expected threads > 0, got %d", frame.Data.CPU.Threads)
 	}
 
-	if frame.Data.Host.MachineID != "mach-456" {
-		t.Fatalf("expected machine ID 'mach-456', got '%s'", frame.Data.Host.MachineID)
+	if frame.Data.Host.ServerID != "srv-123" {
+		t.Fatalf("expected server ID 'srv-123', got '%s'", frame.Data.Host.ServerID)
 	}
 
 	if frame.Data.Version != "v1.2.3" {

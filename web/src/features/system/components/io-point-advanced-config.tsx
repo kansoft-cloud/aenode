@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -80,7 +81,7 @@ export function IoPointAdvancedConfig({
   if (form.role === "status") {
     return (
       <div className="space-y-2">
-        <FieldLabel>{ioT.sectionStatusMappings}</FieldLabel>
+        <FormFieldLabel required>{ioT.sectionStatusMappings}</FormFieldLabel>
         {form.statusMappings.map((item, idx) => (
           <div key={item.id} className="flex items-center gap-2">
             <Input
@@ -200,7 +201,7 @@ export function IoPointAdvancedConfig({
         ) : (
           <div className="grid grid-cols-2 gap-2.5">
             <Field>
-              <FieldLabel>{ioT.onValue}</FieldLabel>
+              <FormFieldLabel required>{ioT.onValue}</FormFieldLabel>
               <Input
                 value={form.switchOnValue}
                 onChange={(e) =>
@@ -214,7 +215,7 @@ export function IoPointAdvancedConfig({
               />
             </Field>
             <Field>
-              <FieldLabel>{ioT.offValue}</FieldLabel>
+              <FormFieldLabel required>{ioT.offValue}</FormFieldLabel>
               <Input
                 value={form.switchOffValue}
                 onChange={(e) =>
@@ -245,7 +246,7 @@ export function IoPointAdvancedConfig({
       <FieldGroup className="gap-3">
         {form.dataType === "boolean" ? (
           <Field>
-            <FieldLabel>{ioT.actionValue}</FieldLabel>
+            <FormFieldLabel required>{ioT.actionValue}</FormFieldLabel>
             <Select
               value={form.buttonActionValue}
               onValueChange={(v) => onChange((f) => ({ ...f, buttonActionValue: v }))}
@@ -264,7 +265,7 @@ export function IoPointAdvancedConfig({
         ) : (
           <div className="grid grid-cols-2 gap-2.5">
             <Field>
-              <FieldLabel>{ioT.actionValue}</FieldLabel>
+              <FormFieldLabel required>{ioT.actionValue}</FormFieldLabel>
               <Input
                 value={form.buttonActionValue}
                 onChange={(e) =>
@@ -338,7 +339,7 @@ export function IoPointAdvancedConfig({
     return (
       <div className="grid grid-cols-2 gap-2.5">
         <Field>
-          <FieldLabel>{ioT.minValue}</FieldLabel>
+          <FormFieldLabel required>{ioT.minValue}</FormFieldLabel>
           <Input
             value={form.levelMinValue}
             onChange={(e) =>
@@ -352,7 +353,7 @@ export function IoPointAdvancedConfig({
           />
         </Field>
         <Field>
-          <FieldLabel>{ioT.maxValue}</FieldLabel>
+          <FormFieldLabel required>{ioT.maxValue}</FormFieldLabel>
           <Input
             value={form.levelMaxValue}
             onChange={(e) =>
@@ -366,7 +367,7 @@ export function IoPointAdvancedConfig({
           />
         </Field>
         <Field>
-          <FieldLabel>{ioT.step}</FieldLabel>
+          <FormFieldLabel required>{ioT.step}</FormFieldLabel>
           <Input
             value={form.levelStep}
             onChange={(e) =>
@@ -402,7 +403,7 @@ export function IoPointAdvancedConfig({
   if (form.role === "select_control") {
     return (
       <div className="space-y-2">
-        <FieldLabel>{ioT.sectionControlOptions}</FieldLabel>
+        <FormFieldLabel required>{ioT.sectionControlOptions}</FormFieldLabel>
         {form.selectOptions.map((opt, idx) => (
           <div key={opt.id} className="flex items-center gap-2">
             <Input

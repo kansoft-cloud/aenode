@@ -9,7 +9,6 @@ import {
 } from "@/components/ui/select"
 import { useI18n } from "@/i18n"
 import type { ControllerUIConfig } from "../lib/controller-config-schema"
-import type { IOPointItem } from "../types"
 import { AnalogOutputsConfigSection } from "./config-analog-out-section"
 import { AnalogInputsConfigSection } from "./config-analog-sections"
 import { ConfigExtraProtocols } from "./config-extra-protocols"
@@ -52,7 +51,8 @@ interface ConfigExtraSectionsProps {
   showRs485Profile: boolean
   showCanProfile: boolean
   uiConfig: ControllerUIConfig
-  ioPoints: IOPointItem[]
+  controllerId: string
+  pointsVersion?: number
   onPatchConfig: (patch: Partial<ControllerUIConfig>) => void
   onRequestCreatePoint: (target: PointRequestTarget) => void
 }
@@ -62,7 +62,8 @@ export function ConfigExtraSections({
   showRs485Profile,
   showCanProfile,
   uiConfig,
-  ioPoints,
+  controllerId,
+  pointsVersion,
   onPatchConfig,
   onRequestCreatePoint,
 }: ConfigExtraSectionsProps) {
@@ -297,7 +298,8 @@ export function ConfigExtraSections({
             (e) => e.chip !== "ads1115" && e.chip !== "gp8403" && e.chip !== "mcp4725"
           )}
           shiftRegisters={uiConfig.shift_registers ?? []}
-          ioPoints={ioPoints}
+          controllerId={controllerId}
+          pointsVersion={pointsVersion}
           onChange={(relays) => onPatchConfig({ relays })}
           onRequestCreatePoint={onRequestCreatePoint}
           onRemove={rm("relays")}
@@ -314,7 +316,8 @@ export function ConfigExtraSections({
           expanders={(uiConfig.i2c_expanders ?? []).filter(
             (e) => e.chip !== "ads1115" && e.chip !== "gp8403" && e.chip !== "mcp4725"
           )}
-          ioPoints={ioPoints}
+          controllerId={controllerId}
+          pointsVersion={pointsVersion}
           onChange={(digital_inputs) => onPatchConfig({ digital_inputs })}
           onRequestCreatePoint={onRequestCreatePoint}
           onRemove={rm("di")}
@@ -398,7 +401,8 @@ export function ConfigExtraSections({
           isCustom={isCustom}
           expanders={uiConfig.i2c_expanders ?? []}
           items={uiConfig.analog_inputs ?? []}
-          ioPoints={ioPoints}
+          controllerId={controllerId}
+          pointsVersion={pointsVersion}
           onChange={(analog_inputs) => onPatchConfig({ analog_inputs })}
           onRequestCreatePoint={onRequestCreatePoint}
           onRemove={rm("ai")}
@@ -412,7 +416,8 @@ export function ConfigExtraSections({
           isCustom={isCustom}
           expanders={uiConfig.i2c_expanders ?? []}
           items={uiConfig.analog_outputs ?? []}
-          ioPoints={ioPoints}
+          controllerId={controllerId}
+          pointsVersion={pointsVersion}
           onChange={(analog_outputs) => onPatchConfig({ analog_outputs })}
           onRequestCreatePoint={onRequestCreatePoint}
           onRemove={rm("ao")}
@@ -425,7 +430,8 @@ export function ConfigExtraSections({
           defaultOpen={enabled.pcnt}
           isCustom={isCustom}
           items={uiConfig.pulse_counters ?? []}
-          ioPoints={ioPoints}
+          controllerId={controllerId}
+          pointsVersion={pointsVersion}
           onChange={(pulse_counters) => onPatchConfig({ pulse_counters })}
           onRequestCreatePoint={onRequestCreatePoint}
           onRemove={rm("pcnt")}
@@ -438,7 +444,8 @@ export function ConfigExtraSections({
           defaultOpen={enabled.onewire}
           isCustom={isCustom}
           items={uiConfig.onewire_sensors ?? []}
-          ioPoints={ioPoints}
+          controllerId={controllerId}
+          pointsVersion={pointsVersion}
           onChange={(onewire_sensors) => onPatchConfig({ onewire_sensors })}
           onRequestCreatePoint={onRequestCreatePoint}
           onRemove={rm("onewire")}
@@ -452,7 +459,8 @@ export function ConfigExtraSections({
         openCan={enabled.can}
         isCustom={isCustom}
         uiConfig={uiConfig}
-        ioPoints={ioPoints}
+        controllerId={controllerId}
+        pointsVersion={pointsVersion}
         onPatchConfig={onPatchConfig}
         onRequestCreatePoint={onRequestCreatePoint}
         onRemoveRs485={rm("rs485")}

@@ -172,6 +172,7 @@ func (h *Hub) matchingClients(topic string) []*Client {
 
 func isCoalescedTopic(topic string) bool {
 	return topic == "system.metrics" ||
+		topic == "system.cloud" ||
 		topic == "iopoint.state" ||
 		strings.HasPrefix(topic, "iopoint.state.") ||
 		strings.HasPrefix(topic, "iopoint.controller.") ||

@@ -230,7 +230,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
             />
           </InputGroup>
           {canManageUsers && (
-            <Button type="button" onClick={() => openUserSheet()}>
+            <Button type="button" className="ml-auto" onClick={() => openUserSheet()}>
               <Plus data-icon="inline-start" />
               <span>{t.settings.users.add}</span>
             </Button>
@@ -353,7 +353,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
             />
           </InputGroup>
           {canManageUsers && (
-            <Button type="button" onClick={() => openRoleSheet()}>
+            <Button type="button" className="ml-auto" onClick={() => openRoleSheet()}>
               <Plus data-icon="inline-start" />
               <span>{t.settings.roles.add}</span>
             </Button>

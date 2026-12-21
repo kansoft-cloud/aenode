@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -331,7 +332,7 @@ export function DeviceUpsertPage() {
               <CardContent className="min-h-0 flex-1 overflow-y-auto py-1">
                 <FieldGroup>
                   <Field>
-                    <FieldLabel>{t.operations.manage.deviceName}</FieldLabel>
+                    <FormFieldLabel required>{t.operations.manage.deviceName}</FormFieldLabel>
                     <Input
                       value={name}
                       onChange={(e) => setName(e.target.value)}

@@ -78,7 +78,7 @@ export function SettingsAppPage() {
             <div className="flex min-w-0 max-w-lg flex-col items-start gap-2">
               {isInstalled ? (
                 <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-foreground">
-                  <CheckCircle2 className="size-4 shrink-0 text-primary dark:text-emerald-400" />
+                  <CheckCircle2 className="size-4 shrink-0 text-primary" />
                   <span>{t.settings.app.alreadyInstalled}</span>
                 </div>
               ) : (
@@ -112,10 +112,10 @@ export function SettingsAppPage() {
             }`}
           >
             <div className="mb-2.5 flex items-center gap-2 text-sm font-medium">
-              <Smartphone className="size-4 shrink-0 text-primary dark:text-emerald-400" />
+              <Smartphone className="size-4 shrink-0 text-foreground" />
               <span>{t.settings.app.iosTitle}</span>
             </div>
-            <ol className="list-decimal space-y-1.5 pl-4 text-sm text-muted-foreground">
+            <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
               <li>{renderBold(t.settings.app.iosStep1)}</li>
               <li>{renderBold(t.settings.app.iosStep2)}</li>
               <li>{renderBold(t.settings.app.iosStep3)}</li>
@@ -128,10 +128,10 @@ export function SettingsAppPage() {
             }`}
           >
             <div className="mb-2.5 flex items-center gap-2 text-sm font-medium">
-              <Monitor className="size-4 shrink-0 text-primary dark:text-emerald-400" />
+              <Monitor className="size-4 shrink-0 text-foreground" />
               <span>{t.settings.app.chromeTitle}</span>
             </div>
-            <ol className="list-decimal space-y-1.5 pl-4 text-sm text-muted-foreground">
+            <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
               <li>{renderBold(t.settings.app.chromeStep1)}</li>
               <li>{renderBold(t.settings.app.chromeStep2)}</li>
               <li>{renderBold(t.settings.app.chromeStep3)}</li>
@@ -165,7 +165,7 @@ export function SettingsAppPage() {
           </Button>
 
           {hasUpdate && (
-            <p className="text-xs font-medium text-primary dark:text-emerald-400">
+            <p className="text-xs font-medium text-foreground">
               {t.settings.app.updateAvailableHint}
             </p>
           )}

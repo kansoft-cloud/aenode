@@ -1,4 +1,5 @@
 import { Clock, History } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { MetricTile } from "@/shared/components/metric-tile"
@@ -88,10 +89,12 @@ export function ControllerTelemetryPanel({
       </div>
 
       {firmwareWaiting && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-950 dark:text-amber-100">
-          <Spinner className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>{t.system.controllers.firmwareUpdate.waitingReboot}</span>
-        </div>
+        <Alert>
+          <Spinner />
+          <AlertDescription>
+            {t.system.controllers.firmwareUpdate.waitingReboot}
+          </AlertDescription>
+        </Alert>
       )}
     </div>
   )

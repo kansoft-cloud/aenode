@@ -19,8 +19,8 @@ export function StartupCheckBanner({ status, remainingSec }: StartupCheckBannerP
   }
 
   return (
-    <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100">
-      <Spinner className="text-amber-600 dark:text-amber-400" />
+    <Alert>
+      <Spinner />
       <AlertTitle>{t.automations.scenes.startupCheckTitle}</AlertTitle>
       <AlertDescription>
         {t.automations.scenes.startupCheckDesc.replace(

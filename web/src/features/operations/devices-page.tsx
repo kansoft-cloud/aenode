@@ -267,7 +267,7 @@ export function DevicesPage() {
   )
 
   return (
-    <div className="@container space-y-4">
+    <div className="@container flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold tracking-tight">{t.nav.devices}</h1>
         <div className="@lg:hidden">{renderActions(true)}</div>

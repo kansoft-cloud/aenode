@@ -31,11 +31,11 @@ import {
 const STATUS_COLORS = ["green", "gray", "yellow", "red", "blue"] as const
 
 const COLOR_DOT_CLASS: Record<string, string> = {
-  green: "bg-emerald-600",
+  green: "bg-primary",
   gray: "bg-muted-foreground",
-  yellow: "bg-amber-500",
+  yellow: "bg-secondary-foreground",
   red: "bg-destructive",
-  blue: "bg-blue-600",
+  blue: "bg-foreground",
 }
 
 export function IoPointAlarmConfig({
@@ -258,7 +258,7 @@ export function IoPointAlarmConfig({
       </div>
 
       {form.alarmMode === "enum" && (
-        <div className="space-y-2 pt-1">
+        <div className="flex flex-col gap-2 pt-1">
           <FormFieldLabel required>{ioT.sectionAlarmMappings}</FormFieldLabel>
           {form.alarmEnumMappings.map((item, idx) => (
             <div key={item.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
@@ -396,16 +396,18 @@ export function StatusColorPicker({
           {STATUS_COLORS.map((c) => {
             const active = value === c
             return (
-              <button
+              <Button
                 key={c}
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 aria-label={colorNames[c] ?? c}
                 title={colorNames[c] ?? c}
                 onClick={() => {
                   onChange(c)
                   setOpen(false)
                 }}
-                className={`size-6 rounded-full transition-transform active:scale-95 ${COLOR_DOT_CLASS[c]} ${
+                className={`rounded-full transition-transform hover:opacity-90 active:scale-95 ${COLOR_DOT_CLASS[c]} ${
                   active ? "ring-2 ring-foreground ring-offset-2 ring-offset-popover" : ""
                 }`}
               />

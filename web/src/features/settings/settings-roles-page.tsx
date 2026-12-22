@@ -5,7 +5,7 @@ export function SettingsRolesPage() {
   const { t } = useI18n()
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold tracking-tight">
         {t.settings.roles.title}
       </h2>

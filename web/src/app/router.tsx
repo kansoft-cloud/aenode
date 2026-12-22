@@ -1,6 +1,6 @@
 import * as React from "react"
-import { Loader2 } from "lucide-react"
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router"
+import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { AppShell } from "@/layouts/app-shell"
@@ -104,7 +104,7 @@ const SystemLogsPage = lazyRoute(() =>
 export function RouteFallback() {
   return (
     <div className="flex min-h-[40vh] items-center justify-center">
-      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      <Spinner className="size-5 text-muted-foreground" />
     </div>
   )
 }
@@ -134,7 +134,7 @@ function SessionGate() {
     }
     return (
       <div className="flex min-h-dvh items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
+        <Spinner />
         <span>{t.session.checking}</span>
       </div>
     )

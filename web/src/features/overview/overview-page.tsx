@@ -4,6 +4,7 @@ import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { EmptyState } from "@/shared/components/empty-state"
 import { OverviewSkeleton } from "@/shared/components/skeletons"
 import { useAuth } from "@/features/auth/auth-context"
@@ -233,7 +234,7 @@ export function OverviewPage() {
   const canManageSystem = hasPermission(user?.role?.permissions, "system", "manage")
 
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div className="flex flex-col gap-4 lg:gap-5">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-bold tracking-tight">
@@ -254,9 +255,11 @@ export function OverviewPage() {
             void handleManualRefresh()
           }}
         >
-          <RefreshCw
-            className={`size-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-          />
+          {isRefreshing ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <RefreshCw data-icon="inline-start" />
+          )}
           <span className="hidden sm:inline">{t.controls.refresh}</span>
         </Button>
       </div>
@@ -278,7 +281,7 @@ export function OverviewPage() {
 
           {data.kpis.alerts.active > 0 && (
             <Alert
-              className="cursor-pointer border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+              className="cursor-pointer"
               onClick={() => navigate("/controllers")}
             >
               <AlertTriangle />

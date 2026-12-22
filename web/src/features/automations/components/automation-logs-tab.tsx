@@ -9,10 +9,12 @@ import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -119,7 +121,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
       <Button
         type="button"
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={cursorStack.length === 0 || loading}
         onClick={() => {
           setLoading(true)
@@ -134,7 +136,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
       <Button
         type="button"
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={!hasMore || !nextCursor || loading}
         onClick={() => {
           if (!nextCursor) return
@@ -164,19 +166,21 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
           </div>
 
           <Select value={statusFilter} onValueChange={updateStatus}>
-            <SelectTrigger size="sm" className="w-44">
+            <SelectTrigger className="w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
-              <SelectItem value="fired">{t.system.logs.statuses.fired}</SelectItem>
-              <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
-              <SelectItem value="error">{t.system.logs.statuses.error}</SelectItem>
+              <SelectGroup>
+                <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
+                <SelectItem value="fired">{t.system.logs.statuses.fired}</SelectItem>
+                <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
+                <SelectItem value="error">{t.system.logs.statuses.error}</SelectItem>
+              </SelectGroup>
             </SelectContent>
           </Select>
 
           {activeFilterCount > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+            <Button type="button" variant="ghost" size="default" onClick={resetFilters}>
               <RotateCcw data-icon="inline-start" />
               <span>{t.system.logs.resetFilters}</span>
             </Button>
@@ -188,7 +192,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="default"
             onClick={() => setFilterSheetOpen(true)}
           >
             <Filter data-icon="inline-start" />
@@ -200,7 +204,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
             )}
           </Button>
           {activeFilterCount > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+            <Button type="button" variant="ghost" size="default" onClick={resetFilters}>
               <RotateCcw data-icon="inline-start" />
               <span>{t.system.logs.resetFilters}</span>
             </Button>
@@ -211,14 +215,18 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="default"
             disabled={loading}
             onClick={() => {
               setLoading(true)
               setRefreshTick((n) => n + 1)
             }}
           >
-            <RefreshCw data-icon="inline-start" className={loading ? "animate-spin" : ""} />
+            {loading ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RefreshCw data-icon="inline-start" />
+            )}
             <span>{t.system.logs.refresh}</span>
           </Button>
 
@@ -226,7 +234,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
             <Button
               type="button"
               variant="destructive"
-              size="sm"
+              size="default"
               onClick={() => setClearOpen(true)}
             >
               <Trash2 data-icon="inline-start" />
@@ -371,10 +379,12 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
-                <SelectItem value="fired">{t.system.logs.statuses.fired}</SelectItem>
-                <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
-                <SelectItem value="error">{t.system.logs.statuses.error}</SelectItem>
+                <SelectGroup>
+                  <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
+                  <SelectItem value="fired">{t.system.logs.statuses.fired}</SelectItem>
+                  <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
+                  <SelectItem value="error">{t.system.logs.statuses.error}</SelectItem>
+                </SelectGroup>
               </SelectContent>
             </Select>
           </Field>

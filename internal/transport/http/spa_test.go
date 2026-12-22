@@ -115,6 +115,9 @@ func TestSPAHandler(t *testing.T) {
 	if rootManifest.Scope != "/" || rootManifest.StartURL != "/" || rootManifest.Name != "Test Node" {
 		t.Fatalf("unexpected root manifest: %+v", rootManifest)
 	}
+	if rootManifest.BackgroundColor != "#ffffff" || rootManifest.ThemeColor != "#ffffff" {
+		t.Fatalf("unexpected root manifest colors: bg=%q theme=%q", rootManifest.BackgroundColor, rootManifest.ThemeColor)
+	}
 	if len(rootManifest.Icons) != 4 || rootManifest.Icons[0].Src != "/pwa-64x64.png" {
 		t.Fatalf("unexpected root manifest icons: %+v", rootManifest.Icons)
 	}

@@ -99,9 +99,15 @@ export function CloudTunnelSection({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             {isConnecting ? (
-              <Spinner className="size-3.5 shrink-0 text-muted-foreground" />
+              <Spinner className="size-3.5 shrink-0 text-(--status-warning)" />
             ) : (
-              <CloudOff className="size-3.5 shrink-0 text-muted-foreground" />
+              <CloudOff
+                className={
+                  isUnauthorized
+                    ? "size-3.5 shrink-0 text-(--status-danger)"
+                    : "size-3.5 shrink-0 text-muted-foreground"
+                }
+              />
             )}
             <span className="text-xs font-medium">{t.system.cloud.title}</span>
             <StatusBadge tone={getCloudTone(cloud.status)} label={statusLabel} />
@@ -137,7 +143,7 @@ export function CloudTunnelSection({
     <div className="flex flex-col gap-2 border-t pt-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <div className="flex min-w-0 items-center gap-2">
-          <Cloud className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-300" />
+          <Cloud className="size-3.5 shrink-0 text-(--status-good)" />
           <span className="text-xs font-medium">{t.system.cloud.title}</span>
           <StatusBadge
             tone="success"
@@ -188,7 +194,7 @@ export function CloudTunnelSection({
             target="_blank"
             rel="noopener noreferrer"
             title={cloud.public_url}
-            className="inline-flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-primary hover:underline dark:text-emerald-400"
+            className="inline-flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-foreground hover:underline"
           >
             <span className="truncate">{cloud.public_url}</span>
             <ExternalLink className="size-3 shrink-0" />
@@ -201,7 +207,7 @@ export function CloudTunnelSection({
             onClick={() => void handleCopy()}
           >
             {copied ? (
-              <Check className="text-emerald-700 dark:text-emerald-300" />
+              <Check className="text-primary" />
             ) : (
               <Copy className="text-muted-foreground" />
             )}

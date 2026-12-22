@@ -270,7 +270,7 @@ export function ControllerConfigCard({
               {saving ? <Spinner data-icon="inline-start" /> : <Save data-icon="inline-start" />}
               <span>{cfgT.save}</span>
               {isDirty && !saving && (
-                <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
               )}
             </Button>
 
@@ -300,7 +300,7 @@ export function ControllerConfigCard({
                     <TooltipTrigger asChild>
                       <span
                         aria-label={cfgT.boardProfile}
-                        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"
                       >
                         <Cpu className="size-4" />
                       </span>

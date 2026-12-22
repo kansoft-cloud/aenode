@@ -369,14 +369,16 @@ export function ZonesPage() {
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   disabled={reorderMode}
-                  className="cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                  className="h-auto p-0 font-normal text-inherit"
                   onClick={() => handleNavigateBreadcrumb()}
                 >
                   {t.nav.zones}
-                </button>
+                </Button>
               </BreadcrumbLink>
             </BreadcrumbItem>
             {breadcrumbs.map((crumb, idx) => {
@@ -389,14 +391,16 @@ export function ZonesPage() {
                       <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
                     ) : (
                       <BreadcrumbLink asChild>
-                        <button
+                        <Button
                           type="button"
+                          variant="link"
+                          size="sm"
                           disabled={reorderMode}
-                          className="cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                          className="h-auto p-0 font-normal text-inherit"
                           onClick={() => handleNavigateBreadcrumb(crumb.id)}
                         >
                           {crumb.name}
-                        </button>
+                        </Button>
                       </BreadcrumbLink>
                     )}
                   </BreadcrumbItem>

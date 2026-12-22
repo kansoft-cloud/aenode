@@ -337,8 +337,8 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
   return (
     <div className="@container flex flex-col gap-4">
       {pairings.length > 0 && (
-        <Alert className="border-amber-500/30 bg-amber-500/5">
-          <Radio className="size-4 text-amber-500" />
+        <Alert>
+          <Radio />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
             <span>
               {t.system.pairing.lanBanner.replace("{{count}}", String(pairings.length))}

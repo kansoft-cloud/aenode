@@ -6,7 +6,6 @@ import {
   History,
   Layers,
   LayoutGrid,
-  Loader2,
   LogOut,
   MapPin,
   Menu,
@@ -27,6 +26,7 @@ import {
 } from "@/components/ui/drawer"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Sidebar,
   SidebarContent,
@@ -58,6 +58,7 @@ import {
 import { useI18n } from "@/i18n"
 import { RouteErrorBoundary } from "@/shared/components/app-error-boundary"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
+import { AppLogo } from "@/shared/components/app-logo"
 import { TopControls } from "@/shared/components/top-controls"
 import { WsStatusBadge } from "@/shared/components/ws-status-badge"
 import { apiCursorRequest } from "@/shared/lib/api-client"
@@ -264,9 +265,7 @@ export function AppShell() {
                   tooltip={nodeVersion ? `${t.appName} · ${nodeVersion.version}` : t.appName}
                 >
                   <NavLink to="/">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
-                      <img src={withBasePath("/pwa-192x192.png")} alt="" className="size-5 object-contain" />
-                    </div>
+                    <AppLogo />
                     <div className="grid min-w-0 flex-1 text-left leading-tight">
                       <span className="truncate font-semibold">{t.appName}</span>
                       {nodeVersion &&
@@ -319,7 +318,6 @@ export function AppShell() {
                             asChild
                             isActive={active}
                             tooltip={item.label}
-                            className="data-active:bg-primary/20 data-active:text-primary dark:data-active:bg-emerald-500/18 dark:data-active:text-emerald-400"
                           >
                             <NavLink to={item.to} end={item.end}>
                               <Icon />
@@ -327,7 +325,7 @@ export function AppShell() {
                             </NavLink>
                           </SidebarMenuButton>
                           {item.badge !== undefined && item.badge > 0 && (
-                            <SidebarMenuBadge className="bg-amber-500/15 text-amber-600 tabular-nums dark:text-amber-400">
+                            <SidebarMenuBadge className="tabular-nums">
                               {item.badge}
                             </SidebarMenuBadge>
                           )}
@@ -350,7 +348,7 @@ export function AppShell() {
                       tooltip={user?.display_name || user?.username || t.settings.tabs.account}
                     >
                       <Avatar>
-                        <AvatarFallback className="bg-primary/20 text-xs font-semibold text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+                        <AvatarFallback className="text-xs font-semibold">
                           {(user?.display_name || user?.username || "U")
                             .slice(0, 1)
                             .toUpperCase()}
@@ -381,28 +379,32 @@ export function AppShell() {
                       </p>
                     </div>
                     <Separator className="my-1" />
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         setUserMenuOpen(false)
                         navigate("/settings/profile")
                       }}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted"
+                      className="w-full justify-start"
                     >
-                      <User className="size-4" />
+                      <User data-icon="inline-start" />
                       <span>{t.settings.tabs.account}</span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         setUserMenuOpen(false)
                         setLogoutConfirmOpen(true)
                       }}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-destructive transition-colors hover:bg-destructive/10"
+                      className="w-full justify-start text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
-                      <LogOut className="size-4" />
+                      <LogOut data-icon="inline-start" />
                       <span>{t.session.logout}</span>
-                    </button>
+                    </Button>
                   </PopoverContent>
                 </Popover>
               </SidebarMenuItem>
@@ -418,33 +420,23 @@ export function AppShell() {
             <div className="flex h-14 items-center justify-between px-4 md:px-6">
               <div className="flex items-center gap-2">
                 <SidebarTrigger className="hidden md:inline-flex" />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={() => setDrawerOpen(true)}
                   aria-label="Menu"
-                  className={`relative inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted md:hidden ${
+                  className={`md:hidden ${
                     drawerOpen || isDrawerRouteActive
-                      ? "text-primary dark:text-emerald-400"
-                      : "text-foreground"
+                      ? "text-foreground"
+                      : "text-muted-foreground"
                   }`}
                 >
                   <Menu className="size-5" />
-                  {isDrawerRouteActive && !drawerOpen && (
-                    <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary dark:bg-emerald-400" />
-                  )}
-                </button>
+                </Button>
                 <div className="flex items-center gap-2 md:hidden">
-                  <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
-                    <img src={withBasePath("/pwa-192x192.png")} alt="" className="size-4 object-contain" />
-                  </div>
-                  <div className="grid min-w-0 leading-tight">
-                    <span className="truncate text-sm font-semibold">{t.appName}</span>
-                    {nodeVersion && (
-                      <span className="truncate text-[11px] text-muted-foreground tabular-nums">
-                        {nodeVersion.version}
-                      </span>
-                    )}
-                  </div>
+                  <AppLogo size="sm" />
+                  <span className="truncate text-sm font-semibold">{t.appName}</span>
                 </div>
               </div>
 
@@ -461,7 +453,7 @@ export function AppShell() {
                 <React.Suspense
                   fallback={
                     <div className="flex min-h-[40vh] items-center justify-center">
-                      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+                      <Spinner className="size-5 text-muted-foreground" />
                     </div>
                   }
                 >
@@ -486,14 +478,14 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-1 text-[10px] leading-tight font-medium transition-colors ${
-                    isActive ? "text-primary dark:text-emerald-400" : "text-muted-foreground"
+                    isActive ? "text-foreground" : "text-muted-foreground"
                   }`
                 }
               >
                 <div className="relative">
                   <Icon className="size-5" />
                   {item.badge !== undefined && item.badge > 0 && (
-                    <span className="absolute -top-1 -right-2 flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                    <span className="absolute -top-1 -right-2 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">
                       {item.badge}
                     </span>
                   )}
@@ -525,10 +517,9 @@ export function AppShell() {
                       setDrawerOpen(false)
                       navigate("/settings/profile")
                     }}
-                    className="data-active:bg-primary/20 data-active:text-primary dark:data-active:bg-emerald-500/18 dark:data-active:text-emerald-400"
                   >
                     <Avatar>
-                      <AvatarFallback className="bg-primary/20 text-xs font-semibold text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+                      <AvatarFallback className="text-xs font-semibold">
                         {avatarInitial}
                       </AvatarFallback>
                     </Avatar>
@@ -562,7 +553,7 @@ export function AppShell() {
                                 setDrawerOpen(false)
                                 navigate(item.to)
                               }}
-                              className="h-9 data-active:bg-primary/20 data-active:text-primary dark:data-active:bg-emerald-500/18 dark:data-active:text-emerald-400"
+                              className="h-9"
                             >
                               <Icon />
                               <span>{item.label}</span>

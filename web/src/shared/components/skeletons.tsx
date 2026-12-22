@@ -33,7 +33,7 @@ export function CardGridSkeleton({
         <Card key={i} size="sm" className="justify-between">
           <CardHeader className="gap-2">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-1/2" />
               </div>
@@ -74,7 +74,7 @@ export function ListRowsSkeleton({
           )}
         >
           <Skeleton className={cn("shrink-0 rounded-lg", compact ? "size-8" : "size-9")} />
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <Skeleton className="h-3.5 w-2/5" />
             <Skeleton className="h-3 w-3/5" />
           </div>
@@ -132,7 +132,7 @@ export function FormFieldsSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div className="flex flex-col gap-4">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="space-y-2">
+        <div key={i} className="flex flex-col gap-2">
           <Skeleton className="h-3.5 w-28" />
           <Skeleton className={i === rows - 1 && rows >= 3 ? "h-32 w-full" : "h-9 w-full"} />
         </div>
@@ -181,13 +181,13 @@ export function FormDetailSkeleton({
 
 export function OverviewSkeleton() {
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div className="flex flex-col gap-4 lg:gap-5">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
         <Card className="lg:col-span-6 xl:col-span-5">
           <CardContent className="flex h-36 flex-col justify-between gap-3 py-4">
             <div className="flex items-center gap-4">
               <Skeleton className="size-16 shrink-0 rounded-full" />
-              <div className="flex-1 space-y-1.5">
+              <div className="flex flex-1 flex-col gap-1.5">
                 <Skeleton className="h-3.5 w-24" />
                 <Skeleton className="h-5 w-36" />
                 <Skeleton className="h-5 w-20 rounded-full" />
@@ -207,7 +207,7 @@ export function OverviewSkeleton() {
               {Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <Skeleton className="size-14 shrink-0 rounded-full" />
-                  <div className="flex-1 space-y-1.5">
+                  <div className="flex flex-1 flex-col gap-1.5">
                     <Skeleton className="h-4 w-12" />
                     <Skeleton className="h-3 w-20" />
                   </div>

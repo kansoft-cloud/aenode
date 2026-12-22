@@ -1,7 +1,15 @@
 import * as React from "react"
-import { AlertCircle, Cpu, Layers, Timer, Trash2, Zap } from "lucide-react"
+import { AlertCircle, Cpu, GripVertical, Layers, Timer, Trash2, Zap } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   Select,
   SelectContent,
@@ -12,7 +20,7 @@ import {
 } from "@/components/ui/select"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
-import { formatCountdownSec, formatStepError } from "../lib/scene-status"
+import { formatActionSummary, formatCountdownSec, formatStepError } from "../lib/scene-status"
 import type {
   ActionItem,
   AutomationDeviceOption,
@@ -46,12 +54,24 @@ const STEP_ROW_STYLES: Record<string, string> = {
 }
 
 const STEP_BADGE_STYLES: Record<string, string> = {
-  running: "bg-emerald-600/20 text-emerald-700 border-emerald-700/55 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/50",
-  paused: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
-  success: "bg-emerald-600/20 text-emerald-700 border-emerald-700/55 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/50",
+  running: "bg-primary/15 text-foreground border-primary/40",
+  paused: "bg-secondary text-secondary-foreground border-border",
+  success: "bg-primary/15 text-foreground border-primary/40",
   failed: "bg-destructive/15 text-destructive border-destructive/30",
-  stopped: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
+  stopped: "bg-secondary text-secondary-foreground border-border",
   pending: "bg-muted text-muted-foreground border-border",
+}
+
+function isSceneActionIncomplete(act: ActionItem): boolean {
+  if (!act.type) return true
+  if (
+    act.type === "device_control" ||
+    act.type === "iopoint_write" ||
+    act.type === "run_scene"
+  ) {
+    return !act.target_id
+  }
+  return false
 }
 
 export function RuleActionsCard({
@@ -70,6 +90,10 @@ export function RuleActionsCard({
   const { t } = useI18n()
   const { ioMap, handleHydratePoint } = useHydratedIOPointMap(ioPoints)
   const { deviceMap, handleHydrateDevice } = useHydratedDeviceMap(devices)
+  const [dialogOpen, setDialogOpen] = React.useState(false)
+  const [editingIdx, setEditingIdx] = React.useState<number | null>(null)
+  const [draft, setDraft] = React.useState<ActionItem | null>(null)
+
   const ioValueLabels = React.useMemo(
     () => ({
       on: t.automations.rules.onLabel,
@@ -80,60 +104,324 @@ export function RuleActionsCard({
     [t]
   )
 
-  return (
-    <SortableStepCardList<ActionItem>
-      title={t.automations.rules.actions}
-      headerTabs={headerTabs}
-      addLabel={t.automations.rules.addAction}
-      emptyLabel={t.automations.rules.emptyActions}
-      disabled={disabled}
-      getRowClassName={(idx) => {
-        const st = stepStates?.[idx]?.status
-        return st ? STEP_ROW_STYLES[st] : undefined
-      }}
-      items={actions}
-      onChange={onChange}
-      onCreateItem={() => ({ type: "" })}
-      renderItem={(act, idx, onRemove) => {
-        const stepState = stepStates?.[idx]
-        const stepStatus = stepState?.status
-        const stepError = stepStatus === "failed" && stepState ? formatStepError(stepState, t) : null
-        const isUnselected = act.type === ""
-        const isDevice = act.type === "device_control"
-        const isWrite = act.type === "iopoint_write"
-        const selectedDev = isDevice && act.target_id ? deviceMap.get(act.target_id) : undefined
-        const resolvedDevPoint = selectedDev
-          ? (act.point_id ? selectedDev.points.find((p) => p.id === act.point_id) : undefined) ??
-            getDefaultDevicePoint(selectedDev, "action")
-          : undefined
-        const selectedPt = isDevice
-          ? resolvedDevPoint
-          : act.target_id
-            ? ioMap.get(act.target_id)
-            : undefined
-        const hasMultiPoints = Boolean(isDevice && selectedDev && selectedDev.points.length >= 2)
+  const openAddDialog = () => {
+    if (disabled) return
+    setEditingIdx(null)
+    setDraft({ type: "device_control", target_id: "", value: true })
+    setDialogOpen(true)
+  }
 
-        const actionTypeSelect = (
-          <div className="order-2 min-w-0 @md:order-none">
+  const openEditDialog = (idx: number) => {
+    if (disabled) return
+    const item = actions[idx]
+    if (!item) return
+    setEditingIdx(idx)
+    setDraft({ ...item })
+    setDialogOpen(true)
+  }
+
+  const handleSaveDraft = () => {
+    if (!draft || isSceneActionIncomplete(draft)) return
+    if (editingIdx === null) {
+      onChange((prev) => [...prev, draft])
+    } else {
+      onChange((prev) => prev.map((item, i) => (i === editingIdx ? draft : item)))
+    }
+    setDialogOpen(false)
+  }
+
+  return (
+    <>
+      <SortableStepCardList<ActionItem>
+        title={t.automations.rules.actions}
+        headerTabs={headerTabs}
+        addLabel={t.automations.rules.addAction}
+        emptyLabel={t.automations.rules.emptyActions}
+        disabled={disabled}
+        getRowClassName={(idx) => {
+          const st = stepStates?.[idx]?.status
+          const incomplete = actions[idx] ? isSceneActionIncomplete(actions[idx]) : false
+          return cn(
+            st ? STEP_ROW_STYLES[st] : undefined,
+            incomplete && "border-destructive/50 bg-destructive/5"
+          )
+        }}
+        items={actions}
+        onChange={onChange}
+        onAddClick={openAddDialog}
+        renderItem={(act, idx, onRemove) => {
+          const stepState = stepStates?.[idx]
+          const stepStatus = stepState?.status
+          const stepError =
+            stepStatus === "failed" && stepState ? formatStepError(stepState, t) : null
+          const isDevice = act.type === "device_control"
+          const isScene = act.type === "run_scene"
+          const incomplete = isSceneActionIncomplete(act)
+          const selectedDev =
+            isDevice && act.target_id ? deviceMap.get(act.target_id) : undefined
+          const resolvedDevPoint = selectedDev
+            ? (act.point_id
+                ? selectedDev.points.find((p) => p.id === act.point_id)
+                : undefined) ?? getDefaultDevicePoint(selectedDev, "action")
+            : undefined
+          const selectedPt = isDevice
+            ? resolvedDevPoint
+            : act.target_id
+              ? ioMap.get(act.target_id)
+              : undefined
+          const matchedScene =
+            isScene && act.target_id ? scenes.find((sc) => sc.id === act.target_id) : undefined
+
+          const displayAct: ActionItem = {
+            ...act,
+            target: selectedPt
+              ? {
+                  id: selectedPt.id,
+                  name: selectedPt.name,
+                  role: selectedPt.role,
+                  data_type: selectedPt.data_type,
+                  unit: selectedPt.unit,
+                  config: selectedPt.config,
+                }
+              : act.target,
+            scene: matchedScene
+              ? { id: matchedScene.id, name: matchedScene.name }
+              : act.scene,
+          }
+          const summary = incomplete
+            ? t.automations.rules.selectActionType
+            : formatActionSummary(displayAct, t)
+
+          return (
+            <>
+              <div className="order-1 flex shrink-0 items-center gap-1.5">
+                {!disabled && (
+                  <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
+                )}
+                <div
+                  className={cn(
+                    "relative flex size-7 shrink-0 items-center justify-center rounded-md",
+                    act.type === "delay"
+                      ? "bg-(--status-warning)/15 text-(--status-warning)"
+                      : "bg-primary/12 text-primary",
+                    stepStatus === "failed" && "bg-destructive/15 text-destructive",
+                    (stepStatus === "paused" || stepStatus === "stopped") &&
+                      "bg-secondary text-secondary-foreground"
+                  )}
+                >
+                  {stepStatus === "running" && <span aria-hidden className="step-icon-ring" />}
+                  <span className="absolute -top-1.5 -right-1.5 z-20 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums ring-2 ring-background">
+                    {idx + 1}
+                  </span>
+                  {act.type === "delay" ? (
+                    <Timer className="relative z-10 size-3.5" />
+                  ) : act.type === "run_scene" ? (
+                    <Layers className="relative z-10 size-3.5" />
+                  ) : isDevice ? (
+                    <Cpu className="relative z-10 size-3.5" />
+                  ) : (
+                    <Zap className="relative z-10 size-3.5" />
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => openEditDialog(idx)}
+                className="order-2 flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm disabled:cursor-default"
+              >
+                <span className={cn("truncate", incomplete && "text-destructive")}>
+                  {summary}
+                </span>
+              </button>
+
+              <div className="order-3 flex shrink-0 items-center gap-1">
+                {stepStatus && (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "h-5 gap-1 text-[11px] font-medium",
+                      STEP_BADGE_STYLES[stepStatus]
+                    )}
+                  >
+                    <span>
+                      {t.automations.scenes.stepStatus[
+                        stepStatus as keyof typeof t.automations.scenes.stepStatus
+                      ] ?? stepStatus}
+                    </span>
+                    {(stepStatus === "running" || stepStatus === "paused") &&
+                      typeof remainingSec === "number" &&
+                      remainingSec > 0 && (
+                        <span className="tabular-nums">· {formatCountdownSec(remainingSec)}</span>
+                      )}
+                  </Badge>
+                )}
+
+                {!disabled && (
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    aria-label={t.common.delete}
+                    onClick={onRemove}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+
+              {stepError && (
+                <div className="order-4 col-span-full flex w-full basis-full items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+                  <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{stepError.title}</div>
+                    {stepError.detail && (
+                      <div className="mt-0.5 break-words text-[11px] text-destructive/85">
+                        {stepError.detail}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
+          )
+        }}
+      />
+
+      <SceneActionEditDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        isEdit={editingIdx !== null}
+        draft={draft}
+        onDraftChange={setDraft}
+        onSave={handleSaveDraft}
+        ruleId={ruleId}
+        sceneId={sceneId}
+        ioPoints={ioPoints}
+        devices={devices}
+        scenes={scenes}
+        ioMap={ioMap}
+        deviceMap={deviceMap}
+        onHydratePoint={handleHydratePoint}
+        onHydrateDevice={handleHydrateDevice}
+        ioValueLabels={ioValueLabels}
+      />
+    </>
+  )
+}
+
+function SceneActionEditDialog({
+  open,
+  onOpenChange,
+  isEdit,
+  draft,
+  onDraftChange,
+  onSave,
+  ruleId,
+  sceneId,
+  ioPoints,
+  devices,
+  scenes,
+  ioMap,
+  deviceMap,
+  onHydratePoint,
+  onHydrateDevice,
+  ioValueLabels,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  isEdit: boolean
+  draft: ActionItem | null
+  onDraftChange: React.Dispatch<React.SetStateAction<ActionItem | null>>
+  onSave: () => void
+  ruleId?: string
+  sceneId?: string
+  ioPoints: SimpleIOPoint[]
+  devices: AutomationDeviceOption[]
+  scenes: SceneItem[]
+  ioMap: Map<string, SimpleIOPoint>
+  deviceMap: Map<string, AutomationDeviceOption>
+  onHydratePoint: (pt: SimpleIOPoint) => void
+  onHydrateDevice: (dev: AutomationDeviceOption) => void
+  ioValueLabels: {
+    on: string
+    off: string
+    alarmActive: string
+    alarmInactive: string
+  }
+}) {
+  const { t } = useI18n()
+  if (!draft) return null
+
+  const isDevice = draft.type === "device_control"
+  const isWrite = draft.type === "iopoint_write"
+  const selectedDev = isDevice && draft.target_id ? deviceMap.get(draft.target_id) : undefined
+  const resolvedDevPoint = selectedDev
+    ? (draft.point_id ? selectedDev.points.find((p) => p.id === draft.point_id) : undefined) ??
+      getDefaultDevicePoint(selectedDev, "action")
+    : undefined
+  const selectedPt = isDevice
+    ? resolvedDevPoint
+    : draft.target_id
+      ? ioMap.get(draft.target_id)
+      : undefined
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="sm:max-w-md"
+        onPointerDownOutside={(e) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('[data-slot="combobox-content"]')
+          ) {
+            e.preventDefault()
+          }
+        }}
+        onInteractOutside={(e) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('[data-slot="combobox-content"]')
+          ) {
+            e.preventDefault()
+          }
+        }}
+        onFocusOutside={(e) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('[data-slot="combobox-content"]')
+          ) {
+            e.preventDefault()
+          }
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? t.common.edit : t.automations.rules.addAction}
+          </DialogTitle>
+        </DialogHeader>
+
+        <FieldGroup>
+          <Field>
+            <FieldLabel>{t.automations.rules.selectActionType}</FieldLabel>
             <Select
-              value={act.type}
+              value={draft.type}
               onValueChange={(nextType) => {
-                onChange((prev) =>
-                  prev.map((item, i) => {
-                    if (i !== idx) return item
-                    if (nextType === "delay") return { type: "delay", duration_sec: 5 }
-                    if (nextType === "run_scene") {
-                      return { type: "run_scene", target_id: scenes[0]?.id ?? "" }
-                    }
-                    if (nextType === "device_control") {
-                      return { type: "device_control", target_id: "", value: true }
-                    }
-                    return { type: "iopoint_write", target_id: "", value: true }
-                  })
-                )
+                onDraftChange(() => {
+                  if (nextType === "delay") return { type: "delay", duration_sec: 5 }
+                  if (nextType === "run_scene") {
+                    return { type: "run_scene", target_id: scenes[0]?.id ?? "" }
+                  }
+                  if (nextType === "device_control") {
+                    return { type: "device_control", target_id: "", value: true }
+                  }
+                  return { type: "iopoint_write", target_id: "", value: true }
+                })
               }}
             >
-              <SelectTrigger className="w-fit max-w-full min-w-0">
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder={t.automations.rules.selectActionType} />
               </SelectTrigger>
               <SelectContent>
@@ -153,211 +441,131 @@ export function RuleActionsCard({
                 </SelectGroup>
               </SelectContent>
             </Select>
-          </div>
-        )
+          </Field>
 
-        return (
-          <>
-            <div
-              className={cn(
-                "relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600/20 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 @md:size-11",
-                stepStatus === "failed" && "bg-destructive/15 text-destructive",
-                (stepStatus === "paused" || stepStatus === "stopped") && "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-              )}
-            >
-              {stepStatus === "running" && <span aria-hidden className="step-icon-ring" />}
-              <span className="absolute -top-1.5 -right-1.5 z-20 flex size-4.5 items-center justify-center rounded-full bg-emerald-700 text-[10px] font-bold text-white tabular-nums ring-2 ring-background dark:bg-emerald-500">
-                {idx + 1}
-              </span>
-              {act.type === "delay" ? (
-                <Timer className="relative z-10 size-4 @md:size-5" />
-              ) : act.type === "run_scene" ? (
-                <Layers className="relative z-10 size-4 @md:size-5" />
-              ) : isDevice ? (
-                <Cpu className="relative z-10 size-4 @md:size-5" />
-              ) : (
-                <Zap className="relative z-10 size-4 @md:size-5" />
-              )}
-            </div>
+          {draft.type === "delay" && (
+            <Field>
+              <FieldLabel>{t.automations.rules.actionTypes.delay}</FieldLabel>
+              <DelayDurationInput
+                durationSec={draft.duration_sec ?? 5}
+                onChange={(nextSec) =>
+                  onDraftChange((prev) => (prev ? { ...prev, duration_sec: nextSec } : prev))
+                }
+              />
+            </Field>
+          )}
 
-            <fieldset
-              disabled={disabled}
-              className={
-                isWrite || isDevice
-                  ? "contents @md:order-2 @md:flex @md:min-w-0 @md:flex-1 @md:flex-col @md:gap-2 @xl:flex-row @xl:flex-wrap @xl:items-center"
-                  : "contents @md:order-2 @md:flex @md:min-w-0 @md:flex-1 @md:flex-wrap @md:items-center @md:gap-2"
-              }
-            >
-              {actionTypeSelect}
+          {draft.type === "run_scene" && (
+            <Field>
+              <FieldLabel>{t.automations.rules.sceneLabel}</FieldLabel>
+              <SceneCombobox
+                value={draft.target_id}
+                fallbackScene={draft.scene}
+                initialItems={scenes}
+                ruleId={ruleId}
+                sceneId={sceneId}
+                aria-label={t.automations.rules.sceneLabel}
+                onSelect={(sc) =>
+                  onDraftChange((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          target_id: sc.id,
+                          scene: { id: sc.id, name: sc.name },
+                        }
+                      : prev
+                  )
+                }
+              />
+            </Field>
+          )}
 
-              {isUnselected ? null : act.type === "delay" ? (
-                <div className="order-4 col-span-full @md:order-none">
-                  <DelayDurationInput
-                    durationSec={act.duration_sec ?? 5}
-                    onChange={(nextSec) =>
-                      onChange((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, duration_sec: nextSec } : item
-                        )
-                      )
-                    }
-                  />
-                </div>
-              ) : act.type === "run_scene" ? (
-                <div className="order-4 col-span-full @md:order-none @md:min-w-40 @md:flex-1 @xl:w-auto @xl:min-w-48 @xl:max-w-full @xl:flex-none">
-                  <SceneCombobox
-                    value={act.target_id}
-                    fallbackScene={act.scene}
-                    initialItems={scenes}
-                    ruleId={ruleId}
-                    sceneId={sceneId}
-                    aria-label={t.automations.rules.sceneLabel}
-                    onSelect={(sc) =>
-                      onChange((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? {
-                                ...item,
-                                target_id: sc.id,
-                                scene: { id: sc.id, name: sc.name },
-                              }
-                            : item
-                        )
-                      )
-                    }
-                  />
-                </div>
-              ) : (
-                <div className="order-4 col-span-full grid grid-cols-10 gap-2 @md:order-none @xl:contents">
-                  {isDevice ? (
+          {(isDevice || isWrite) && (
+            <>
+              <Field>
+                <FieldLabel>
+                  {isDevice
+                    ? t.automations.rules.conditionTypes.device
+                    : t.automations.rules.conditionTypes.io_point}
+                </FieldLabel>
+                {isDevice ? (
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <DeviceTargetPicker
                       purpose="action"
-                      deviceId={act.target_id}
-                      pointId={act.point_id}
-                      fallbackDevice={act.device}
+                      deviceId={draft.target_id}
+                      pointId={draft.point_id}
+                      fallbackDevice={draft.device}
                       initialDevices={devices}
-                      deviceClassName={
-                        hasMultiPoints
-                          ? "col-span-6 min-w-0 @xl:w-auto @xl:min-w-48 @xl:max-w-full"
-                          : "col-span-6 min-w-0 @xl:w-auto @xl:min-w-52 @xl:max-w-full"
-                      }
-                      pointClassName="col-span-4 min-w-0 @xl:w-auto @xl:min-w-40 @xl:max-w-full"
-                      onHydrateDevice={handleHydrateDevice}
+                      deviceClassName="w-full min-w-0 flex-1"
+                      pointClassName="w-full min-w-0 sm:w-36"
+                      onHydrateDevice={onHydrateDevice}
                       onSelect={(dev, pt, isDefaultPrimary) =>
-                        onChange((prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? {
-                                  ...item,
-                                  target_id: dev.id,
-                                  point_id: isDefaultPrimary || !pt ? undefined : pt.id,
-                                  device: { id: dev.id, name: dev.name },
-                                  target: pt ? { id: pt.id, name: pt.name } : undefined,
-                                  value: getDefaultValueForPoint(pt, "action", ioValueLabels),
-                                }
-                              : item
-                          )
-                        )
-                      }
-                    />
-                  ) : (
-                    <div className="col-span-6 min-w-0 @xl:w-auto @xl:min-w-52 @xl:max-w-full">
-                      <IOPointCombobox
-                        value={act.target_id}
-                        fallbackTarget={act.target}
-                        initialItems={ioPoints}
-                        accessMode="read_write"
-                        onHydrate={handleHydratePoint}
-                        onSelect={(pt) =>
-                          onChange((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? {
-                                    ...item,
-                                    target_id: pt.id,
-                                    target: { id: pt.id, name: pt.name },
-                                    value: getDefaultValueForPoint(pt, "action", ioValueLabels),
-                                  }
-                                : item
-                            )
-                          )
-                        }
-                      />
-                    </div>
-                  )}
-
-                  <div
-                    className={
-                      hasMultiPoints
-                        ? "col-span-10 min-w-0 @xl:w-auto @xl:min-w-36 @xl:max-w-full"
-                        : "col-span-4 min-w-0 @xl:w-auto @xl:min-w-36 @xl:max-w-full"
-                    }
-                  >
-                    <StepValueInput
-                      point={selectedPt}
-                      mode="action"
-                      value={act.value}
-                      onChange={(val) =>
-                        onChange((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, value: val } : item
-                          )
+                        onDraftChange((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                target_id: dev.id,
+                                point_id: isDefaultPrimary || !pt ? undefined : pt.id,
+                                device: { id: dev.id, name: dev.name },
+                                target: pt ? { id: pt.id, name: pt.name } : undefined,
+                                value: getDefaultValueForPoint(pt, "action", ioValueLabels),
+                              }
+                            : prev
                         )
                       }
                     />
                   </div>
-                </div>
-              )}
-            </fieldset>
+                ) : (
+                  <IOPointCombobox
+                    value={draft.target_id}
+                    fallbackTarget={draft.target}
+                    initialItems={ioPoints}
+                    accessMode="read_write"
+                    onHydrate={onHydratePoint}
+                    onSelect={(pt) =>
+                      onDraftChange((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              target_id: pt.id,
+                              target: { id: pt.id, name: pt.name },
+                              value: getDefaultValueForPoint(pt, "action", ioValueLabels),
+                            }
+                          : prev
+                      )
+                    }
+                  />
+                )}
+              </Field>
 
-            <div className="order-3 flex shrink-0 items-center gap-1.5">
-              {stepStatus && (
-                <Badge
-                  variant="outline"
-                  className={cn("h-6 gap-1 text-[11px] font-medium", STEP_BADGE_STYLES[stepStatus])}
-                >
-                  <span>
-                    {t.automations.scenes.stepStatus[stepStatus as keyof typeof t.automations.scenes.stepStatus] ??
-                      stepStatus}
-                  </span>
-                  {(stepStatus === "running" || stepStatus === "paused") &&
-                    typeof remainingSec === "number" &&
-                    remainingSec > 0 && (
-                      <span className="tabular-nums">· {formatCountdownSec(remainingSec)}</span>
-                    )}
-                </Badge>
-              )}
+              <Field>
+                <FieldLabel>{t.automations.rules.actions}</FieldLabel>
+                <StepValueInput
+                  point={selectedPt}
+                  mode="action"
+                  value={draft.value}
+                  onChange={(val) =>
+                    onDraftChange((prev) => (prev ? { ...prev, value: val } : prev))
+                  }
+                />
+              </Field>
+            </>
+          )}
+        </FieldGroup>
 
-              {!disabled && (
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="destructive"
-                  className="shrink-0"
-                  aria-label={t.common.delete}
-                  onClick={onRemove}
-                >
-                  <Trash2 />
-                </Button>
-              )}
-            </div>
-
-            {stepError && (
-              <div className="order-5 col-span-full flex w-full basis-full items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-xs text-destructive">
-                <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">{stepError.title}</div>
-                  {stepError.detail && (
-                    <div className="mt-0.5 break-words text-[11px] text-destructive/85">
-                      {stepError.detail}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </>
-        )
-      }}
-    />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button
+            type="button"
+            disabled={isSceneActionIncomplete(draft)}
+            onClick={onSave}
+          >
+            {t.common.save}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -188,7 +188,7 @@ export function DeviceTargetPicker({
             placeholder={t.automations.rules.selectDevice}
             className="w-full min-w-0 [&_input]:truncate [&_input]:text-sm"
           />
-          <ComboboxContent className="w-max max-w-[min(22rem,90vw)]">
+          <ComboboxContent className="pointer-events-auto w-max max-w-[min(22rem,90vw)]">
             {loading && displayItems.length === 0 ? (
               <div className="flex items-center justify-center py-3">
                 <Spinner />

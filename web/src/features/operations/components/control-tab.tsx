@@ -1,15 +1,10 @@
 import * as React from "react"
-import { Search, SlidersHorizontal } from "lucide-react"
+import { Check, Filter, Search, SlidersHorizontal, X } from "lucide-react"
 import { toast } from "sonner"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
@@ -43,6 +38,7 @@ export function ControlTab() {
   const wsStatus = useWsStatus()
   const valueLabels = useOperationValueLabels()
   const [selectedZone, setSelectedZone] = React.useState("")
+  const [zoneFilterOpen, setZoneFilterOpen] = React.useState(false)
   const [selectedZoneItem, setSelectedZoneItem] = React.useState<ZoneItem | null>(null)
   const [zoneQuery, setZoneQuery] = React.useState("")
   const [search, setSearch] = React.useState("")
@@ -220,8 +216,8 @@ export function ControlTab() {
   return (
     <TooltipProvider delayDuration={150}>
       <div className="@container flex flex-col gap-4">
-        <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center">
-          <InputGroup className="@lg:max-w-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <InputGroup className="min-w-0 flex-1 sm:max-w-xs">
             <InputGroupAddon align="inline-start">
               <Search />
             </InputGroupAddon>
@@ -232,51 +228,96 @@ export function ControlTab() {
             />
           </InputGroup>
 
-          <Combobox
-            filter={null}
-            items={zones}
-            value={selectedZoneItem}
-            itemToStringLabel={(z) => z.name}
-            isItemEqualToValue={(a, b) => a.id === b.id}
-            onValueChange={(val) => {
-              setSelectedZone(val?.id ?? "")
-              setSelectedZoneItem(val ?? null)
-              if (!val) setZoneQuery("")
-            }}
-            onInputValueChange={(inputVal, details) => {
-              if (details.reason === "input-change") {
-                setZoneQuery(inputVal)
-                if (inputVal === "") {
-                  setSelectedZone("")
-                  setSelectedZoneItem(null)
-                }
-              } else if (details.reason === "item-press") {
-                setZoneQuery("")
-              }
-            }}
-          >
-            <ComboboxInput
-              placeholder={t.operations.control.zonePlaceholder}
-              showClear={Boolean(selectedZone)}
-              className="w-full @lg:w-56 [&_input]:text-sm"
-            />
-            <ComboboxContent>
-              <ComboboxEmpty className="px-3 py-3">{t.operations.control.zoneEmpty}</ComboboxEmpty>
-              <ComboboxList
+          <Popover open={zoneFilterOpen} onOpenChange={setZoneFilterOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant={selectedZone ? "secondary" : "outline"}
+                size="icon"
+                aria-label={t.nav.zones}
+                className="relative shrink-0"
+              >
+                <Filter className="size-4" />
+                {selectedZone && (
+                  <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary" />
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 p-2">
+              <Input
+                value={zoneQuery}
+                onChange={(e) => setZoneQuery(e.target.value)}
+                placeholder={t.operations.control.zonePlaceholder}
+                className="h-8 text-sm"
+              />
+              <div
+                className="mt-1.5 flex max-h-60 flex-col gap-0.5 overflow-y-auto"
                 onScroll={(e) => {
                   if (hasMoreZones && !loadingMoreZones && isNearScrollBottom(e.currentTarget)) {
                     void loadMoreZones()
                   }
                 }}
               >
-                {(z: ZoneItem) => (
-                  <ComboboxItem key={z.id} value={z}>
-                    {z.name}
-                  </ComboboxItem>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedZone("")
+                    setSelectedZoneItem(null)
+                    setZoneQuery("")
+                    setZoneFilterOpen(false)
+                  }}
+                  className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+                >
+                  <span className={!selectedZone ? "font-medium" : undefined}>
+                    {t.operations.control.zonePlaceholder}
+                  </span>
+                  {!selectedZone && <Check className="size-4 shrink-0 text-primary" />}
+                </button>
+                {zones.map((z: ZoneItem) => (
+                  <button
+                    key={z.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedZone(z.id)
+                      setSelectedZoneItem(z)
+                      setZoneQuery("")
+                      setZoneFilterOpen(false)
+                    }}
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+                  >
+                    <span className={selectedZone === z.id ? "truncate font-medium" : "truncate"}>
+                      {z.name}
+                    </span>
+                    {selectedZone === z.id && (
+                      <Check className="size-4 shrink-0 text-primary" />
+                    )}
+                  </button>
+                ))}
+                {zones.length === 0 && zoneQuery && (
+                  <p className="px-2.5 py-2 text-xs text-muted-foreground">
+                    {t.operations.control.zoneEmpty}
+                  </p>
                 )}
-              </ComboboxList>
-            </ComboboxContent>
-          </Combobox>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {selectedZoneItem && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                setSelectedZone("")
+                setSelectedZoneItem(null)
+                setZoneQuery("")
+              }}
+              className="max-w-full border-dashed font-normal"
+            >
+              <span className="max-w-44 truncate">{selectedZoneItem.name}</span>
+              <X className="size-3 shrink-0 text-muted-foreground" />
+            </Button>
+          )}
         </div>
 
         {loading ? (
@@ -289,7 +330,7 @@ export function ControlTab() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] sm:gap-3">
               {devices.map((dev: OperationDeviceItem) => {
                 const pointIds = Array.from(
                   new Set(

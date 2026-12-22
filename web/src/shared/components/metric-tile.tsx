@@ -23,7 +23,7 @@ export function MetricTile({
     online && percent != null ? getProgressBarColor(clamped) : "bg-muted"
 
   return (
-    <div className="space-y-1.5 rounded-lg bg-muted/50 px-2.5 py-2">
+    <div className="flex flex-col gap-1.5 rounded-lg bg-muted/50 px-2.5 py-2">
       <div className="flex items-center justify-between gap-1 text-xs">
         <span className="text-muted-foreground">{label}</span>
         <span

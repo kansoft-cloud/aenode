@@ -143,7 +143,7 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
     <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
             <Cloud className="size-4" />
           </div>
           <h3 className="text-sm font-medium">{c.title}</h3>
@@ -213,11 +213,11 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
                   disabled={refreshing || pushing || disabled}
                   onClick={() => void loadStatus(true)}
                 >
-                  <RefreshCw
-                    className={
-                      refreshing ? "size-3.5 animate-spin" : "size-3.5"
-                    }
-                  />
+                  {refreshing ? (
+                    <Spinner className="size-3.5" />
+                  ) : (
+                    <RefreshCw className="size-3.5" />
+                  )}
                 </Button>
               </div>
 

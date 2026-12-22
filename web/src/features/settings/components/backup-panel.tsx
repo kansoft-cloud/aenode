@@ -154,9 +154,9 @@ export function BackupPanel() {
       <Separator />
 
       <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
               <DatabaseBackup className="size-4" />
             </div>
             <h3 className="text-sm font-medium">
@@ -187,7 +187,7 @@ export function BackupPanel() {
       <Separator />
 
       <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2.5">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
               <Upload className="size-4" />
@@ -226,7 +226,7 @@ export function BackupPanel() {
             className={cn(
               "rounded-lg border border-dashed transition-colors",
               dragging
-                ? "border-primary bg-primary/14 dark:border-emerald-400/70 dark:bg-emerald-500/14"
+                ? "border-primary bg-accent"
                 : "border-border bg-muted/20 hover:border-primary/65 hover:bg-muted/30",
               fileError && "border-destructive",
               (importing || restarting) && "pointer-events-none opacity-60"
@@ -234,7 +234,7 @@ export function BackupPanel() {
           >
             {selectedFile ? (
               <div className="flex items-center gap-3 px-4 py-4">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
                   <FileArchive className="size-4" />
                 </div>
                 <div className="min-w-0 flex-1">

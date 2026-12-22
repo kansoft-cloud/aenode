@@ -453,7 +453,18 @@
       "elseBranch": "Ngược lại thì",
       "addElseIf": "Hoặc nếu",
       "addElse": "Ngược lại thì",
+      "collapse": "Thu gọn",
+      "expand": "Mở rộng",
       "emptyConditions": "Chưa có điều kiện nào.",
+      "validation": {
+        "missingName": "Vui lòng nhập tên tự động hóa.",
+        "emptyTriggers": "Cần ít nhất 1 kích hoạt.",
+        "incompleteTrigger": "Kích hoạt \"{{name}}\" chưa cấu hình đầy đủ.",
+        "incompleteStep": "Bước \"{{type}}\" chưa cấu hình đầy đủ.",
+        "emptyBranchConditions": "Nhánh \"{{branch}}\" chưa có điều kiện nào.",
+        "incompleteCondition": "Điều kiện trong nhánh \"{{branch}}\" chưa cấu hình đầy đủ.",
+        "missingTriggerCondition": "Điều kiện trong nhánh \"{{branch}}\" tham chiếu kích hoạt không tồn tại."
+      },
       "stepTypes": {
         "device_control": "Điều khiển thiết bị",
         "iopoint_write": "Ghi Điểm IO",

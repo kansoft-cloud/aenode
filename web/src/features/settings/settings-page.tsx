@@ -63,7 +63,7 @@ export function SettingsPage() {
                         className={({ isActive }) =>
                           `flex h-8 items-center gap-2 rounded-md px-2 text-sm transition-colors ${
                             isActive
-                              ? "bg-primary/20 font-medium text-primary dark:bg-emerald-500/18 dark:text-emerald-400"
+                              ? "bg-accent font-medium text-accent-foreground"
                               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                           }`
                         }

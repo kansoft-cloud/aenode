@@ -70,7 +70,7 @@ export function DeviceAttachedIOCard({
                         {isPrimaryCmd && (
                           <Badge
                             variant="secondary"
-                            className="bg-background px-1.5 py-0 text-[10px] text-emerald-700 shadow-xs ring-1 ring-border dark:text-emerald-300"
+                            className="bg-background px-1.5 py-0 text-[10px] text-foreground shadow-xs ring-1 ring-border"
                           >
                             {t.operations.manage.controlBadge}
                           </Badge>
@@ -86,11 +86,11 @@ export function DeviceAttachedIOCard({
                       </div>
                     )}
 
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
                       <RoleIcon className="size-4" />
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <p className="truncate text-sm font-medium">{p.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {meta.join(" · ")}

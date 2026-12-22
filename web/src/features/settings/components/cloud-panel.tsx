@@ -15,7 +15,9 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldGroup } from "@/components/ui/field"
 import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
@@ -219,73 +221,77 @@ export function CloudPanel() {
   return (
     <div className="flex flex-col gap-5">
       {!loading && !isConnected && (
-        <div className="relative overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/14 via-card to-card p-4 sm:p-5 dark:border-emerald-500/35 dark:from-emerald-500/12">
-          <div className="flex flex-col gap-4 @xl:flex-row @xl:items-start @xl:justify-between">
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/18 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:border-emerald-500/35 dark:bg-emerald-500/18 dark:text-emerald-400">
-                <Sparkles className="size-3" />
-                <span>{t.system.cloud.promo.badge}</span>
-              </span>
-              <h3 className="text-base font-semibold tracking-tight text-foreground">
-                {t.system.cloud.promo.title}
-              </h3>
-              <p className="max-w-2xl text-sm text-muted-foreground">
-                {t.system.cloud.promo.description}
-              </p>
-              <div className="flex flex-wrap gap-2 pt-0.5">
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
-                  <Globe className="size-3.5 shrink-0 text-primary dark:text-emerald-400" />
-                  <span>{t.system.cloud.promo.benefitRemote}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
-                  <ShieldCheck className="size-3.5 shrink-0 text-primary dark:text-emerald-400" />
-                  <span>{t.system.cloud.promo.benefitBackup}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground">
-                  <Layers className="size-3.5 shrink-0 text-primary dark:text-emerald-400" />
-                  <span>{t.system.cloud.promo.benefitFleet}</span>
-                </span>
-              </div>
-            </div>
-
-            {hasCloudUrl && cloud?.cloud_url && (
-              <div className="flex shrink-0 flex-col items-start gap-1.5 @xl:items-end">
-                <Button asChild size="sm">
-                  <a
-                    href={cloud.cloud_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span>{t.system.cloud.promo.openCloud}</span>
-                    <ExternalLink data-icon="inline-end" />
-                  </a>
-                </Button>
-                <span
-                  title={cloud.cloud_url}
-                  className="max-w-[240px] truncate font-mono text-[11px] text-muted-foreground"
-                >
-                  {cloud.cloud_url}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-4 grid gap-3 border-t border-border/60 pt-4 @xl:grid-cols-3">
-            {cloudSteps.map((step, idx) => (
-              <div key={step.title} className="flex items-start gap-2.5">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/20 text-[11px] font-semibold text-primary tabular-nums dark:bg-emerald-500/18 dark:text-emerald-400">
-                  {idx + 1}
-                </span>
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-xs font-semibold text-foreground">
-                    {step.title}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{step.desc}</p>
+        <Card size="sm">
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 @xl:flex-row @xl:items-start @xl:justify-between">
+              <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                <Badge variant="secondary" className="w-fit gap-1.5">
+                  <Sparkles className="size-3" />
+                  <span>{t.system.cloud.promo.badge}</span>
+                </Badge>
+                <h3 className="text-base font-semibold tracking-tight text-foreground">
+                  {t.system.cloud.promo.title}
+                </h3>
+                <p className="max-w-2xl text-sm text-muted-foreground">
+                  {t.system.cloud.promo.description}
+                </p>
+                <div className="flex flex-wrap gap-2 pt-0.5">
+                  <Badge variant="outline" className="gap-1.5 font-normal">
+                    <Globe className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span>{t.system.cloud.promo.benefitRemote}</span>
+                  </Badge>
+                  <Badge variant="outline" className="gap-1.5 font-normal">
+                    <ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span>{t.system.cloud.promo.benefitBackup}</span>
+                  </Badge>
+                  <Badge variant="outline" className="gap-1.5 font-normal">
+                    <Layers className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span>{t.system.cloud.promo.benefitFleet}</span>
+                  </Badge>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
+
+              {hasCloudUrl && cloud?.cloud_url && (
+                <div className="flex shrink-0 flex-col items-start gap-1.5 @xl:items-end">
+                  <Button asChild size="sm">
+                    <a
+                      href={cloud.cloud_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>{t.system.cloud.promo.openCloud}</span>
+                      <ExternalLink data-icon="inline-end" />
+                    </a>
+                  </Button>
+                  <span
+                    title={cloud.cloud_url}
+                    className="max-w-[240px] truncate font-mono text-[11px] text-muted-foreground"
+                  >
+                    {cloud.cloud_url}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <Separator />
+
+            <div className="grid gap-3 @xl:grid-cols-3">
+              {cloudSteps.map((step, idx) => (
+                <div key={step.title} className="flex items-start gap-2.5">
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-foreground tabular-nums">
+                    {idx + 1}
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <p className="text-xs font-semibold text-foreground">
+                      {step.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{step.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       <Separator />
@@ -296,7 +302,7 @@ export function CloudPanel() {
             <div
               className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
                 isConnected
-                  ? "bg-emerald-600/20 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                  ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground"
               }`}
             >
@@ -358,7 +364,7 @@ export function CloudPanel() {
                         onClick={() => void handleCopyPublicUrl()}
                       >
                         {copied ? (
-                          <Check className="text-emerald-700 dark:text-emerald-300" />
+                          <Check className="text-primary" />
                         ) : (
                           <Copy className="text-muted-foreground" />
                         )}

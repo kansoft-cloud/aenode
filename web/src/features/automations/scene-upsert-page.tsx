@@ -307,8 +307,8 @@ export function SceneUpsertPage() {
           <div
             className={
               activeTab === "info"
-                ? "flex min-h-0 min-w-0 flex-1 flex-col gap-3 @2xl:h-full @2xl:w-80 @2xl:flex-none"
-                : "hidden min-h-0 min-w-0 flex-col gap-3 @2xl:flex @2xl:h-full @2xl:w-80 @2xl:flex-none"
+                ? "flex min-h-0 min-w-0 flex-1 flex-col gap-3 @2xl:h-full @2xl:w-72 @2xl:flex-none"
+                : "hidden min-h-0 min-w-0 flex-col gap-3 @2xl:flex @2xl:h-full @2xl:w-72 @2xl:flex-none"
             }
           >
             <Card size="sm" className="flex min-h-0 shrink flex-col">

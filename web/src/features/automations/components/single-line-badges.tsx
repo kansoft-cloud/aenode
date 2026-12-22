@@ -95,7 +95,7 @@ export function SingleLineBadges({
             variant="outline"
             className={cn(
               "shrink-0 bg-background font-semibold tabular-nums",
-              plusClassName ?? "text-primary dark:text-emerald-400"
+              plusClassName ?? "text-foreground"
             )}
           >
             +{extra}

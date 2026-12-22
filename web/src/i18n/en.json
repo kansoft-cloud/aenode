@@ -453,7 +453,18 @@
       "elseBranch": "Else",
       "addElseIf": "Else if",
       "addElse": "Else",
+      "collapse": "Collapse",
+      "expand": "Expand",
       "emptyConditions": "No conditions yet.",
+      "validation": {
+        "missingName": "Please enter an automation name.",
+        "emptyTriggers": "Add at least one trigger.",
+        "incompleteTrigger": "Trigger \"{{name}}\" is incomplete.",
+        "incompleteStep": "Step \"{{type}}\" is incomplete.",
+        "emptyBranchConditions": "Branch \"{{branch}}\" has no conditions.",
+        "incompleteCondition": "A condition in \"{{branch}}\" is incomplete.",
+        "missingTriggerCondition": "A condition in \"{{branch}}\" references a missing trigger."
+      },
       "stepTypes": {
         "device_control": "Control device",
         "iopoint_write": "Write IO point",

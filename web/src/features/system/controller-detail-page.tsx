@@ -450,7 +450,7 @@ export function ControllerDetailPage() {
 
                       <Field>
                         <div className="flex items-center justify-between gap-3">
-                          <div className="space-y-0.5">
+                          <div className="flex flex-col gap-0.5">
                             <FieldLabel>{t.system.controllers.simulationMode}</FieldLabel>
                             <p className="text-xs text-muted-foreground">
                               {t.system.controllers.simulationModeHint}

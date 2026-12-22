@@ -34,11 +34,70 @@ import { useLivePoint } from "@/shared/lib/realtime-store"
 import type { PointRef } from "../types"
 
 const STATUS_DOT_COLOR: Record<string, string> = {
-  green: "bg-emerald-600",
+  green: "bg-primary",
   red: "bg-destructive",
-  amber: "bg-amber-500",
-  blue: "bg-blue-600",
+  amber: "bg-secondary-foreground",
+  blue: "bg-foreground",
   gray: "bg-muted-foreground/60",
+}
+
+export function useMinLoading(loading: boolean, minDurationMs = 200): boolean {
+  const [holding, setHolding] = React.useState(false)
+  const startedAtRef = React.useRef<number | null>(null)
+
+  if (loading && !holding) {
+    setHolding(true)
+  }
+
+  React.useEffect(() => {
+    if (loading) {
+      startedAtRef.current = Date.now()
+      return
+    }
+    if (!holding) return
+    const elapsed = startedAtRef.current ? Date.now() - startedAtRef.current : 0
+    const remaining = Math.max(0, minDurationMs - elapsed)
+    const timer = window.setTimeout(() => {
+      startedAtRef.current = null
+      setHolding(false)
+    }, remaining)
+    return () => window.clearTimeout(timer)
+  }, [loading, holding, minDurationMs])
+
+  return loading || holding
+}
+
+export function SmoothLoadingIcon({
+  icon: Icon,
+  loading,
+  minDurationMs = 200,
+  className = "size-4",
+}: {
+  icon: React.ComponentType<{ className?: string }>
+  loading: boolean
+  minDurationMs?: number
+  className?: string
+}) {
+  const showSpinner = useMinLoading(loading, minDurationMs)
+
+  return (
+    <span className="relative inline-flex items-center justify-center">
+      <Icon
+        className={cn(
+          className,
+          "transition-all duration-200 ease-out",
+          showSpinner ? "scale-75 opacity-0" : "scale-100 opacity-100"
+        )}
+      />
+      <Spinner
+        className={cn(
+          className,
+          "pointer-events-none absolute transition-all duration-200 ease-out",
+          showSpinner ? "scale-100 opacity-100" : "scale-75 opacity-0"
+        )}
+      />
+    </span>
+  )
 }
 
 export function useOperationValueLabels(): IOValueLabels {
@@ -83,7 +142,6 @@ export function PointReadonlyValue({
         variant={info.isAlarmActive ? (isWarning ? "secondary" : "destructive") : "outline"}
         className={cn(
           "gap-1.5 font-medium",
-          info.isAlarmActive && isWarning && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
           size === "lg" && "px-2.5 py-1 text-sm",
           className
         )}
@@ -93,7 +151,7 @@ export function PointReadonlyValue({
             "size-1.5 rounded-full",
             info.isAlarmActive
               ? isWarning
-                ? "bg-amber-500"
+                ? "bg-secondary-foreground"
                 : "bg-current"
               : "bg-muted-foreground/50"
           )}
@@ -314,8 +372,7 @@ export function PointControlWidget({
 
   if (effectivePt.role === "switch_control") {
     return (
-      <div className="flex shrink-0 items-center gap-2" onClick={stop}>
-        {writing && <Spinner className="size-3.5 text-muted-foreground" />}
+      <div className="flex shrink-0 items-center" onClick={stop}>
         <Switch
           checked={info.isSwitchOn}
           disabled={disabled || writing}

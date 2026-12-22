@@ -259,13 +259,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
                       <Avatar size="lg">
-                        <AvatarFallback
-                          className={
-                            isActive
-                              ? "bg-emerald-600/20 font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                              : "bg-muted font-semibold text-muted-foreground"
-                          }
-                        >
+                        <AvatarFallback className="font-semibold">
                           {initial}
                         </AvatarFallback>
                       </Avatar>
@@ -290,7 +284,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                           : t.settings.users.disabled
                       }
                       className={`mt-1 size-2.5 shrink-0 rounded-full ${
-                        isActive ? "bg-emerald-600 dark:bg-emerald-500" : "bg-muted-foreground/40"
+                        isActive ? "bg-primary" : "bg-muted-foreground/40"
                       }`}
                     />
                   </div>

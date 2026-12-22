@@ -21,14 +21,10 @@
           theme = localStorage.getItem("theme")
           locale = localStorage.getItem("ae_locale")
         } catch (_) {}
-        var isDark =
-          theme === "dark" ||
-          (theme !== "light" &&
-            window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches)
-        if (isDark) root.classList.add("dark")
+        var isDark = theme === "dark"
+        root.classList.add(isDark ? "dark" : "light")
         var themeColor = document.querySelector('meta[name="theme-color"]')
-        if (themeColor) themeColor.setAttribute("content", isDark ? "#171717" : "#ffffff")
+        if (themeColor) themeColor.setAttribute("content", isDark ? "#0a0a0a" : "#ffffff")
         if (locale !== "vi" && locale !== "en") {
           var lang = (navigator.language || "").toLowerCase()
           locale = lang.indexOf("vi") === 0 ? "vi" : "en"
@@ -45,14 +41,14 @@
         align-items: center;
         justify-content: center;
         padding: 24px;
-        background: #ffffff;
-        color: #171717;
+        background: oklch(1 0 0);
+        color: oklch(0.145 0 0);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         transition: opacity 200ms ease;
       }
       html.dark #app-splash {
-        background: #0a0a0a;
-        color: #fafafa;
+        background: oklch(0.145 0 0);
+        color: oklch(0.985 0 0);
       }
       #app-splash.is-hidden {
         opacity: 0;
@@ -74,12 +70,12 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(5, 150, 105, 0.12);
-        color: #059669;
+        background: oklch(0.97 0 0);
+        border: 1px solid oklch(0.922 0 0);
       }
       html.dark .ae-splash-logo {
-        background: rgba(16, 185, 129, 0.16);
-        color: #10b981;
+        background: oklch(0.269 0 0);
+        border-color: oklch(1 0 0 / 10%);
       }
       .ae-splash-title {
         margin: 0;
@@ -92,23 +88,23 @@
         align-items: center;
         gap: 8px;
         font-size: 13px;
-        color: #737373;
+        color: oklch(0.556 0 0);
       }
       html.dark .ae-splash-row {
-        color: #a3a3a3;
+        color: oklch(0.708 0 0);
       }
       .ae-splash-spinner {
         width: 14px;
         height: 14px;
         border-radius: 9999px;
-        border: 2px solid rgba(0, 0, 0, 0.12);
-        border-top-color: #059669;
+        border: 2px solid oklch(0.922 0 0);
+        border-top-color: oklch(0.508 0.118 165.612);
         animation: ae-spin 0.8s linear infinite;
         flex-shrink: 0;
       }
       html.dark .ae-splash-spinner {
-        border-color: rgba(255, 255, 255, 0.14);
-        border-top-color: #10b981;
+        border-color: oklch(1 0 0 / 15%);
+        border-top-color: oklch(0.432 0.095 166.913);
       }
       .ae-splash-error {
         display: none;
@@ -116,19 +112,19 @@
         align-items: center;
         gap: 12px;
         font-size: 13px;
-        color: #737373;
+        color: oklch(0.556 0 0);
       }
       html.dark .ae-splash-error {
-        color: #a3a3a3;
+        color: oklch(0.708 0 0);
       }
       .ae-splash-error.is-visible {
         display: flex;
       }
       .ae-splash-btn {
         appearance: none;
-        border: 1px solid rgba(0, 0, 0, 0.12);
-        background: #059669;
-        color: #ffffff;
+        border: 1px solid transparent;
+        background: oklch(0.508 0.118 165.612);
+        color: oklch(0.979 0.021 166.113);
         font: inherit;
         font-size: 13px;
         font-weight: 500;
@@ -137,9 +133,9 @@
         cursor: pointer;
       }
       html.dark .ae-splash-btn {
-        border-color: rgba(255, 255, 255, 0.14);
-        background: #10b981;
-        color: #052e16;
+        border-color: transparent;
+        background: oklch(0.432 0.095 166.913);
+        color: oklch(0.979 0.021 166.113);
       }
       @keyframes ae-spin {
         to {

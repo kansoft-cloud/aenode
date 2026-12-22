@@ -18,6 +18,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useI18n } from "@/i18n"
+import { cn } from "@/lib/utils"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { FormFieldLabel } from "@/shared/components/form-field"
 import { FormDetailSkeleton } from "@/shared/components/skeletons"
@@ -37,6 +38,10 @@ import {
 import { WorkflowTimeline } from "./components/workflow-timeline"
 import { WorkflowTriggerSection } from "./components/workflow-trigger-section"
 import { useAutomationLiveStates } from "./hooks/use-automation-live-states"
+import {
+  findFirstAutomationError,
+  type ValidationFocus,
+} from "./lib/workflow-helpers"
 import type {
   AutomationDeviceOption,
   AutomationLiveState,
@@ -57,59 +62,6 @@ function serializeAutomationForm(data: {
   steps: FlowStepItem[]
 }): string {
   return JSON.stringify(data)
-}
-
-function isScheduleIncomplete(t: AutomationTriggerItem): boolean {
-  const spec =
-    t.schedule ??
-    (t.value && typeof t.value === "object"
-      ? (t.value as AutomationTriggerItem["schedule"])
-      : undefined)
-  if (!spec?.mode) return true
-  if (spec.mode === "cron") return !spec.time
-  if (spec.mode === "interval") return !spec.interval_sec || spec.interval_sec <= 0
-  if (spec.mode === "once") return !spec.at
-  return true
-}
-
-function hasIncompleteSteps(steps: FlowStepItem[], triggerIds: Set<string>): boolean {
-  for (const s of steps) {
-    if (!s.type) return true
-    if (
-      (s.type === "device_control" ||
-        s.type === "iopoint_write" ||
-        s.type === "run_scene" ||
-        s.type === "stop_scene") &&
-      !s.target_id
-    ) {
-      return true
-    }
-    if (s.type === "if") {
-      if (!s.branches || s.branches.length === 0) return true
-      for (const br of s.branches) {
-        if (!br.conditions || br.conditions.length === 0) return true
-        for (const c of br.conditions) {
-          if (!c.type || ((c.type === "device" || c.type === "io_point") && !c.target_id)) {
-            return true
-          }
-          if (c.type === "trigger" && (!c.target_id || !triggerIds.has(c.target_id))) {
-            return true
-          }
-        }
-        if (hasIncompleteSteps(br.steps, triggerIds)) return true
-      }
-      if (s.else_steps && hasIncompleteSteps(s.else_steps, triggerIds)) return true
-    }
-    if (s.type === "wait_for_condition") {
-      if (!s.conditions || s.conditions.length === 0) return true
-      for (const c of s.conditions) {
-        if (!c.type || ((c.type === "device" || c.type === "io_point") && !c.target_id)) {
-          return true
-        }
-      }
-    }
-  }
-  return false
 }
 
 export function AutomationUpsertPage() {
@@ -137,6 +89,8 @@ export function AutomationUpsertPage() {
   const [initialSnapshot, setInitialSnapshot] = React.useState<string | null>(null)
   const [initialLiveState, setInitialLiveState] = React.useState<AutomationLiveState | null>(null)
   const [activeTab, setActiveTab] = React.useState<"info" | "flow">("info")
+  const [validationFocus, setValidationFocus] = React.useState<ValidationFocus | null>(null)
+  const [highlightedTargetKey, setHighlightedTargetKey] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     const controller = new AbortController()
@@ -244,20 +198,36 @@ export function AutomationUpsertPage() {
     [cooldown, isEnabled, mode, name, steps, triggers]
   )
 
-  const triggerIds = React.useMemo(() => new Set(triggers.map((tr) => tr.id)), [triggers])
-  const hasIncompleteTrigger = triggers.some(
-    (tr) =>
-      !tr.type ||
-      ((tr.type === "device" || tr.type === "io_point") && !tr.target_id) ||
-      (tr.type === "schedule" && isScheduleIncomplete(tr))
-  )
   const isDirty = !isEdit || (initialSnapshot !== null && currentSnapshot !== initialSnapshot)
-  const canSave =
-    Boolean(name.trim()) &&
-    triggers.length > 0 &&
-    !hasIncompleteTrigger &&
-    !hasIncompleteSteps(steps, triggerIds) &&
-    isDirty
+
+  React.useEffect(() => {
+    if (!validationFocus) return
+    let raf1 = 0
+    let raf2 = 0
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(
+          `[data-validation-id="${CSS.escape(validationFocus.targetKey)}"]`
+        )
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" })
+          if (el instanceof HTMLInputElement) {
+            el.focus({ preventScroll: true })
+          }
+        }
+      })
+    })
+    const timer = window.setTimeout(() => {
+      setHighlightedTargetKey((prev) =>
+        prev === validationFocus.targetKey ? null : prev
+      )
+    }, 2500)
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      window.clearTimeout(timer)
+    }
+  }, [validationFocus])
 
   const { getAutomationLive } = useAutomationLiveStates(isEdit ? automationId : undefined)
   const resolvedLive =
@@ -267,7 +237,20 @@ export function AutomationUpsertPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!canSave) return
+    if (!isDirty) return
+    const firstError = findFirstAutomationError({ name, triggers, steps, t })
+    if (firstError) {
+      toast.error(firstError.message)
+      setActiveTab(firstError.kind === "name" ? "info" : "flow")
+      setHighlightedTargetKey(firstError.targetKey)
+      setValidationFocus({
+        targetKey: firstError.targetKey,
+        expandIfIds: firstError.expandIfIds,
+        nonce: Date.now(),
+      })
+      return
+    }
+    setHighlightedTargetKey(null)
     setSaving(true)
     try {
       const payload = {
@@ -347,7 +330,7 @@ export function AutomationUpsertPage() {
           <Button
             type="submit"
             form="automation-upsert-form"
-            disabled={loading || saving || !canSave}
+            disabled={loading || saving || !isDirty}
           >
             {saving && <Spinner data-icon="inline-start" />}
             <span>{isEdit ? t.common.save : t.common.create}</span>
@@ -360,6 +343,7 @@ export function AutomationUpsertPage() {
       ) : (
         <form
           id="automation-upsert-form"
+          noValidate
           onSubmit={(e) => void handleSave(e)}
           className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 @2xl:flex-row"
         >
@@ -369,10 +353,10 @@ export function AutomationUpsertPage() {
             className="shrink-0 @2xl:hidden"
           >
             <TabsList className="w-full">
-              <TabsTrigger value="info" className="min-w-0 flex-1 truncate px-2 text-xs sm:text-sm">
+              <TabsTrigger value="info" className="min-w-0 flex-1 truncate">
                 {t.automations.rules.generalInfo}
               </TabsTrigger>
-              <TabsTrigger value="flow" className="min-w-0 flex-1 truncate px-2 text-xs sm:text-sm">
+              <TabsTrigger value="flow" className="min-w-0 flex-1 truncate">
                 {t.automations.workflows.steps}
               </TabsTrigger>
             </TabsList>
@@ -381,22 +365,26 @@ export function AutomationUpsertPage() {
           <div
             className={
               activeTab === "info"
-                ? "flex min-h-0 min-w-0 flex-1 flex-col @2xl:h-full @2xl:w-80 @2xl:flex-none"
-                : "hidden min-h-0 min-w-0 flex-col @2xl:flex @2xl:h-full @2xl:w-80 @2xl:flex-none"
+                ? "flex min-h-0 min-w-0 flex-1 flex-col @2xl:h-full @2xl:w-72 @2xl:flex-none"
+                : "hidden min-h-0 min-w-0 flex-col @2xl:flex @2xl:h-full @2xl:w-72 @2xl:flex-none"
             }
           >
             <Card size="sm" className="flex max-h-full min-h-0 flex-col">
               <CardHeader className="shrink-0">
-                <CardTitle>{t.automations.rules.generalInfo}</CardTitle>
+                <CardTitle className="text-sm">{t.automations.rules.generalInfo}</CardTitle>
               </CardHeader>
-              <CardContent className="min-h-0 flex-1 overflow-y-auto py-1">
+              <CardContent className="min-h-0 flex-1 overflow-y-auto">
                 <FieldGroup>
                   <Field>
                     <FormFieldLabel required>{t.automations.workflows.name}</FormFieldLabel>
                     <Input
+                      data-validation-id="automation-name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      required
+                      className={cn(
+                        highlightedTargetKey === "automation-name" &&
+                          "border-destructive ring-2 ring-destructive/50"
+                      )}
                     />
                   </Field>
 
@@ -461,6 +449,7 @@ export function AutomationUpsertPage() {
                 serverTime={serverTime}
                 ioPoints={ioPoints}
                 devices={conditionDevices}
+                highlightedTargetKey={highlightedTargetKey}
                 onChange={setTriggers}
               />
 
@@ -471,10 +460,13 @@ export function AutomationUpsertPage() {
                 triggers={triggers}
                 ioPoints={ioPoints}
                 devices={actionDevices}
+                conditionDevices={conditionDevices}
                 scenes={scenes}
                 activeStepId={showLive ? resolvedLive?.liveState?.active_step_id : undefined}
                 remainingSec={showLive ? resolvedLive?.liveState?.remaining_sec : undefined}
                 stepStates={showLive ? resolvedLive?.liveState?.step_states : undefined}
+                validationFocus={validationFocus}
+                highlightedTargetKey={highlightedTargetKey}
                 onChange={setSteps}
               />
             </div>

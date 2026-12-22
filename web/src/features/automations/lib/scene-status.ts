@@ -214,6 +214,10 @@ export function formatActionSummary(
   if (a.type === "run_scene") {
     return s.runScene.replace("{{name}}", a.scene?.name || a.target_id || "Scene")
   }
+  if (a.type === "stop_scene") {
+    const stopLabel = t.automations?.workflows?.stepTypes?.stop_scene ?? "Stop scene"
+    return `${stopLabel}: ${a.scene?.name || a.target_id || "Scene"}`
+  }
   const target =
     a.type === "device_control"
       ? formatDeviceLabel(a.device, a.target, a.target_id, a.point_id)

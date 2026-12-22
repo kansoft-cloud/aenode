@@ -93,7 +93,7 @@ export class AppErrorBoundary extends React.Component<
           <div
             className={
               isChunk
-                ? "flex size-11 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                ? "flex size-11 items-center justify-center rounded-lg bg-muted text-foreground"
                 : "flex size-11 items-center justify-center rounded-lg bg-destructive/10 text-destructive"
             }
           >
@@ -215,7 +215,7 @@ class RouteErrorBoundaryInner extends React.Component<
           <div
             className={
               isChunk
-                ? "flex size-11 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                ? "flex size-11 items-center justify-center rounded-lg bg-muted text-foreground"
                 : "flex size-11 items-center justify-center rounded-lg bg-destructive/10 text-destructive"
             }
           >

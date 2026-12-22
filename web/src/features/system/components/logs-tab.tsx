@@ -13,10 +13,12 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -168,7 +170,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
       <Button
         type="button"
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={cursorStack.length === 0 || loading}
         onClick={() => {
           setLoading(true)
@@ -183,7 +185,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
       <Button
         type="button"
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={!hasMore || !nextCursor || loading}
         onClick={() => {
           if (!nextCursor) return
@@ -200,7 +202,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
     <Button
       type="button"
       variant="outline"
-      size="sm"
+      size="default"
       onClick={isMobile ? () => setFilterOpen(true) : undefined}
     >
       <Filter data-icon="inline-start" />
@@ -222,9 +224,11 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
-            <SelectItem value="success">{t.system.logs.statuses.success}</SelectItem>
-            <SelectItem value="failure">{t.system.logs.statuses.failure}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
+              <SelectItem value="success">{t.system.logs.statuses.success}</SelectItem>
+              <SelectItem value="failure">{t.system.logs.statuses.failure}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -236,12 +240,14 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t.system.logs.allResources}</SelectItem>
-            {RESOURCE_OPTIONS.map((res) => (
-              <SelectItem key={res} value={res}>
-                {t.system.logs.resources[res]}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              <SelectItem value="all">{t.system.logs.allResources}</SelectItem>
+              {RESOURCE_OPTIONS.map((res) => (
+                <SelectItem key={res} value={res}>
+                  {t.system.logs.resources[res]}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -253,10 +259,12 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t.system.logs.timeRanges.all}</SelectItem>
-            <SelectItem value="today">{t.system.logs.timeRanges.today}</SelectItem>
-            <SelectItem value="7d">{t.system.logs.timeRanges["7d"]}</SelectItem>
-            <SelectItem value="30d">{t.system.logs.timeRanges["30d"]}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="all">{t.system.logs.timeRanges.all}</SelectItem>
+              <SelectItem value="today">{t.system.logs.timeRanges.today}</SelectItem>
+              <SelectItem value="7d">{t.system.logs.timeRanges["7d"]}</SelectItem>
+              <SelectItem value="30d">{t.system.logs.timeRanges["30d"]}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -284,7 +292,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
                           <Button
                             type="button"
                             variant="ghost"
-                            size="xs"
+                            size="sm"
                             onClick={resetFilters}
                           >
                             <RotateCcw data-icon="inline-start" />
@@ -299,7 +307,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
               )}
 
               {activeFilterCount > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+                <Button type="button" variant="ghost" size="default" onClick={resetFilters}>
                   <RotateCcw data-icon="inline-start" />
                   <span>{t.system.logs.resetFilters}</span>
                 </Button>
@@ -309,7 +317,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="default"
               className="sm:hidden"
               disabled={loading}
               onClick={() => {
@@ -317,7 +325,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
                 setRefreshTick((n) => n + 1)
               }}
             >
-              <RefreshCw data-icon="inline-start" className={loading ? "animate-spin" : ""} />
+              {loading ? <Spinner data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
               <span>{t.system.logs.refresh}</span>
             </Button>
           </div>
@@ -326,7 +334,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="default"
           className="hidden sm:inline-flex"
           disabled={loading}
           onClick={() => {
@@ -334,7 +342,7 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
             setRefreshTick((n) => n + 1)
           }}
         >
-          <RefreshCw data-icon="inline-start" className={loading ? "animate-spin" : ""} />
+          {loading ? <Spinner data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
           <span>{t.system.logs.refresh}</span>
         </Button>
       </div>

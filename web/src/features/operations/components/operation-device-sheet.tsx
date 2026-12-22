@@ -1,13 +1,21 @@
+import * as React from "react"
 import { Settings2, SlidersHorizontal } from "lucide-react"
 import { useNavigate } from "react-router"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n"
-import type { IOValueLabels } from "@/shared/lib/io-point-display"
+import { cn } from "@/lib/utils"
+import { getIOPointDisplayInfo, type IOValueLabels } from "@/shared/lib/io-point-display"
 import { IO_ROLE_ICON, useIORoleLabel } from "@/shared/lib/io-role"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { StatusBadge } from "@/shared/components/status-badge"
 import type { OperationDeviceItem, PointRef } from "../types"
-import { PointControlWidget, PointReadonlyValue } from "./operation-point-control"
+import {
+  PointControlWidget,
+  PointReadonlyValue,
+  SmoothLoadingIcon,
+  useLiveOperationPoint,
+  useMinLoading,
+} from "./operation-point-control"
 
 interface OperationDeviceSheetProps {
   device: OperationDeviceItem | null
@@ -80,60 +88,109 @@ export function OperationDeviceSheet({
           </div>
 
           <div className="flex flex-col gap-2.5">
-            {uniquePoints.map((pt) => {
-              const RoleIcon = (pt.role && IO_ROLE_ICON[pt.role]) || SlidersHorizontal
-              const isControl = Boolean(pt.role?.includes("control"))
-              const isInlineControl = pt.role === "switch_control"
-              return (
-                <div
-                  key={pt.id}
-                  className="flex flex-col gap-2.5 rounded-lg border border-border/60 bg-muted/30 p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
-                        <RoleIcon className="size-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{pt.name}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {getRoleLabel(pt.role)}
-                          {pt.code ? ` · ${pt.code}` : ""}
-                        </p>
-                      </div>
-                    </div>
-
-                    {!isControl && (
-                      <PointReadonlyValue pt={pt} valueLabels={valueLabels} />
-                    )}
-                    {isInlineControl && (
-                      <PointControlWidget
-                        pt={pt}
-                        disabled={!device.is_online || !canOperate}
-                        writing={writingPointId === pt.id}
-                        valueLabels={valueLabels}
-                        onWrite={onWrite}
-                        onConfirmButton={onConfirmButton}
-                      />
-                    )}
-                  </div>
-
-                  {isControl && !isInlineControl && (
-                    <PointControlWidget
-                      pt={pt}
-                      disabled={!device.is_online || !canOperate}
-                      writing={writingPointId === pt.id}
-                      valueLabels={valueLabels}
-                      onWrite={onWrite}
-                      onConfirmButton={onConfirmButton}
-                    />
-                  )}
-                </div>
-              )
-            })}
+            {uniquePoints.map((pt) => (
+              <OperationSheetPointRow
+                key={pt.id}
+                pt={pt}
+                deviceOnline={device.is_online}
+                canOperate={canOperate}
+                writing={writingPointId === pt.id}
+                valueLabels={valueLabels}
+                roleLabel={getRoleLabel(pt.role)}
+                onWrite={onWrite}
+                onConfirmButton={onConfirmButton}
+              />
+            ))}
           </div>
         </div>
       )}
     </ResponsiveSheet>
+  )
+}
+
+function OperationSheetPointRow({
+  pt,
+  deviceOnline,
+  canOperate,
+  writing,
+  valueLabels,
+  roleLabel,
+  onWrite,
+  onConfirmButton,
+}: {
+  pt: PointRef
+  deviceOnline: boolean
+  canOperate: boolean
+  writing: boolean
+  valueLabels: IOValueLabels
+  roleLabel: string
+  onWrite: (pt: PointRef, nextValue: unknown) => Promise<boolean | void>
+  onConfirmButton: (pt: PointRef, value: unknown, onSent: () => void) => void
+}) {
+  const livePt = useLiveOperationPoint(pt)
+  const info = getIOPointDisplayInfo(livePt, valueLabels)
+  const isActive = Boolean(deviceOnline && pt.role === "switch_control" && info.isSwitchOn)
+  const isSpinning = useMinLoading(writing, 200)
+  const [displayActive, setDisplayActive] = React.useState(isActive)
+  if (!isSpinning && displayActive !== isActive) {
+    setDisplayActive(isActive)
+  }
+
+  const RoleIcon = (pt.role && IO_ROLE_ICON[pt.role]) || SlidersHorizontal
+  const isControl = Boolean(pt.role?.includes("control"))
+  const isInlineControl = pt.role === "switch_control"
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-lg border border-border/60 bg-muted/30 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div
+            className={cn(
+              "relative flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-200",
+              displayActive
+                ? "bg-primary/15 text-primary"
+                : pt.role === "sensor"
+                  ? "bg-(--sensor)/15 text-(--sensor)"
+                  : "bg-muted text-foreground"
+            )}
+          >
+            {displayActive && <span aria-hidden className="device-icon-ring" />}
+            <span className="relative z-10 flex items-center justify-center">
+              <SmoothLoadingIcon icon={RoleIcon} loading={isSpinning} className="size-4" />
+            </span>
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{pt.name}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {roleLabel}
+              {pt.code ? ` · ${pt.code}` : ""}
+            </p>
+          </div>
+        </div>
+
+        {!isControl && <PointReadonlyValue pt={pt} valueLabels={valueLabels} />}
+        {isInlineControl && (
+          <PointControlWidget
+            pt={pt}
+            disabled={!deviceOnline || !canOperate}
+            writing={writing}
+            valueLabels={valueLabels}
+            onWrite={onWrite}
+            onConfirmButton={onConfirmButton}
+          />
+        )}
+      </div>
+
+      {isControl && !isInlineControl && (
+        <PointControlWidget
+          pt={pt}
+          disabled={!deviceOnline || !canOperate}
+          writing={writing}
+          valueLabels={valueLabels}
+          onWrite={onWrite}
+          onConfirmButton={onConfirmButton}
+        />
+      )}
+    </div>
   )
 }

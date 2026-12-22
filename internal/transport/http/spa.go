@@ -227,8 +227,8 @@ func serveWebManifest(w http.ResponseWriter, r *http.Request, appName, shortName
 		Scope:           basePath,
 		Display:         "standalone",
 		Orientation:     "any",
-		BackgroundColor: "#0a0a0a",
-		ThemeColor:      "#059669",
+		BackgroundColor: "#ffffff",
+		ThemeColor:      "#ffffff",
 		Icons: []webManifestIcon{
 			{Src: basePath + "pwa-64x64.png", Sizes: "64x64", Type: "image/png"},
 			{Src: basePath + "pwa-192x192.png", Sizes: "192x192", Type: "image/png"},

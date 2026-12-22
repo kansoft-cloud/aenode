@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
-import { cn } from "@/lib/utils"
 import type { AdapterConfig, CANSignalConfig } from "../lib/controller-config-schema"
 import { CANSignalSheet } from "./config-can-sheet"
 import { ConfigSectionCard, type PointRequestTarget } from "./config-io-sections"
@@ -175,19 +174,16 @@ export function CANConfigSection({
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {buses.map((b, i) => (
-                    <button
+                    <Button
                       key={b.id}
                       type="button"
+                      size="xs"
+                      variant={b.id === activeId ? "secondary" : "outline"}
                       onClick={() => setSelectedId(b.id)}
-                      className={cn(
-                        "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
-                        b.id === activeId
-                          ? "border-violet-500/40 bg-violet-500/12 text-violet-700 dark:text-violet-300"
-                          : "bg-background text-muted-foreground hover:text-foreground"
-                      )}
+                      className="rounded-lg"
                     >
                       {b.name || `${cfgT.canChannelDefault} ${i + 1}`}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 {isCustom && (
@@ -362,13 +358,14 @@ export function CANConfigSection({
             {activeEnabled && (
               <div className="mt-2.5">
                 {filteredSignals.length === 0 ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={addSignal}
-                    className="w-full rounded-lg border border-dashed bg-muted/20 px-3 py-3 text-center text-xs text-muted-foreground transition-colors hover:bg-muted/40"
+                    className="w-full border-dashed text-xs text-muted-foreground"
                   >
                     {cfgT.noSignals}
-                  </button>
+                  </Button>
                 ) : (
                   <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
                     {filteredSignals.map(({ sig, idx }) => (

@@ -65,12 +65,12 @@ export function HardwareDialog({ open, health, onClose }: HardwareDialogProps) {
             </span>
             <span className="flex items-center gap-1.5 font-medium tabular-nums">
               <span className="inline-flex items-center gap-0.5">
-                <ArrowDown className="size-3 text-emerald-700 dark:text-emerald-300" />
+                <ArrowDown className="size-3 text-(--net-down)" strokeWidth={2.5} />
                 {formatRate(health.network_rx_bytes_sec)}
               </span>
               <span className="text-muted-foreground">·</span>
               <span className="inline-flex items-center gap-0.5">
-                <ArrowUp className="size-3 text-muted-foreground" />
+                <ArrowUp className="size-3 text-(--net-up)" strokeWidth={2.5} />
                 {formatRate(health.network_tx_bytes_sec)}
               </span>
             </span>

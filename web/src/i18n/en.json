@@ -12,7 +12,6 @@
     "system": "Metrics & Cloud",
     "logs": "Logs",
     "settings": "Settings",
-    "more": "More",
     "groups": {
       "operate": "Operations",
       "infra": "Infrastructure",

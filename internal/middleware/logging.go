@@ -2,7 +2,9 @@ package middleware
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -55,8 +57,11 @@ func RequestLogger(next http.Handler) http.Handler {
 
 		next.ServeHTTP(ww, r)
 
+		clientCanceled := errors.Is(r.Context().Err(), context.Canceled)
 		status := ww.Status()
-		if status == 0 {
+		if clientCanceled && (status == 0 || status >= 500) {
+			status = 499
+		} else if status == 0 {
 			status = http.StatusOK
 		}
 
@@ -83,7 +88,7 @@ func RequestLogger(next http.Handler) http.Handler {
 			attrs = append(attrs, "via", "tunnel", "tunnel_id", tunnelID)
 		}
 
-		if status >= 400 {
+		if status >= 400 && status != 499 {
 			respBytes := respBuf.buf.Bytes()
 			errReason := extractErrorReason(respBytes, status)
 			attrs = append(attrs, "error", errReason)
@@ -99,6 +104,8 @@ func RequestLogger(next http.Handler) http.Handler {
 		}
 
 		switch {
+		case status == 499:
+			slog.Debug("http request canceled by client", attrs...)
 		case status >= 500:
 			slog.Error("http request", attrs...)
 		case status >= 400:

@@ -1,6 +1,5 @@
 import * as React from "react"
 import {
-  ChevronRight,
   ChevronsUpDown,
   Cpu,
   FileText,
@@ -10,7 +9,7 @@ import {
   Loader2,
   LogOut,
   MapPin,
-  MoreHorizontal,
+  Menu,
   Router,
   Settings,
   SlidersHorizontal,
@@ -19,6 +18,13 @@ import {
 } from "lucide-react"
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from "@/components/ui/drawer"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -45,8 +51,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useAuth } from "@/features/auth/auth-context"
+import {
+  getSettingsNavGroups,
+  type SettingsNavGroup,
+} from "@/features/settings/settings-nav"
 import { useI18n } from "@/i18n"
-import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { RouteErrorBoundary } from "@/shared/components/app-error-boundary"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { TopControls } from "@/shared/components/top-controls"
@@ -76,7 +85,7 @@ export function AppShell() {
   const navigate = useNavigate()
   const [pendingPairings, setPendingPairings] = React.useState(0)
   const [userMenuOpen, setUserMenuOpen] = React.useState(false)
-  const [moreOpen, setMoreOpen] = React.useState(false)
+  const [drawerOpen, setDrawerOpen] = React.useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false)
   const [loggingOut, setLoggingOut] = React.useState(false)
   const [nodeVersion, setNodeVersion] = React.useState<{
@@ -190,7 +199,12 @@ export function AppShell() {
   const mobilePrimary: NavItem[] = [
     ...(canViewOverview ? [{ to: "/", label: t.nav.overview, icon: LayoutGrid, end: true }] : []),
     ...(canReadDevices ? [{ to: "/operations", label: t.nav.operations, icon: SlidersHorizontal }] : []),
-    ...(canReadAutomations ? [{ to: "/automations", label: t.nav.automations, icon: Zap }] : []),
+    ...(canReadAutomations
+      ? [
+          { to: "/automations", label: t.nav.automations, icon: Zap },
+          { to: "/scenes", label: t.nav.scenes, icon: Layers },
+        ]
+      : []),
     ...(canReadControllers
       ? [
           {
@@ -203,17 +217,38 @@ export function AppShell() {
       : []),
   ]
 
-  const mobileMore: NavItem[] = [
-    ...(canReadDevices ? [{ to: "/devices", label: t.nav.devices, icon: Cpu }] : []),
-    ...(canReadZones ? [{ to: "/zones", label: t.nav.zones, icon: MapPin }] : []),
-    ...(canReadSystem ? [{ to: "/logs/system", label: t.system.logs.system, icon: FileText }] : []),
-    ...(canReadAutomations ? [{ to: "/logs/activity", label: t.system.logs.automation, icon: History }] : []),
-    { to: "/settings", label: t.nav.settings, icon: Settings },
-  ]
-
-  const isMoreActive = mobileMore.some((item) =>
-    isRouteActive(location.pathname, item.to)
+  const isDrawerRouteActive = ["/devices", "/zones", "/logs", "/settings"].some(
+    (prefix) => isRouteActive(location.pathname, prefix)
   )
+  const isProfileActive = isRouteActive(location.pathname, "/settings/profile")
+
+  const drawerGroups: SettingsNavGroup[] = [
+    {
+      key: "infra",
+      label: t.nav.groups.infra,
+      items: [
+        ...(canReadDevices ? [{ to: "/devices", label: t.nav.devices, icon: Cpu }] : []),
+        ...(canReadZones ? [{ to: "/zones", label: t.nav.zones, icon: MapPin }] : []),
+      ],
+    },
+    {
+      key: "logs",
+      label: t.nav.logs,
+      items: [
+        ...(canReadSystem
+          ? [{ to: "/logs/system", label: t.system.logs.system, icon: FileText }]
+          : []),
+        ...(canReadAutomations
+          ? [{ to: "/logs/activity", label: t.system.logs.automation, icon: History }]
+          : []),
+      ],
+    },
+    ...getSettingsNavGroups(perms, t, { includeProfile: false }),
+  ].filter((group) => group.items.length > 0)
+
+  const avatarInitial = (user?.display_name || user?.username || "U")
+    .slice(0, 1)
+    .toUpperCase()
 
   return (
     <TooltipProvider>
@@ -383,6 +418,21 @@ export function AppShell() {
             <div className="flex h-14 items-center justify-between px-4 md:px-6">
               <div className="flex items-center gap-2">
                 <SidebarTrigger className="hidden md:inline-flex" />
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  aria-label="Menu"
+                  className={`relative inline-flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted md:hidden ${
+                    drawerOpen || isDrawerRouteActive
+                      ? "text-primary dark:text-emerald-400"
+                      : "text-foreground"
+                  }`}
+                >
+                  <Menu className="size-5" />
+                  {isDrawerRouteActive && !drawerOpen && (
+                    <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary dark:bg-emerald-400" />
+                  )}
+                </button>
                 <div className="flex items-center gap-2 md:hidden">
                   <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
                     <img src={withBasePath("/pwa-192x192.png")} alt="" className="size-4 object-contain" />
@@ -406,7 +456,7 @@ export function AppShell() {
           </header>
 
           <main className="min-h-0 flex-1 overflow-y-auto pt-[calc(3.5rem+env(safe-area-inset-top))] md:pt-0">
-            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:py-6">
+            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6rem+var(--mobile-nav-safe-bottom))] md:px-6 md:py-6">
               <RouteErrorBoundary>
                 <React.Suspense
                   fallback={
@@ -422,10 +472,10 @@ export function AppShell() {
           </main>
         </SidebarInset>
 
-        {/* Mobile Bottom Tab Bar (4 primary + More) */}
+        {/* Mobile Bottom Tab Bar */}
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+var(--mobile-nav-safe-bottom))] items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[var(--mobile-nav-safe-bottom)] md:hidden"
         >
           {mobilePrimary.map((item) => {
             const Icon = item.icon
@@ -435,7 +485,7 @@ export function AppShell() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
+                  `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-1 text-[10px] leading-tight font-medium transition-colors ${
                     isActive ? "text-primary dark:text-emerald-400" : "text-muted-foreground"
                   }`
                 }
@@ -448,62 +498,107 @@ export function AppShell() {
                     </span>
                   )}
                 </div>
-                <span className="truncate">{item.label}</span>
+                <span className="max-w-full truncate">{item.label}</span>
               </NavLink>
             )
           })}
-
-          <button
-            type="button"
-            onClick={() => setMoreOpen(true)}
-            className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-              isMoreActive ? "text-primary dark:text-emerald-400" : "text-muted-foreground"
-            }`}
-          >
-            <MoreHorizontal className="size-5" />
-            <span className="truncate">{t.nav.more}</span>
-          </button>
         </nav>
 
-        {/* Mobile "More" Hub Drawer */}
-        <ResponsiveSheet
-          open={moreOpen}
-          onClose={() => setMoreOpen(false)}
-          title={t.nav.more}
-          size="sm"
+        {/* Mobile Left Drawer */}
+        <Drawer
+          direction="left"
+          open={drawerOpen}
+          repositionInputs={false}
+          onOpenChange={setDrawerOpen}
         >
-          <div className="divide-y">
-            {mobileMore.map((item) => {
-              const Icon = item.icon
-              const active = isRouteActive(location.pathname, item.to)
-              return (
-                <button
-                  key={item.to}
-                  type="button"
-                  onClick={() => {
-                    setMoreOpen(false)
-                    navigate(item.to)
-                  }}
-                  className={`flex w-full items-center justify-between py-3.5 text-left text-sm font-medium ${
-                    active ? "text-primary dark:text-emerald-400" : "text-foreground"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <Icon className="size-5 text-muted-foreground" />
-                    <span>{item.label}</span>
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </button>
-              )
-            })}
-          </div>
-          {nodeVersion && (
-            <div className="mt-3 border-t pt-3 text-xs text-muted-foreground tabular-nums">
-              {t.appName} {nodeVersion.version}
-              {nodeVersion.commit ? ` (${nodeVersion.commit})` : ""}
+          <DrawerContent className="gap-0 bg-sidebar p-0 text-sidebar-foreground data-[vaul-drawer-direction=left]:w-[82vw] data-[vaul-drawer-direction=left]:max-w-xs data-[vaul-drawer-direction=left]:rounded-none data-[vaul-drawer-direction=left]:sm:max-w-xs">
+            <DrawerTitle className="sr-only">{t.appName}</DrawerTitle>
+            <DrawerDescription className="sr-only">{t.nav.groups.system}</DrawerDescription>
+
+            <div className="shrink-0 border-b border-sidebar-border p-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    size="lg"
+                    isActive={isProfileActive}
+                    onClick={() => {
+                      setDrawerOpen(false)
+                      navigate("/settings/profile")
+                    }}
+                    className="data-active:bg-primary/20 data-active:text-primary dark:data-active:bg-emerald-500/18 dark:data-active:text-emerald-400"
+                  >
+                    <Avatar>
+                      <AvatarFallback className="bg-primary/20 text-xs font-semibold text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+                        {avatarInitial}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+                      <span className="truncate font-semibold">
+                        {user?.display_name || user?.username || t.settings.tabs.account}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        @{user?.username ?? "-"} · {user?.role?.name ?? "-"}
+                      </span>
+                    </div>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
             </div>
-          )}
-        </ResponsiveSheet>
+
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {drawerGroups.map((group) => (
+                <SidebarGroup key={group.key}>
+                  <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      {group.items.map((item) => {
+                        const Icon = item.icon
+                        const active = isRouteActive(location.pathname, item.to)
+                        return (
+                          <SidebarMenuItem key={item.to}>
+                            <SidebarMenuButton
+                              isActive={active}
+                              onClick={() => {
+                                setDrawerOpen(false)
+                                navigate(item.to)
+                              }}
+                              className="h-9 data-active:bg-primary/20 data-active:text-primary dark:data-active:bg-emerald-500/18 dark:data-active:text-emerald-400"
+                            >
+                              <Icon />
+                              <span>{item.label}</span>
+                            </SidebarMenuButton>
+                          </SidebarMenuItem>
+                        )
+                      })}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              ))}
+
+              {nodeVersion && (
+                <p className="px-4 py-2 text-xs text-muted-foreground tabular-nums">
+                  {t.appName} {nodeVersion.version}
+                  {nodeVersion.commit ? ` (${nodeVersion.commit})` : ""}
+                </p>
+              )}
+            </div>
+
+            <div className="shrink-0 border-t border-sidebar-border p-2 pb-[calc(0.5rem+var(--mobile-nav-safe-bottom))]">
+              <Button
+                type="button"
+                variant="destructive"
+                className="w-full"
+                onClick={() => {
+                  setDrawerOpen(false)
+                  setLogoutConfirmOpen(true)
+                }}
+              >
+                <LogOut />
+                <span>{t.session.logout}</span>
+              </Button>
+            </div>
+          </DrawerContent>
+        </Drawer>
 
         <ConfirmSheet
           open={logoutConfirmOpen}

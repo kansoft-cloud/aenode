@@ -86,3 +86,13 @@ html[data-app-native="true"] code {
   user-select: text;
   -webkit-touch-callout: default;
 }
+
+:root {
+  --mobile-nav-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (display-mode: standalone) {
+  :root {
+    --mobile-nav-safe-bottom: calc(max(0.5rem, env(safe-area-inset-bottom, 0px)) + 0.25rem);
+  }
+}

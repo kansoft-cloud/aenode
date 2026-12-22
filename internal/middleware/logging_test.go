@@ -2,11 +2,13 @@ package middleware
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kansoft-cloud/aenode/internal/logger"
 )
@@ -150,4 +152,61 @@ func TestRequestLoggerMiddleware_LevelsAndErrorExtraction(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRequestLoggerMiddleware_ClientCanceled(t *testing.T) {
+	t.Run("client canceled logs DEBUG with status 499", func(t *testing.T) {
+		var consoleBuf, fileBuf bytes.Buffer
+		handler := logger.NewDualHandler(&consoleBuf, &fileBuf, slog.LevelDebug)
+		slog.SetDefault(slog.New(handler))
+
+		ctx, cancel := context.WithCancel(context.Background())
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/overview", nil).WithContext(ctx)
+		rr := httptest.NewRecorder()
+
+		testHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cancel()
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"success":false,"error":{"code":"overview_query_failed","message":"context canceled"}}`))
+		})
+
+		RequestLogger(testHandler).ServeHTTP(rr, req)
+
+		fileOut := fileBuf.String()
+		if !strings.Contains(fileOut, "DEBUG") {
+			t.Errorf("expected DEBUG level in file log, got: %s", fileOut)
+		}
+		if !strings.Contains(fileOut, "status=499") {
+			t.Errorf("expected status=499 in file log, got: %s", fileOut)
+		}
+		if strings.Contains(fileOut, "ERROR") || strings.Contains(fileOut, "WARN") {
+			t.Errorf("did not expect ERROR or WARN level, got: %s", fileOut)
+		}
+	})
+
+	t.Run("deadline exceeded still logs ERROR with status 500", func(t *testing.T) {
+		var consoleBuf, fileBuf bytes.Buffer
+		handler := logger.NewDualHandler(&consoleBuf, &fileBuf, slog.LevelDebug)
+		slog.SetDefault(slog.New(handler))
+
+		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+		defer cancel()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/overview", nil).WithContext(ctx)
+		rr := httptest.NewRecorder()
+
+		testHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"success":false,"error":{"code":"overview_query_failed","message":"context deadline exceeded"}}`))
+		})
+
+		RequestLogger(testHandler).ServeHTTP(rr, req)
+
+		fileOut := fileBuf.String()
+		if !strings.Contains(fileOut, "ERROR") {
+			t.Errorf("expected ERROR level in file log, got: %s", fileOut)
+		}
+		if !strings.Contains(fileOut, "status=500") {
+			t.Errorf("expected status=500 in file log, got: %s", fileOut)
+		}
+	})
 }

@@ -228,7 +228,7 @@ export function AppShell() {
                 >
                   <NavLink to="/">
                     <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
-                      <Cpu className="size-4" />
+                      <img src={withBasePath("/pwa-192x192.png")} alt="" className="size-5 object-contain" />
                     </div>
                     <div className="grid min-w-0 flex-1 text-left leading-tight">
                       <span className="truncate font-semibold">{t.appName}</span>
@@ -382,7 +382,7 @@ export function AppShell() {
               <SidebarTrigger className="hidden md:inline-flex" />
               <div className="flex items-center gap-2 md:hidden">
                 <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
-                  <Cpu className="size-4" />
+                  <img src={withBasePath("/pwa-192x192.png")} alt="" className="size-4 object-contain" />
                 </div>
                 <div className="grid min-w-0 leading-tight">
                   <span className="truncate text-sm font-semibold">{t.appName}</span>

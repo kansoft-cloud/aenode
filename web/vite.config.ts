@@ -40,6 +40,39 @@ export default defineConfig(({ mode }) => {
         "@": resolve(import.meta.dirname, "./src"),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return
+            if (
+              id.includes("/react/") ||
+              id.includes("/react-dom/") ||
+              id.includes("/react-router/")
+            ) {
+              return "react-vendor"
+            }
+            if (
+              id.includes("/@base-ui/") ||
+              id.includes("/radix-ui/") ||
+              id.includes("/@radix-ui/") ||
+              id.includes("/lucide-react/") ||
+              id.includes("/vaul/") ||
+              id.includes("/sonner/")
+            ) {
+              return "ui-vendor"
+            }
+            if (
+              id.includes("/@dnd-kit/") ||
+              id.includes("/react-day-picker/") ||
+              id.includes("/date-fns/")
+            ) {
+              return "dnd-vendor"
+            }
+          },
+        },
+      },
+    },
     server: {
       proxy: {
         "/api": {

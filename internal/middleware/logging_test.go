@@ -41,6 +41,22 @@ func TestRequestLoggerMiddleware_LevelsAndErrorExtraction(t *testing.T) {
 			expectSkip:    true,
 		},
 		{
+			name:          "static asset 200 is skipped",
+			method:        http.MethodGet,
+			path:          "/assets/app.js",
+			handlerStatus: http.StatusOK,
+			handlerBody:   `console.log('ok')`,
+			expectSkip:    true,
+		},
+		{
+			name:          "static asset 404 is logged as WARN",
+			method:        http.MethodGet,
+			path:          "/assets/missing.js",
+			handlerStatus: http.StatusNotFound,
+			handlerBody:   `not found`,
+			expectLevel:   "WARN",
+		},
+		{
 			name:          "normal 200 is logged as INFO",
 			method:        http.MethodGet,
 			path:          "/api/v1/users",

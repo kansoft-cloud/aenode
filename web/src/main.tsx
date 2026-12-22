@@ -10,9 +10,15 @@ import { Toaster } from "@/components/ui/sonner"
 import { AuthProvider } from "@/features/auth/auth-context"
 import { I18nProvider } from "@/i18n"
 import { AppErrorBoundary } from "@/shared/components/app-error-boundary"
+import { withBasePath } from "@/shared/lib/base-path"
 
 if (import.meta.env.PROD) {
   initNativeFeel()
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register(withBasePath("/sw.js")).catch(() => {})
+    })
+  }
 }
 
 createRoot(document.getElementById("root")!).render(

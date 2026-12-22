@@ -424,7 +424,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 	})
 
-	r.NotFound(newSPAHandler(web.DistFS()))
+	r.NotFound(newSPAHandler(web.DistFS(), cfg.NodeName))
 
 	return r
 }

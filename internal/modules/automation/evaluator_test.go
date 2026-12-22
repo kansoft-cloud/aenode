@@ -5,107 +5,6 @@ import (
 	"time"
 )
 
-type mockStateReader struct {
-	states map[string]any
-}
-
-func (m *mockStateReader) Get(pointID string) (any, bool) {
-	val, ok := m.states[pointID]
-	return val, ok
-}
-
-func TestEvaluateTrigger(t *testing.T) {
-	tests := []struct {
-		name       string
-		trigger    Trigger
-		currentVal any
-		expected   bool
-	}{
-		{
-			name: "schedule trigger always returns true on trigger event",
-			trigger: Trigger{
-				Type: TriggerTypeSchedule,
-			},
-			currentVal: nil,
-			expected:   true,
-		},
-		{
-			name: "numeric gt satisfied",
-			trigger: Trigger{
-				Type:     TriggerTypeIOPointChange,
-				TargetID: "p1",
-				Operator: OpGt,
-				Value:    35.0,
-			},
-			currentVal: 36.5,
-			expected:   true,
-		},
-		{
-			name: "numeric gt not satisfied",
-			trigger: Trigger{
-				Type:     TriggerTypeIOPointChange,
-				TargetID: "p1",
-				Operator: OpGt,
-				Value:    35.0,
-			},
-			currentVal: 34.0,
-			expected:   false,
-		},
-		{
-			name: "boolean eq true",
-			trigger: Trigger{
-				Type:     TriggerTypeIOPointChange,
-				TargetID: "p2",
-				Operator: OpEq,
-				Value:    true,
-			},
-			currentVal: true,
-			expected:   true,
-		},
-		{
-			name: "boolean eq false from string 1/0",
-			trigger: Trigger{
-				Type:     TriggerTypeIOPointChange,
-				TargetID: "p2",
-				Operator: OpEq,
-				Value:    "1",
-			},
-			currentVal: true,
-			expected:   true,
-		},
-		{
-			name: "op changed always true",
-			trigger: Trigger{
-				Type:     TriggerTypeIOPointChange,
-				TargetID: "p3",
-				Operator: OpChanged,
-			},
-			currentVal: "anything",
-			expected:   true,
-		},
-		{
-			name: "numeric string parsing comparison",
-			trigger: Trigger{
-				Type:     TriggerTypeIOPointChange,
-				TargetID: "p4",
-				Operator: OpLte,
-				Value:    "100",
-			},
-			currentVal: 99.5,
-			expected:   true,
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			res := EvaluateTrigger(tc.trigger, tc.currentVal)
-			if res != tc.expected {
-				t.Errorf("expected %v, got %v", tc.expected, res)
-			}
-		})
-	}
-}
-
 func TestEvaluateCondition(t *testing.T) {
 	reader := &mockStateReader{
 		states: map[string]any{
@@ -376,4 +275,48 @@ func TestIsScheduleDue(t *testing.T) {
 			t.Errorf("expected once schedule to not be due after having already fired")
 		}
 	})
+
+	t.Run("cron without days behaves as one-shot using At", func(t *testing.T) {
+		spec := ScheduleSpec{
+			Mode: ScheduleModeCron,
+			Time: "06:30",
+			At:   "2026-10-15T06:30:00Z",
+		}
+		if !IsScheduleDue(spec, thursday0630, time.Time{}) {
+			t.Errorf("expected one-shot cron without days to be due at At")
+		}
+		if IsScheduleDue(spec, thursday0630, thursday0630.Add(-5*time.Second)) {
+			t.Errorf("expected one-shot cron without days not to fire twice")
+		}
+	})
+}
+
+func TestNextOccurrenceForTime_AndAutoDisable(t *testing.T) {
+	now := time.Date(2026, 10, 15, 9, 20, 0, 0, time.UTC)
+	laterToday := NextOccurrenceForTime("10:00", now)
+	if laterToday.Day() != 15 || laterToday.Hour() != 10 {
+		t.Fatalf("expected 10:00 today, got %v", laterToday)
+	}
+	tomorrow := NextOccurrenceForTime("08:00", now)
+	if tomorrow.Day() != 16 || tomorrow.Hour() != 8 {
+		t.Fatalf("expected 08:00 tomorrow, got %v", tomorrow)
+	}
+
+	auto := &Automation{
+		ID: "a1",
+		Triggers: []AutomationTrigger{
+			{
+				ID:   "t1",
+				Type: TriggerTypeSchedule,
+				Schedule: &ScheduleSpec{
+					Mode: ScheduleModeCron,
+					Time: "10:00",
+					At:   laterToday.Format(time.RFC3339),
+				},
+			},
+		},
+	}
+	if !shouldAutoDisableAutomationAfterOnce(auto, map[string]string{"0": now.Format(time.RFC3339)}) {
+		t.Fatalf("expected one-shot cron automation to auto-disable after firing")
+	}
 }

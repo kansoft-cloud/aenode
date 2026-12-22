@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,13 +30,13 @@ type StartupErrorStatus struct {
 }
 
 type StartupStatusSnapshot struct {
-	Active        bool                          `json:"active"`
-	TimeoutSec    int                           `json:"timeout_sec"`
-	RemainingSec  int                           `json:"remaining_sec"`
-	Deadline      string                        `json:"deadline,omitempty"`
-	WaitingRules  []WaitingItemStatus           `json:"waiting_rules"`
-	WaitingScenes []WaitingItemStatus           `json:"waiting_scenes"`
-	RuleErrors    map[string]StartupErrorStatus `json:"rule_errors,omitempty"`
+	Active             bool                          `json:"active"`
+	TimeoutSec         int                           `json:"timeout_sec"`
+	RemainingSec       int                           `json:"remaining_sec"`
+	Deadline           string                        `json:"deadline,omitempty"`
+	WaitingAutomations []WaitingItemStatus           `json:"waiting_automations"`
+	WaitingScenes      []WaitingItemStatus           `json:"waiting_scenes"`
+	AutomationErrors   map[string]StartupErrorStatus `json:"automation_errors,omitempty"`
 }
 
 type StartupGate struct {
@@ -48,14 +49,14 @@ type StartupGate struct {
 	deviceResolver   DeviceResolver
 	sceneRepo        SceneRepository
 
-	mu            sync.Mutex
-	notifyCh      chan struct{}
-	waitingRules  map[string]*WaitingItemStatus
-	waitingScenes map[string]*WaitingItemStatus
-	ruleErrors    map[string]StartupErrorStatus
-	subs          []eventbus.Subscription
-	stopOnce      sync.Once
-	stopCh        chan struct{}
+	mu                 sync.Mutex
+	notifyCh           chan struct{}
+	waitingAutomations map[string]*WaitingItemStatus
+	waitingScenes      map[string]*WaitingItemStatus
+	automationErrors   map[string]StartupErrorStatus
+	subs               []eventbus.Subscription
+	stopOnce           sync.Once
+	stopCh             chan struct{}
 }
 
 func NewStartupGate(
@@ -80,11 +81,11 @@ func NewStartupGate(
 		resolvePointCtrl: resolvePointCtrl,
 		deviceResolver:   devResolver,
 		sceneRepo:        sceneRepo,
-		notifyCh:         make(chan struct{}),
-		waitingRules:     make(map[string]*WaitingItemStatus),
-		waitingScenes:    make(map[string]*WaitingItemStatus),
-		ruleErrors:       make(map[string]StartupErrorStatus),
-		stopCh:           make(chan struct{}),
+		notifyCh:           make(chan struct{}),
+		waitingAutomations: make(map[string]*WaitingItemStatus),
+		waitingScenes:      make(map[string]*WaitingItemStatus),
+		automationErrors:   make(map[string]StartupErrorStatus),
+		stopCh:             make(chan struct{}),
 	}
 }
 
@@ -147,8 +148,8 @@ func (g *StartupGate) IsActive() bool {
 func (g *StartupGate) Status() StartupStatusSnapshot {
 	if g == nil {
 		return StartupStatusSnapshot{
-			WaitingRules:  []WaitingItemStatus{},
-			WaitingScenes: []WaitingItemStatus{},
+			WaitingAutomations: []WaitingItemStatus{},
+			WaitingScenes:      []WaitingItemStatus{},
 		}
 	}
 	g.mu.Lock()
@@ -164,11 +165,11 @@ func (g *StartupGate) Status() StartupStatusSnapshot {
 		}
 	}
 
-	rules := make([]WaitingItemStatus, 0, len(g.waitingRules))
-	for _, item := range g.waitingRules {
-		rules = append(rules, *item)
+	autos := make([]WaitingItemStatus, 0, len(g.waitingAutomations))
+	for _, item := range g.waitingAutomations {
+		autos = append(autos, *item)
 	}
-	sort.Slice(rules, func(i, j int) bool { return rules[i].ID < rules[j].ID })
+	sort.Slice(autos, func(i, j int) bool { return autos[i].ID < autos[j].ID })
 
 	scenes := make([]WaitingItemStatus, 0, len(g.waitingScenes))
 	for _, item := range g.waitingScenes {
@@ -176,21 +177,21 @@ func (g *StartupGate) Status() StartupStatusSnapshot {
 	}
 	sort.Slice(scenes, func(i, j int) bool { return scenes[i].ID < scenes[j].ID })
 
-	var ruleErrs map[string]StartupErrorStatus
-	if len(g.ruleErrors) > 0 {
-		ruleErrs = make(map[string]StartupErrorStatus, len(g.ruleErrors))
-		for k, v := range g.ruleErrors {
-			ruleErrs[k] = v
+	var autoErrs map[string]StartupErrorStatus
+	if len(g.automationErrors) > 0 {
+		autoErrs = make(map[string]StartupErrorStatus, len(g.automationErrors))
+		for k, v := range g.automationErrors {
+			autoErrs[k] = v
 		}
 	}
 
 	snap := StartupStatusSnapshot{
-		Active:        active,
-		TimeoutSec:    int(g.timeout.Seconds()),
-		RemainingSec:  rem,
-		WaitingRules:  rules,
-		WaitingScenes: scenes,
-		RuleErrors:    ruleErrs,
+		Active:             active,
+		TimeoutSec:         int(g.timeout.Seconds()),
+		RemainingSec:       rem,
+		WaitingAutomations: autos,
+		WaitingScenes:      scenes,
+		AutomationErrors:   autoErrs,
 	}
 	if !g.deadline.IsZero() {
 		snap.Deadline = g.deadline.Format(time.RFC3339)
@@ -205,24 +206,24 @@ func (g *StartupGate) emitStatus() {
 	g.bus.Publish("automation.startup_status", g.Status())
 }
 
-func (g *StartupGate) IsRuleWaiting(ruleID string) bool {
-	if g == nil || ruleID == "" {
+func (g *StartupGate) IsAutomationWaiting(automationID string) bool {
+	if g == nil || automationID == "" {
 		return false
 	}
 	g.mu.Lock()
-	_, ok := g.waitingRules[ruleID]
+	_, ok := g.waitingAutomations[automationID]
 	g.mu.Unlock()
 	return ok
 }
 
-func (g *StartupGate) ClearRuleError(ruleID string) {
-	if g == nil || ruleID == "" {
+func (g *StartupGate) ClearAutomationError(automationID string) {
+	if g == nil || automationID == "" {
 		return
 	}
 	g.mu.Lock()
-	_, existed := g.ruleErrors[ruleID]
+	_, existed := g.automationErrors[automationID]
 	if existed {
-		delete(g.ruleErrors, ruleID)
+		delete(g.automationErrors, automationID)
 	}
 	g.mu.Unlock()
 	if existed {
@@ -243,20 +244,47 @@ func (g *StartupGate) MissingControllers(controllerIDs []string) []string {
 	return missing
 }
 
-func (g *StartupGate) CollectRuleControllers(ctx context.Context, rule *Rule) []string {
-	if g == nil || rule == nil {
+func (g *StartupGate) CollectAutomationControllers(ctx context.Context, auto *Automation) []string {
+	if g == nil || auto == nil {
 		return nil
 	}
 	seenCtrls := make(map[string]struct{})
 	visitedScenes := make(map[string]struct{})
 
-	for _, cond := range rule.Conditions {
-		if pid, _, err := ResolveConditionPoint(ctx, g.deviceResolver, cond); err == nil && pid != "" {
+	for _, trig := range auto.Triggers {
+		if pid, _, err := ResolveConditionPoint(ctx, g.deviceResolver, Condition{
+			Type:     trig.Type,
+			TargetID: trig.TargetID,
+			PointID:  trig.PointID,
+		}); err == nil && pid != "" {
 			g.addPointController(pid, seenCtrls)
 		}
 	}
-	g.collectActionControllers(ctx, rule.Actions, seenCtrls, visitedScenes)
+	g.collectStepControllers(ctx, auto.Steps, seenCtrls, visitedScenes)
 	return sortedKeys(seenCtrls)
+}
+
+func (g *StartupGate) collectStepControllers(
+	ctx context.Context,
+	steps []FlowStep,
+	seenCtrls map[string]struct{},
+	visitedScenes map[string]struct{},
+) {
+	for _, step := range steps {
+		if strings.EqualFold(step.Type, StepTypeIf) {
+			for _, br := range step.Branches {
+				for _, cond := range br.Conditions {
+					if pid, _, err := ResolveConditionPoint(ctx, g.deviceResolver, cond); err == nil && pid != "" {
+						g.addPointController(pid, seenCtrls)
+					}
+				}
+				g.collectStepControllers(ctx, br.Steps, seenCtrls, visitedScenes)
+			}
+			g.collectStepControllers(ctx, step.ElseSteps, seenCtrls, visitedScenes)
+			continue
+		}
+		g.collectActionControllers(ctx, []Action{step.ToAction()}, seenCtrls, visitedScenes)
+	}
 }
 
 func (g *StartupGate) CollectSceneControllers(ctx context.Context, scene *Scene) []string {
@@ -289,7 +317,7 @@ func (g *StartupGate) collectActionControllers(
 			} else if act.PointID != "" {
 				g.addPointController(act.PointID, seenCtrls)
 			}
-		case ActionTypeRunScene:
+		case ActionTypeRunScene, ActionTypeStopScene:
 			if g.sceneRepo != nil && act.TargetID != "" {
 				if _, seen := visitedScenes[act.TargetID]; !seen {
 					visitedScenes[act.TargetID] = struct{}{}
@@ -335,15 +363,15 @@ func (g *StartupGate) WaitForControllers(
 	for {
 		missing = g.MissingControllers(controllerIDs)
 		if len(missing) == 0 {
-			if kind == "rule" {
-				g.ClearRuleError(id)
+			if kind == "automation" {
+				g.ClearAutomationError(id)
 			}
 			return nil
 		}
 		if !time.Now().UTC().Before(g.deadline) {
 			err := fmt.Errorf("%w (%ds): %d controller(s) offline", ErrControllerStartupTimeout, int(g.timeout.Seconds()), len(missing))
-			if kind == "rule" {
-				g.recordRuleError(id, name, missing, err.Error())
+			if kind == "automation" {
+				g.recordAutomationError(id, name, missing, err.Error())
 			}
 			return err
 		}
@@ -360,14 +388,14 @@ func (g *StartupGate) WaitForControllers(
 		case <-timer.C:
 			missing = g.MissingControllers(controllerIDs)
 			if len(missing) == 0 {
-				if kind == "rule" {
-					g.ClearRuleError(id)
+				if kind == "automation" {
+					g.ClearAutomationError(id)
 				}
 				return nil
 			}
 			err := fmt.Errorf("%w (%ds): %d controller(s) offline", ErrControllerStartupTimeout, int(g.timeout.Seconds()), len(missing))
-			if kind == "rule" {
-				g.recordRuleError(id, name, missing, err.Error())
+			if kind == "automation" {
+				g.recordAutomationError(id, name, missing, err.Error())
 			}
 			return err
 		case <-ch:
@@ -386,8 +414,8 @@ func (g *StartupGate) setWaiting(kind, id, name string, controllerIDs []string) 
 	if kind == "scene" {
 		g.waitingScenes[id] = item
 	} else {
-		g.waitingRules[id] = item
-		delete(g.ruleErrors, id)
+		g.waitingAutomations[id] = item
+		delete(g.automationErrors, id)
 	}
 	g.mu.Unlock()
 	g.emitStatus()
@@ -398,15 +426,15 @@ func (g *StartupGate) clearWaiting(kind, id string) {
 	if kind == "scene" {
 		delete(g.waitingScenes, id)
 	} else {
-		delete(g.waitingRules, id)
+		delete(g.waitingAutomations, id)
 	}
 	g.mu.Unlock()
 	g.emitStatus()
 }
 
-func (g *StartupGate) recordRuleError(id, name string, controllerIDs []string, errMsg string) {
+func (g *StartupGate) recordAutomationError(id, name string, controllerIDs []string, errMsg string) {
 	g.mu.Lock()
-	g.ruleErrors[id] = StartupErrorStatus{
+	g.automationErrors[id] = StartupErrorStatus{
 		ID:            id,
 		Name:          name,
 		ControllerIDs: append([]string(nil), controllerIDs...),

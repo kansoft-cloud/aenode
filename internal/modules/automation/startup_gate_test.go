@@ -85,10 +85,10 @@ func (r *mockGateSceneRepo) SetRunningState(ctx context.Context, id string, isRu
 func (r *mockGateSceneRepo) ListRunningScenes(ctx context.Context) ([]*Scene, error) {
 	return nil, nil
 }
-func (r *mockGateSceneRepo) FindRulesReferencingScene(ctx context.Context, sceneID string) ([]string, error) {
+func (r *mockGateSceneRepo) FindAutomationsReferencingScene(ctx context.Context, sceneID string) ([]string, error) {
 	return nil, nil
 }
-func (r *mockGateSceneRepo) GetRuleSceneIDs(ctx context.Context, ruleID string) ([]string, error) {
+func (r *mockGateSceneRepo) GetAutomationSceneIDs(ctx context.Context, automationID string) ([]string, error) {
 	return nil, nil
 }
 
@@ -123,21 +123,21 @@ func TestStartupGate_ControllerBecomesReadyBeforeTimeout(t *testing.T) {
 	eng.Start(ctx)
 	defer eng.Stop()
 
-	rule := &Rule{
-		ID:        "rule-1",
-		Name:      "Pump Rule",
+	auto := &Automation{
+		ID:        "auto-1",
+		Name:      "Pump Automation",
 		IsEnabled: true,
-		Actions:   []Action{{Type: ActionTypeIOWrite, TargetID: "pt-1", Value: true}},
+		Steps:     []FlowStep{{ID: "s1", Type: ActionTypeIOWrite, TargetID: "pt-1", Value: true}},
 	}
-	eng.UpdateSnapshot([]*Rule{rule})
+	eng.UpdateSnapshot([]*Automation{auto})
 
-	if !eng.TriggerRule("rule-1") {
-		t.Fatal("failed to trigger rule")
+	if !eng.TriggerAutomation("auto-1") {
+		t.Fatal("failed to trigger automation")
 	}
 
 	time.Sleep(80 * time.Millisecond)
-	if !gate.IsRuleWaiting("rule-1") {
-		t.Fatal("expected rule-1 to be waiting for controller")
+	if !gate.IsAutomationWaiting("auto-1") {
+		t.Fatal("expected auto-1 to be waiting for controller")
 	}
 	if actHandler.ran.Load() != 0 {
 		t.Fatalf("expected action not to run before controller ready, ran=%d", actHandler.ran.Load())
@@ -182,33 +182,33 @@ func TestStartupGate_TimeoutRecordsErrorWithoutDisablingRule(t *testing.T) {
 	eng.SetStartupGate(gate)
 	eng.SetActivityRecorder(recorder)
 	var disabledCalled atomic.Bool
-	eng.SetDisableRuleCallback(func(_ string) { disabledCalled.Store(true) })
+	eng.SetDisableAutomationCallback(func(_ string) { disabledCalled.Store(true) })
 	eng.Start(ctx)
 	defer eng.Stop()
 
-	eng.UpdateSnapshot([]*Rule{{
-		ID:        "rule-timeout",
-		Name:      "Timeout Rule",
+	eng.UpdateSnapshot([]*Automation{{
+		ID:        "auto-timeout",
+		Name:      "Timeout Automation",
 		IsEnabled: true,
-		Actions:   []Action{{Type: ActionTypeIOWrite, TargetID: "pt-1", Value: true}},
+		Steps:     []FlowStep{{ID: "s1", Type: ActionTypeIOWrite, TargetID: "pt-1", Value: true}},
 	}})
 
-	eng.TriggerRule("rule-timeout")
+	eng.TriggerAutomation("auto-timeout")
 
 	time.Sleep(250 * time.Millisecond)
 	if actHandler.ran.Load() != 0 {
 		t.Fatalf("expected 0 executions on timeout, got %d", actHandler.ran.Load())
 	}
 	if disabledCalled.Load() {
-		t.Fatal("expected rule not to be disabled on startup timeout")
+		t.Fatal("expected automation not to be disabled on startup timeout")
 	}
 	logs := recorder.List()
 	if len(logs) == 0 || logs[0].Status != activitylog.StatusFailed {
 		t.Fatalf("expected failed activity log on timeout, got %+v", logs)
 	}
 	status := gate.Status()
-	if _, ok := status.RuleErrors["rule-timeout"]; !ok {
-		t.Fatalf("expected rule_errors to contain rule-timeout, got %+v", status.RuleErrors)
+	if _, ok := status.AutomationErrors["auto-timeout"]; !ok {
+		t.Fatalf("expected automation_errors to contain auto-timeout, got %+v", status.AutomationErrors)
 	}
 }
 

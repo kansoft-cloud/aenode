@@ -33,20 +33,21 @@ import { CardGridSkeleton } from "@/shared/components/skeletons"
 import { useCursorList } from "@/shared/hooks/use-cursor-list"
 import { hasPermission } from "@/shared/lib/permissions"
 import {
-  deleteRule,
-  listRuleOrder,
-  listRules,
-  toggleRule,
-  triggerRule,
-  updateRuleOrder,
+  deleteAutomation,
+  listAutomationOrder,
+  listAutomations,
+  stopAutomation,
+  toggleAutomation,
+  triggerAutomation,
+  updateAutomationOrder,
 } from "../automations-api"
-import { useRuleLiveStates } from "../hooks/use-rule-live-states"
+import { useAutomationLiveStates } from "../hooks/use-automation-live-states"
 import { useStartupStatus } from "../hooks/use-startup-status"
-import type { RuleItem } from "../types"
-import { RuleCard } from "./rule-card"
+import type { AutomationItem } from "../types"
+import { AutomationCard } from "./automation-card"
 import { StartupCheckBanner } from "./startup-check-banner"
 
-function SortableRuleCard({ rule }: { rule: RuleItem }) {
+function SortableAutomationCard({ automation }: { automation: AutomationItem }) {
   const {
     attributes,
     listeners,
@@ -54,7 +55,7 @@ function SortableRuleCard({ rule }: { rule: RuleItem }) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: rule.id })
+  } = useSortable({ id: automation.id })
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -63,12 +64,12 @@ function SortableRuleCard({ rule }: { rule: RuleItem }) {
 
   return (
     <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
-      <RuleCard rule={rule} reorderMode isDragging={isDragging} />
+      <AutomationCard automation={automation} reorderMode isDragging={isDragging} />
     </div>
   )
 }
 
-export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) {
+export function AutomationsTab({ showAddButton = true }: { showAddButton?: boolean }) {
   const { t, tError } = useI18n()
   const { user } = useAuth()
   const perms = user?.role?.permissions
@@ -76,15 +77,16 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
   const canManage = hasPermission(perms, "automation", "manage")
   const navigate = useNavigate()
   const [search, setSearch] = React.useState("")
-  const [deleteTarget, setDeleteTarget] = React.useState<RuleItem | null>(null)
-  const [triggerTarget, setTriggerTarget] = React.useState<RuleItem | null>(null)
+  const [deleteTarget, setDeleteTarget] = React.useState<AutomationItem | null>(null)
+  const [triggerTarget, setTriggerTarget] = React.useState<AutomationItem | null>(null)
   const [togglingIds, setTogglingIds] = React.useState<Set<string>>(() => new Set())
   const [isReordering, setIsReordering] = React.useState(false)
   const [loadingReorder, setLoadingReorder] = React.useState(false)
   const [savingReorder, setSavingReorder] = React.useState(false)
-  const [reorderItems, setReorderItems] = React.useState<RuleItem[]>([])
+  const [reorderItems, setReorderItems] = React.useState<AutomationItem[]>([])
   const [activeDragId, setActiveDragId] = React.useState<string | null>(null)
-  const { status: startupStatus, remainingSec, waitingRuleIds, ruleErrors } = useStartupStatus()
+  const { status: startupStatus, remainingSec, waitingAutomationIds, automationErrors } =
+    useStartupStatus()
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -92,7 +94,7 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
   )
 
   const {
-    items: rules,
+    items: automations,
     setItems,
     loading,
     loadingMore,
@@ -100,23 +102,14 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
     error,
     loadMore,
     reload,
-  } = useCursorList((cursor, signal) => listRules(cursor, undefined, signal), [])
+  } = useCursorList((cursor, signal) => listAutomations(cursor, undefined, signal), [])
 
-  const initialMetByRule = React.useMemo(() => {
-    const map: Record<string, boolean[] | undefined> = {}
-    for (const r of rules) {
-      if (r.is_enabled && r.live_state?.conditions_met) {
-        map[r.id] = r.live_state.conditions_met
-      }
-    }
-    return map
-  }, [rules])
-  const { getRuleLive, sceneStates } = useRuleLiveStates(undefined, initialMetByRule)
+  const { getAutomationLive } = useAutomationLiveStates()
 
   const handleEnterReorder = async () => {
     setLoadingReorder(true)
     try {
-      const items = await listRuleOrder()
+      const items = await listAutomationOrder()
       setReorderItems(items)
       setIsReordering(true)
     } catch (err) {
@@ -146,7 +139,7 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
   const handleSaveReorder = async () => {
     setSavingReorder(true)
     try {
-      await updateRuleOrder(reorderItems.map((r) => r.id))
+      await updateAutomationOrder(reorderItems.map((r) => r.id))
       setIsReordering(false)
       setReorderItems([])
       await reload({ silent: true })
@@ -157,20 +150,20 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
     }
   }
 
-  const activeDragRule = React.useMemo(
+  const activeDragItem = React.useMemo(
     () => (activeDragId ? reorderItems.find((r) => r.id === activeDragId) ?? null : null),
     [activeDragId, reorderItems]
   )
 
   const handleToggle = React.useCallback(
-    async (item: RuleItem, isEnabled: boolean) => {
+    async (item: AutomationItem, isEnabled: boolean) => {
       if (togglingIds.has(item.id)) return
       setTogglingIds((prev) => new Set(prev).add(item.id))
       setItems((prev) =>
         prev.map((r) => (r.id === item.id ? { ...r, is_enabled: isEnabled } : r))
       )
       try {
-        const updated = await toggleRule(item.id, isEnabled)
+        const updated = await toggleAutomation(item.id, isEnabled)
         setItems((prev) => prev.map((r) => (r.id === item.id ? updated : r)))
       } catch (err) {
         setItems((prev) =>
@@ -190,11 +183,23 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
     [setItems, tError, togglingIds]
   )
 
-  const filteredRules = React.useMemo(() => {
+  const handleStop = React.useCallback(
+    async (item: AutomationItem) => {
+      try {
+        await stopAutomation(item.id)
+        toast.success(t.automations.workflows.stopSuccess.replace("{{name}}", item.name))
+      } catch (err) {
+        toast.error(tError(err))
+      }
+    },
+    [t.automations.workflows.stopSuccess, tError]
+  )
+
+  const filteredAutomations = React.useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return rules
-    return rules.filter((r) => r.name.toLowerCase().includes(q))
-  }, [rules, search])
+    if (!q) return automations
+    return automations.filter((r) => r.name.toLowerCase().includes(q))
+  }, [automations, search])
 
   return (
     <div className="@container flex flex-col gap-4">
@@ -249,7 +254,7 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
                 type="button"
                 variant="outline"
                 aria-label={t.operations.manage.reorder}
-                disabled={loadingReorder || loading || rules.length === 0}
+                disabled={loadingReorder || loading || automations.length === 0}
                 onClick={() => void handleEnterReorder()}
                 className="max-@lg:size-8 max-@lg:px-0"
               >
@@ -265,7 +270,7 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
             {showAddButton && canManage && (
               <Button type="button" onClick={() => navigate("/automations/new")}>
                 <Plus data-icon="inline-start" />
-                <span>{t.automations.rules.add}</span>
+                <span>{t.automations.workflows.add}</span>
               </Button>
             )}
           </div>
@@ -276,8 +281,8 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
         reorderItems.length === 0 ? (
           <EmptyState
             icon={Zap}
-            title={t.automations.rules.empty}
-            description={t.automations.rules.emptyHint}
+            title={t.automations.workflows.empty}
+            description={t.automations.workflows.emptyHint}
           />
         ) : (
           <DndContext
@@ -292,15 +297,15 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
             >
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3">
                 {reorderItems.map((r) => (
-                  <SortableRuleCard key={r.id} rule={r} />
+                  <SortableAutomationCard key={r.id} automation={r} />
                 ))}
               </div>
             </SortableContext>
             {typeof document !== "undefined" &&
               createPortal(
                 <DragOverlay>
-                  {activeDragRule ? (
-                    <RuleCard rule={activeDragRule} reorderMode className="shadow-lg" />
+                  {activeDragItem ? (
+                    <AutomationCard automation={activeDragItem} reorderMode className="shadow-lg" />
                   ) : null}
                 </DragOverlay>,
                 document.body
@@ -309,11 +314,11 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
         )
       ) : loading ? (
         <CardGridSkeleton minWidth={280} count={6} />
-      ) : rules.length === 0 ? (
+      ) : automations.length === 0 ? (
         <EmptyState
           icon={Zap}
-          title={t.automations.rules.empty}
-          description={t.automations.rules.emptyHint}
+          title={t.automations.workflows.empty}
+          description={t.automations.workflows.emptyHint}
           action={
             error ? (
               <Button type="button" variant="outline" size="sm" onClick={() => void reload()}>
@@ -322,27 +327,28 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
             ) : undefined
           }
         />
-      ) : filteredRules.length === 0 ? (
+      ) : filteredAutomations.length === 0 ? (
         <EmptyState icon={Search} title={t.common.noSearchResults} />
       ) : (
         <>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3">
-            {filteredRules.map((r) => {
-              const live = r.is_enabled ? getRuleLive(r.id, r.live_state) : undefined
+            {filteredAutomations.map((r) => {
+              const live = r.is_enabled ? getAutomationLive(r.id, r.live_state) : undefined
               return (
-                <RuleCard
+                <AutomationCard
                   key={r.id}
-                  rule={r}
+                  automation={r}
                   toggling={togglingIds.has(r.id)}
-                  startupWaiting={waitingRuleIds.has(r.id)}
-                  startupError={ruleErrors[r.id]}
+                  startupWaiting={waitingAutomationIds.has(r.id)}
+                  startupError={automationErrors[r.id]}
                   liveState={live?.liveState}
-                  pulsingCondIndices={live?.pulsingIndices}
                   flashStatus={live?.flashStatus}
-                  sceneStates={r.is_enabled ? sceneStates : undefined}
                   onEdit={canManage ? (item) => navigate(`/automations/${item.id}`) : undefined}
-                  onToggle={canOperate ? (item, isEnabled) => void handleToggle(item, isEnabled) : undefined}
+                  onToggle={
+                    canOperate ? (item, isEnabled) => void handleToggle(item, isEnabled) : undefined
+                  }
                   onTrigger={canOperate ? setTriggerTarget : undefined}
+                  onStop={canOperate ? (item) => void handleStop(item) : undefined}
                   onDelete={canManage ? setDeleteTarget : undefined}
                 />
               )
@@ -364,10 +370,10 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
           if (!triggerTarget) return
           const target = triggerTarget
           setTriggerTarget(null)
-          void triggerRule(target.id)
+          void triggerAutomation(target.id)
             .then(() => {
               toast.success(
-                t.automations.rules.triggerSuccess.replace("{{name}}", target.name)
+                t.automations.workflows.triggerSuccess.replace("{{name}}", target.name)
               )
             })
             .catch((err) => {
@@ -375,10 +381,10 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
             })
         }}
         variant="default"
-        title={t.automations.rules.triggerConfirmTitle}
+        title={t.automations.workflows.triggerConfirmTitle}
         description={
           triggerTarget
-            ? t.automations.rules.triggerConfirmDesc.replace("{{name}}", triggerTarget.name)
+            ? t.automations.workflows.triggerConfirmDesc.replace("{{name}}", triggerTarget.name)
             : ""
         }
         confirmLabel={t.automations.rules.trigger}
@@ -390,7 +396,7 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
         onConfirm={() => {
           if (!deleteTarget) return
           const id = deleteTarget.id
-          void deleteRule(id)
+          void deleteAutomation(id)
             .then(() => {
               setDeleteTarget(null)
               setItems((prev) => prev.filter((r) => r.id !== id))
@@ -400,7 +406,7 @@ export function RulesTab({ showAddButton = true }: { showAddButton?: boolean }) 
             })
         }}
         title={t.common.delete}
-        description={t.automations.rules.deleteConfirm}
+        description={t.automations.workflows.deleteConfirm}
       />
     </div>
   )

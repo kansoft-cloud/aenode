@@ -236,10 +236,10 @@ func (r *SceneRunner) TriggerScene(ctx context.Context, scene *Scene, startStep 
 		}
 
 		childExec := ExecutionContext{
-			RuleID:      execCtx.RuleID,
-			TraceID:     execCtx.TraceID,
-			Depth:       execCtx.Depth + 1,
-			TriggeredAt: time.Now(),
+			AutomationID: execCtx.AutomationID,
+			TraceID:      execCtx.TraceID,
+			Depth:        execCtx.Depth + 1,
+			TriggeredAt:  time.Now(),
 		}
 
 		stepCtx, stepCancel := context.WithCancel(runCtx)

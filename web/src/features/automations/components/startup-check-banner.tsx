@@ -13,7 +13,7 @@ export function StartupCheckBanner({ status, remainingSec }: StartupCheckBannerP
   const { t } = useI18n()
 
   const waitingCount =
-    (status?.waiting_rules?.length ?? 0) + (status?.waiting_scenes?.length ?? 0)
+    (status?.waiting_automations?.length ?? 0) + (status?.waiting_scenes?.length ?? 0)
   if (!status?.active || waitingCount === 0 || remainingSec <= 0) {
     return null
   }

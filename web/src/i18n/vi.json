@@ -3,7 +3,7 @@
   "nav": {
     "overview": "Tổng quan",
     "operations": "Điều khiển",
-    "automations": "Tự động",
+    "automations": "Tự động hóa",
     "rules": "Quy tắc",
     "scenes": "Kịch bản",
     "devices": "Thiết bị",
@@ -239,14 +239,14 @@
     "kpis": {
       "controllers": "Bộ điều khiển",
       "devices": "Thiết bị",
-      "rules": "Quy tắc",
+      "rules": "Tự động hóa",
       "scenes": "Kịch bản",
       "active": "đang bật",
       "online": "trực tuyến"
     },
     "chart": {
       "title": "Vận hành 24h gần nhất",
-      "ruleRuns": "Chạy quy tắc",
+      "ruleRuns": "Chạy tự động hóa",
       "ioEvents": "Sự kiện IO",
       "empty": "Chưa có dữ liệu vận hành trong 24 giờ qua."
     },
@@ -384,9 +384,62 @@
   "automations": {
     "title": "Tự động hóa",
     "tabs": {
-      "rules": "Quy tắc",
+      "rules": "Tự động hóa",
       "scenes": "Kịch bản",
       "logs": "Nhật ký"
+    },
+    "workflows": {
+      "add": "Tạo tự động hóa",
+      "edit": "Sửa tự động hóa",
+      "empty": "Chưa có tự động hóa nào",
+      "emptyHint": "Tạo luồng tự động hóa dọc theo sự kiện thiết bị, điểm IO hoặc lịch chạy.",
+      "name": "Tên tự động hóa",
+      "mode": "Chế độ chạy chồng",
+      "modeSingle": "Đơn (bỏ qua khi đang chạy)",
+      "modeRestart": "Khởi động lại từ đầu",
+      "modeHint": "Single bỏ qua kích hoạt mới khi đang chạy; Restart hủy lần chạy cũ và chạy lại từ đầu.",
+      "triggers": "Kích hoạt",
+      "triggersHint": "Bất kỳ điều kiện kích hoạt nào xảy ra (HOẶC) sẽ khởi chạy luồng.",
+      "addTrigger": "Thêm kích hoạt",
+      "triggerDefaultName": "Kích hoạt {{n}}",
+      "triggerNamePlaceholder": "Tên kích hoạt",
+      "selectTrigger": "Chọn kích hoạt",
+      "triggerMissing": "Kích hoạt không còn tồn tại",
+      "selectTriggerType": "Chọn loại kích hoạt",
+      "emptyTriggers": "Chưa có kích hoạt nào. Thêm ít nhất 1 kích hoạt để lưu.",
+      "logicAnd": "VÀ",
+      "logicOr": "HOẶC",
+      "addConditionShort": "Điều kiện",
+      "steps": "Luồng xử lý",
+      "addStep": "Thêm bước",
+      "insertStep": "Chèn bước",
+      "addActionShort": "Hành động",
+      "emptySteps": "Chưa có hành động nào.",
+      "stop": "Dừng",
+      "stopSuccess": "Đã dừng \"{{name}}\"",
+      "triggerSuccess": "Đã kích hoạt \"{{name}}\"",
+      "triggerConfirmTitle": "Chạy thử tự động hóa?",
+      "triggerConfirmDesc": "Thực thi luồng \"{{name}}\" ngay lập tức?",
+      "deleteConfirm": "Xóa tự động hóa này?",
+      "continueOnError": "Tiếp tục khi lỗi",
+      "timeoutAction": "Khi hết giờ",
+      "timeoutStop": "Dừng luồng",
+      "timeoutContinue": "Tiếp tục bước sau",
+      "ifBranch": "NẾU",
+      "elseIfBranch": "NẾU KHÁC",
+      "elseBranch": "NGƯỢC LẠI",
+      "addElseIf": "Thêm NẾU KHÁC",
+      "addElse": "Thêm NGƯỢC LẠI",
+      "emptyConditions": "Chưa có điều kiện nào.",
+      "stepTypes": {
+        "device_control": "Điều khiển thiết bị",
+        "iopoint_write": "Ghi Điểm IO",
+        "run_scene": "Chạy kịch bản",
+        "stop_scene": "Dừng kịch bản",
+        "delay": "Chờ",
+        "wait_for_condition": "Chờ điều kiện",
+        "if": "Nếu / Thì"
+      }
     },
     "rules": {
       "add": "Tạo quy tắc",
@@ -412,7 +465,8 @@
         "device": "Thiết bị",
         "io_point": "Giá trị Điểm IO",
         "schedule": "Lịch chạy",
-        "time_range": "Khung giờ"
+        "time_range": "Khung giờ",
+        "trigger": "Kích hoạt bởi"
       },
       "conditionLogic": {
         "label": "Kết hợp điều kiện",

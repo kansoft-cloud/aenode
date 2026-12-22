@@ -303,8 +303,26 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			})
 		}
 
-		// Protected Automation Rules & Scenes API
+		// Protected Automations & Scenes API
 		if cfg.AutomationHandler != nil || cfg.SceneHandler != nil {
+			if cfg.AutomationHandler != nil {
+				api.Route("/automations", func(r chi.Router) {
+					r.Use(authMiddleware)
+					r.Use(auditMW)
+					r.With(middleware.RequirePermission("automation", "read")).Get("/", cfg.AutomationHandler.ListAutomations)
+					r.With(middleware.RequirePermission("automation", "read")).Get("/order", cfg.AutomationHandler.ListAutomationOrder)
+					r.With(middleware.RequirePermission("automation", "manage")).Put("/order", cfg.AutomationHandler.UpdateAutomationOrder)
+					r.With(middleware.RequirePermission("automation", "read")).Get("/{id}", cfg.AutomationHandler.GetAutomation)
+					r.With(middleware.RequirePermission("automation", "manage")).Post("/", cfg.AutomationHandler.CreateAutomation)
+					r.With(middleware.RequirePermission("automation", "manage")).Put("/{id}", cfg.AutomationHandler.UpdateAutomation)
+					r.With(middleware.RequirePermission("automation", "manage")).Patch("/{id}", cfg.AutomationHandler.UpdateAutomation)
+					r.With(middleware.RequirePermission("automation", "operate")).Patch("/{id}/toggle", cfg.AutomationHandler.ToggleAutomation)
+					r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/trigger", cfg.AutomationHandler.TriggerAutomation)
+					r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/stop", cfg.AutomationHandler.StopAutomation)
+					r.With(middleware.RequirePermission("automation", "manage")).Delete("/{id}", cfg.AutomationHandler.DeleteAutomation)
+				})
+			}
+
 			api.Route("/automation", func(autoRouter chi.Router) {
 				autoRouter.Use(authMiddleware)
 				autoRouter.Use(auditMW)
@@ -312,19 +330,6 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				if cfg.AutomationHandler != nil {
 					autoRouter.With(middleware.RequirePermission("automation", "read")).Get("/startup-status", cfg.AutomationHandler.GetStartupStatus)
 					autoRouter.With(middleware.RequirePermission("automation", "read")).Get("/server-time", cfg.AutomationHandler.GetServerTime)
-
-					autoRouter.Route("/rules", func(r chi.Router) {
-						r.With(middleware.RequirePermission("automation", "read")).Get("/", cfg.AutomationHandler.ListRules)
-						r.With(middleware.RequirePermission("automation", "read")).Get("/order", cfg.AutomationHandler.ListRuleOrder)
-						r.With(middleware.RequirePermission("automation", "manage")).Put("/order", cfg.AutomationHandler.UpdateRuleOrder)
-						r.With(middleware.RequirePermission("automation", "read")).Get("/{id}", cfg.AutomationHandler.GetRule)
-						r.With(middleware.RequirePermission("automation", "manage")).Post("/", cfg.AutomationHandler.CreateRule)
-						r.With(middleware.RequirePermission("automation", "manage")).Put("/{id}", cfg.AutomationHandler.UpdateRule)
-						r.With(middleware.RequirePermission("automation", "manage")).Patch("/{id}", cfg.AutomationHandler.UpdateRule)
-						r.With(middleware.RequirePermission("automation", "operate")).Patch("/{id}/toggle", cfg.AutomationHandler.ToggleRule)
-						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/trigger", cfg.AutomationHandler.TriggerRule)
-						r.With(middleware.RequirePermission("automation", "manage")).Delete("/{id}", cfg.AutomationHandler.DeleteRule)
-					})
 
 					autoRouter.Route("/logs", func(r chi.Router) {
 						r.With(middleware.RequirePermission("automation", "read")).Get("/", cfg.AutomationHandler.ListLogs)

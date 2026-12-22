@@ -10,351 +10,361 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/platform/eventbus"
 )
 
+type mockStateReader struct {
+	mu     sync.RWMutex
+	states map[string]any
+}
+
+func (m *mockStateReader) Get(pointID string) (any, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	v, ok := m.states[pointID]
+	return v, ok
+}
+
+func (m *mockStateReader) Set(pointID string, val any) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.states[pointID] = val
+}
+
 type mockActionHandler struct {
-	mu           sync.Mutex
-	executedList []Action
-	failType     string
+	mu       sync.Mutex
+	executed []Action
+	err      error
 }
 
-func (m *mockActionHandler) Type() string {
-	return ActionTypeIOWrite
-}
-
+func (m *mockActionHandler) Type() string { return ActionTypeIOWrite }
 func (m *mockActionHandler) Execute(ctx context.Context, action Action, execCtx ExecutionContext) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.executedList = append(m.executedList, action)
-	if m.failType == action.Type {
-		return errors.New("mock write failed")
-	}
-	return nil
+	m.executed = append(m.executed, action)
+	return m.err
 }
-
 func (m *mockActionHandler) getExecuted() []Action {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	copied := make([]Action, len(m.executedList))
-	copy(copied, m.executedList)
-	return copied
+	cp := make([]Action, len(m.executed))
+	copy(cp, m.executed)
+	return cp
 }
 
-func TestEngine_EdgeTriggerAndLevelReset(t *testing.T) {
-	reader := &mockStateReader{
-		states: map[string]any{},
+type failOnTargetHandler struct {
+	mu       sync.Mutex
+	executed []Action
+	failID   string
+}
+
+func (m *failOnTargetHandler) Type() string { return ActionTypeIOWrite }
+func (m *failOnTargetHandler) Execute(ctx context.Context, action Action, execCtx ExecutionContext) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.executed = append(m.executed, action)
+	if action.TargetID == m.failID {
+		return errors.New("simulated failure")
 	}
+	return nil
+}
+func (m *failOnTargetHandler) count() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.executed)
+}
+
+func TestEngine_EdgeTriggeredVsChanged(t *testing.T) {
+	reader := &mockStateReader{states: map[string]any{"temp": 20.0}}
 	actions := NewActionRegistry()
-	mockHandler := &mockActionHandler{}
-	actions.Register(mockHandler)
+	mockAct := &mockActionHandler{}
+	actions.Register(mockAct)
 
 	bus := eventbus.New()
-	eng := NewEngine(reader, actions, bus, EngineConfig{
-		MaxWorkers: 1,
-		QueueSize:  10,
-	})
-
+	engine := NewEngine(reader, actions, bus, EngineConfig{MaxWorkers: 1})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	eng.Start(ctx)
-	defer eng.Stop()
+	engine.Start(ctx)
+	defer engine.Stop()
 
-	rule := &Rule{
-		ID:        "rule-high-temp",
-		Name:      "Bật quạt khi nhiệt độ cao",
+	auto := &Automation{
+		ID:        "edge-auto",
+		Name:      "Edge Trigger",
 		IsEnabled: true,
-		Conditions: []Condition{
-			{
-				Type:     ConditionTypeIOPoint,
-				TargetID: "temp_sensor",
-				Operator: OpGt,
-				Value:    35.0,
-			},
+		Mode:      ConcurrencyModeSingle,
+		Triggers: []AutomationTrigger{
+			{ID: "t1", Type: TriggerTypeIOPoint, TargetID: "temp", Operator: OpGt, Value: 25.0},
 		},
-		Actions: []Action{
-			{
-				Type:     ActionTypeIOWrite,
-				TargetID: "fan_relay",
-				Value:    true,
-			},
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeIOWrite, TargetID: "fan", Value: true},
 		},
 	}
-	eng.UpdateSnapshot([]*Rule{rule})
+	engine.UpdateSnapshot([]*Automation{auto})
 
-	// 1. Initial event: temp = 34.0 (<= 35) -> Should NOT fire
-	eng.Enqueue(TriggerEvent{
-		PointID: "temp_sensor",
-		Value:   34.0,
-	})
-	time.Sleep(20 * time.Millisecond)
-	if len(mockHandler.getExecuted()) != 0 {
-		t.Fatalf("expected 0 actions, got %d", len(mockHandler.getExecuted()))
+	// 1. 26 > 25: rising edge -> fires once
+	bus.Publish("iopoint.state", map[string]any{"point_id": "temp", "value": 26.0})
+	time.Sleep(40 * time.Millisecond)
+	if got := len(mockAct.getExecuted()); got != 1 {
+		t.Fatalf("expected 1 fire on rising edge, got %d", got)
 	}
 
-	// 2. Rise: temp = 36.0 (> 35) -> Edge crossed -> Should fire once!
-	eng.Enqueue(TriggerEvent{
-		PointID: "temp_sensor",
-		Value:   36.0,
-	})
-	time.Sleep(20 * time.Millisecond)
-	if len(mockHandler.getExecuted()) != 1 {
-		t.Fatalf("expected 1 action after rising edge, got %d", len(mockHandler.getExecuted()))
+	// 2. 28 > 25: still true -> must NOT re-fire
+	bus.Publish("iopoint.state", map[string]any{"point_id": "temp", "value": 28.0})
+	time.Sleep(40 * time.Millisecond)
+	if got := len(mockAct.getExecuted()); got != 1 {
+		t.Fatalf("expected still 1 fire while staying above 25, got %d", got)
 	}
 
-	// 3. Stays high: temp = 37.0 (> 35) -> Already satisfied -> Should NOT fire again!
-	eng.Enqueue(TriggerEvent{
-		PointID: "temp_sensor",
-		Value:   37.0,
-	})
-	time.Sleep(20 * time.Millisecond)
-	if len(mockHandler.getExecuted()) != 1 {
-		t.Fatalf("expected still 1 action (edge trigger), got %d", len(mockHandler.getExecuted()))
-	}
-
-	// 4. Drop: temp = 33.0 (<= 35) -> Level reset -> Should NOT fire
-	eng.Enqueue(TriggerEvent{
-		PointID: "temp_sensor",
-		Value:   33.0,
-	})
-	time.Sleep(20 * time.Millisecond)
-	if len(mockHandler.getExecuted()) != 1 {
-		t.Fatalf("expected still 1 action on level drop, got %d", len(mockHandler.getExecuted()))
-	}
-
-	// 5. Rise again: temp = 38.0 (> 35) -> Edge crossed again -> Should fire 2nd time!
-	eng.Enqueue(TriggerEvent{
-		PointID: "temp_sensor",
-		Value:   38.0,
-	})
-	time.Sleep(20 * time.Millisecond)
-	if len(mockHandler.getExecuted()) != 2 {
-		t.Fatalf("expected 2 actions after 2nd edge crossing, got %d", len(mockHandler.getExecuted()))
-	}
-
-	// Check logs
-	logs := eng.Logs().Snapshot(10)
-	if len(logs) == 0 {
-		t.Errorf("expected logs to be recorded in in-memory ring buffer")
+	// 3. 20 <= 25: resets edge; then 27 > 25 -> fires again
+	bus.Publish("iopoint.state", map[string]any{"point_id": "temp", "value": 20.0})
+	time.Sleep(30 * time.Millisecond)
+	bus.Publish("iopoint.state", map[string]any{"point_id": "temp", "value": 27.0})
+	time.Sleep(40 * time.Millisecond)
+	if got := len(mockAct.getExecuted()); got != 2 {
+		t.Fatalf("expected 2 fires after reset and re-cross, got %d", got)
 	}
 }
 
-func TestEngine_Cooldown(t *testing.T) {
+func TestEngine_IfElseIfElse_Nested(t *testing.T) {
+	reader := &mockStateReader{states: map[string]any{"temp": 27.0}}
+	actions := NewActionRegistry()
+	mockAct := &mockActionHandler{}
+	actions.Register(mockAct)
+
+	engine := NewEngine(reader, actions, nil, EngineConfig{MaxWorkers: 1})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	engine.Start(ctx)
+	defer engine.Stop()
+
+	auto := &Automation{
+		ID:        "if-auto",
+		Name:      "Multi-stage Cooling",
+		IsEnabled: true,
+		Triggers: []AutomationTrigger{
+			{ID: "t1", Type: TriggerTypeIOPoint, TargetID: "temp", Operator: OpChanged},
+		},
+		Steps: []FlowStep{
+			{
+				ID:   "if-1",
+				Type: StepTypeIf,
+				Branches: []FlowBranch{
+					{
+						ID:             "b-high",
+						ConditionLogic: ConditionLogicAnd,
+						Conditions:     []Condition{{Type: ConditionTypeIOPoint, TargetID: "temp", Operator: OpGt, Value: 30.0}},
+						Steps:          []FlowStep{{ID: "s-high", Type: ActionTypeIOWrite, TargetID: "fan_high", Value: true}},
+					},
+					{
+						ID:             "b-med",
+						ConditionLogic: ConditionLogicAnd,
+						Conditions:     []Condition{{Type: ConditionTypeIOPoint, TargetID: "temp", Operator: OpGt, Value: 25.0}},
+						Steps:          []FlowStep{{ID: "s-med", Type: ActionTypeIOWrite, TargetID: "fan_med", Value: true}},
+					},
+				},
+				ElseSteps: []FlowStep{{ID: "s-off", Type: ActionTypeIOWrite, TargetID: "fan_off", Value: true}},
+			},
+		},
+	}
+	engine.UpdateSnapshot([]*Automation{auto})
+
+	// temp=27 -> matches ELSE IF (b-med)
+	engine.Enqueue(TriggerEvent{PointID: "temp", Value: 27.0})
+	time.Sleep(40 * time.Millisecond)
+
+	// temp=20 -> matches ELSE
+	reader.Set("temp", 20.0)
+	engine.Enqueue(TriggerEvent{PointID: "temp", Value: 20.0})
+	time.Sleep(40 * time.Millisecond)
+
+	exec := mockAct.getExecuted()
+	if len(exec) != 2 || exec[0].TargetID != "fan_med" || exec[1].TargetID != "fan_off" {
+		t.Fatalf("unexpected branch executions: %+v", exec)
+	}
+}
+
+func TestEngine_SingleVsRestartAndStop(t *testing.T) {
 	reader := &mockStateReader{states: map[string]any{}}
 	actions := NewActionRegistry()
-	mockHandler := &mockActionHandler{}
-	actions.Register(mockHandler)
+	mockAct := &mockActionHandler{}
+	actions.Register(mockAct)
+	actions.Register(NewDelayActionHandler())
 
-	eng := NewEngine(reader, actions, nil, EngineConfig{MaxWorkers: 1, QueueSize: 10})
+	engine := NewEngine(reader, actions, nil, EngineConfig{MaxWorkers: 2})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	eng.Start(ctx)
-	defer eng.Stop()
+	engine.Start(ctx)
+	defer engine.Stop()
 
-	rule := &Rule{
-		ID:          "rule-cooldown",
-		Name:        "Rule with Cooldown",
-		IsEnabled:   true,
-		CooldownSec: 2, // 2s cooldown
-		Conditions: []Condition{
-			{
-				Type:     ConditionTypeIOPoint,
-				TargetID: "button_1",
-				Operator: OpChanged,
-			},
-		},
-		Actions: []Action{
-			{Type: ActionTypeIOWrite, TargetID: "relay_1", Value: true},
+	autoSingle := &Automation{
+		ID:        "single-auto",
+		Name:      "Single",
+		IsEnabled: true,
+		Mode:      ConcurrencyModeSingle,
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeDelay, DurationSec: 0.3},
+			{ID: "s2", Type: ActionTypeIOWrite, TargetID: "out", Value: true},
 		},
 	}
-	eng.UpdateSnapshot([]*Rule{rule})
+	engine.UpdateSnapshot([]*Automation{autoSingle})
 
-	// 1st fire
-	eng.Enqueue(TriggerEvent{PointID: "button_1", Value: 1})
-	time.Sleep(20 * time.Millisecond)
-	if len(mockHandler.getExecuted()) != 1 {
-		t.Fatalf("expected 1 action, got %d", len(mockHandler.getExecuted()))
+	engine.TriggerAutomation("single-auto")
+	time.Sleep(30 * time.Millisecond)
+	engine.TriggerAutomation("single-auto") // should be skipped
+	time.Sleep(30 * time.Millisecond)
+
+	// Stop before delay finishes -> action s2 must NOT run
+	if !engine.StopAutomation("single-auto") {
+		t.Fatal("expected StopAutomation to return true while running")
 	}
-
-	// Reset level and immediately trigger again -> Should be blocked by cooldown
-	eng.ruleStates["rule-cooldown"].lastConditionMet = false
-	eng.Enqueue(TriggerEvent{PointID: "button_1", Value: 2})
-	time.Sleep(20 * time.Millisecond)
-	if len(mockHandler.getExecuted()) != 1 {
-		t.Fatalf("expected still 1 action due to cooldown, got %d", len(mockHandler.getExecuted()))
+	time.Sleep(50 * time.Millisecond)
+	if len(mockAct.getExecuted()) != 0 {
+		t.Fatalf("expected 0 executions after StopAutomation, got %d", len(mockAct.getExecuted()))
 	}
 }
 
-func TestEngine_LoopGuard(t *testing.T) {
+func TestEngine_ContinueOnError(t *testing.T) {
 	reader := &mockStateReader{states: map[string]any{}}
 	actions := NewActionRegistry()
-	mockHandler := &mockActionHandler{}
-	actions.Register(mockHandler)
+	failH := &failOnTargetHandler{failID: "bad"}
+	actions.Register(failH)
 
-	eng := NewEngine(reader, actions, nil, EngineConfig{MaxWorkers: 1, QueueSize: 10, MaxDepth: 5})
+	engine := NewEngine(reader, actions, nil, EngineConfig{MaxWorkers: 1})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	eng.Start(ctx)
-	defer eng.Stop()
+	engine.Start(ctx)
+	defer engine.Stop()
 
-	rule := &Rule{
-		ID:        "rule-loop",
-		Name:      "Loop Rule",
+	autoStop := &Automation{
+		ID:        "stop-err",
+		Name:      "Stop on Error",
 		IsEnabled: true,
-		Conditions: []Condition{
-			{
-				Type:     ConditionTypeIOPoint,
-				TargetID: "loop_point",
-				Operator: OpChanged,
-			},
-		},
-		Actions: []Action{
-			{Type: ActionTypeIOWrite, TargetID: "out", Value: true},
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeIOWrite, TargetID: "bad", Value: true, ContinueOnError: false},
+			{ID: "s2", Type: ActionTypeIOWrite, TargetID: "good", Value: true},
 		},
 	}
-	eng.UpdateSnapshot([]*Rule{rule})
+	autoCont := &Automation{
+		ID:        "cont-err",
+		Name:      "Continue on Error",
+		IsEnabled: true,
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeIOWrite, TargetID: "bad", Value: true, ContinueOnError: true},
+			{ID: "s2", Type: ActionTypeIOWrite, TargetID: "good", Value: true},
+		},
+	}
+	engine.UpdateSnapshot([]*Automation{autoStop, autoCont})
 
-	// Event with depth 5 >= maxDepth 5
-	eng.Enqueue(TriggerEvent{
-		PointID: "loop_point",
-		Value:   1,
-		Depth:   5,
-	})
-	time.Sleep(20 * time.Millisecond)
-
-	// Should not have executed action
-	if len(mockHandler.getExecuted()) != 0 {
-		t.Fatalf("expected 0 actions due to loop guard, got %d", len(mockHandler.getExecuted()))
+	engine.TriggerAutomation("stop-err")
+	time.Sleep(50 * time.Millisecond)
+	if failH.count() != 1 {
+		t.Fatalf("expected stop-err to stop after 1 step, got %d", failH.count())
 	}
 
-	// Check error log
-	logs := eng.Logs().Snapshot(5)
-	if len(logs) == 0 || logs[0].Status != "error" {
-		t.Errorf("expected error log for loop guard exceeded")
+	engine.TriggerAutomation("cont-err")
+	time.Sleep(50 * time.Millisecond)
+	if failH.count() != 3 {
+		t.Fatalf("expected cont-err to run both steps (total 3), got %d", failH.count())
 	}
 }
 
-func TestEngine_OrConditionEdgeTrackingAndOnceDisable(t *testing.T) {
-	reader := &mockStateReader{states: map[string]any{"temp": 40.0}}
+func TestEngine_TriggerConditionRouting(t *testing.T) {
+	reader := &mockStateReader{states: map[string]any{"temp": 34.0}}
 	actions := NewActionRegistry()
-	mockHandler := &mockActionHandler{}
-	actions.Register(mockHandler)
+	mockAct := &mockActionHandler{}
+	actions.Register(mockAct)
 
-	eng := NewEngine(reader, actions, nil, EngineConfig{MaxWorkers: 1})
-	disabledCh := make(chan string, 2)
-	eng.SetDisableRuleCallback(func(ruleID string) { disabledCh <- ruleID })
-
+	bus := eventbus.New()
+	engine := NewEngine(reader, actions, bus, EngineConfig{MaxWorkers: 1})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	eng.Start(ctx)
-	defer eng.Stop()
+	engine.Start(ctx)
+	defer engine.Stop()
 
-	futureAt := time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339)
-	orRule := &Rule{
-		ID:             "or-mixed-rule",
-		Name:           "OR Mixed",
-		IsEnabled:      true,
-		ConditionLogic: ConditionLogicOr,
-		Conditions: []Condition{
-			{Type: ConditionTypeSchedule, Value: ScheduleSpec{Mode: ScheduleModeOnce, At: futureAt}},
-			{Type: ConditionTypeIOPoint, TargetID: "temp", Operator: OpGt, Value: 35.0},
+	auto := &Automation{
+		ID:        "trig-cond-auto",
+		Name:      "Fan Hysteresis",
+		IsEnabled: true,
+		Triggers: []AutomationTrigger{
+			{ID: "t-hot", Name: "Hot", Type: TriggerTypeIOPoint, TargetID: "temp", Operator: OpGt, Value: 35.0},
+			{ID: "t-cool", Name: "Cool", Type: TriggerTypeIOPoint, TargetID: "temp", Operator: OpLt, Value: 33.0},
 		},
-		Actions: []Action{{Type: ActionTypeIOWrite, TargetID: "fan", Value: true}},
+		Steps: []FlowStep{
+			{
+				ID:   "if-1",
+				Type: StepTypeIf,
+				Branches: []FlowBranch{
+					{
+						ID:             "br-hot",
+						ConditionLogic: ConditionLogicAnd,
+						Conditions:     []Condition{{Type: ConditionTypeTrigger, TargetID: "t-hot"}},
+						Steps:          []FlowStep{{ID: "s-on", Type: ActionTypeIOWrite, TargetID: "fan", Value: true}},
+					},
+				},
+				ElseSteps: []FlowStep{{ID: "s-off", Type: ActionTypeIOWrite, TargetID: "fan", Value: false}},
+			},
+		},
 	}
-	eng.UpdateSnapshot([]*Rule{orRule})
+	engine.UpdateSnapshot([]*Automation{auto})
 
-	// Two consecutive IO events above 35 should fire only once (edge tracking)
-	eng.Enqueue(TriggerEvent{PointID: "temp", Value: 40.0, TraceID: "t1"})
-	eng.Enqueue(TriggerEvent{PointID: "temp", Value: 41.0, TraceID: "t2"})
+	// Trigger Hot (temp > 35)
+	bus.Publish("iopoint.state", map[string]any{"point_id": "temp", "value": 36.0})
 	time.Sleep(50 * time.Millisecond)
 
-	if got := len(mockHandler.getExecuted()); got != 1 {
-		t.Fatalf("expected 1 execution with edge tracking in OR rule, got %d", got)
-	}
-
-	// Firing the once schedule in mixed OR rule must NOT disable the whole rule
-	eng.Enqueue(TriggerEvent{RuleID: "or-mixed-rule", ScheduleIndices: []int{0}, TraceID: "t3"})
+	// Trigger Cool (temp < 33)
+	bus.Publish("iopoint.state", map[string]any{"point_id": "temp", "value": 31.0})
 	time.Sleep(50 * time.Millisecond)
 
-	select {
-	case id := <-disabledCh:
-		t.Fatalf("expected mixed OR rule not to be disabled, got disable for %s", id)
-	default:
-	}
+	// Manual run -> trigger condition is false -> executes else_steps (fan=false)
+	engine.TriggerAutomation("trig-cond-auto")
+	time.Sleep(50 * time.Millisecond)
 
-	// Firing all-once OR rule MUST disable the rule once all once conditions have fired
-	allOnceRule := &Rule{
-		ID:             "or-all-once",
-		Name:           "OR All Once",
-		IsEnabled:      true,
-		ConditionLogic: ConditionLogicOr,
-		Conditions: []Condition{
-			{Type: ConditionTypeSchedule, Value: ScheduleSpec{Mode: ScheduleModeOnce, At: futureAt}},
-		},
-		Actions: []Action{{Type: ActionTypeIOWrite, TargetID: "fan", Value: true}},
+	exec := mockAct.getExecuted()
+	if len(exec) != 3 {
+		t.Fatalf("expected 3 executed actions, got %d", len(exec))
 	}
-	eng.UpdateSnapshot([]*Rule{allOnceRule})
-	eng.Enqueue(TriggerEvent{RuleID: "or-all-once", ScheduleIndices: []int{0}, TraceID: "t4"})
-
-	select {
-	case id := <-disabledCh:
-		if id != "or-all-once" {
-			t.Fatalf("expected or-all-once disabled, got %s", id)
-		}
-	case <-time.After(500 * time.Millisecond):
-		t.Fatalf("expected all-once OR rule to be disabled")
+	if exec[0].Value != true || exec[1].Value != false || exec[2].Value != false {
+		t.Fatalf("unexpected action sequence: %+v", []any{exec[0].Value, exec[1].Value, exec[2].Value})
 	}
 }
 
-func TestEngine_BootReconciliationAndStartupSkip(t *testing.T) {
-	reader := &mockStateReader{states: map[string]any{}}
-	actions := NewActionRegistry()
-	eng := NewEngine(reader, actions, nil, EngineConfig{MaxWorkers: 1})
+func TestValidateFlowTriggerRefs_AndWaitRejection(t *testing.T) {
+	waitAct := Action{
+		Type:        ActionTypeWaitForCondition,
+		DurationSec: 10,
+		Conditions:  []Condition{{Type: ConditionTypeTrigger, TargetID: "t-1"}},
+	}
+	if err := ValidateAction(waitAct); !errors.Is(err, ErrTriggerConditionNotAllowedInWait) {
+		t.Fatalf("expected ErrTriggerConditionNotAllowedInWait, got %v", err)
+	}
 
-	pastAt := time.Date(2026, 12, 18, 7, 0, 0, 0, time.UTC).Format(time.RFC3339)
-	now := time.Date(2026, 12, 18, 8, 0, 0, 0, time.UTC)
-
-	ruleOnce := &Rule{
-		ID:             "boot-once",
-		Name:           "Boot Once",
-		IsEnabled:      true,
-		ConditionLogic: ConditionLogicAnd,
-		Conditions: []Condition{
-			{Type: ConditionTypeSchedule, Value: ScheduleSpec{Mode: ScheduleModeOnce, At: pastAt}},
+	triggers := []AutomationTrigger{{ID: "t-1", Name: "Trigger 1", Type: TriggerTypeIOPoint, TargetID: "p1", Operator: OpChanged}}
+	badSteps := []FlowStep{
+		{
+			ID:   "if-1",
+			Type: StepTypeIf,
+			Branches: []FlowBranch{
+				{
+					ID:         "br-1",
+					Conditions: []Condition{{Type: ConditionTypeTrigger, TargetID: "missing-id"}},
+				},
+			},
 		},
 	}
-	ruleInterval := &Rule{
-		ID:             "boot-interval",
-		Name:           "Boot Interval",
-		IsEnabled:      true,
-		ConditionLogic: ConditionLogicAnd,
-		Conditions: []Condition{
-			{Type: ConditionTypeSchedule, Value: ScheduleSpec{Mode: ScheduleModeInterval, IntervalSec: 60}},
+	if err := ValidateFlowTriggerRefs(triggers, badSteps); !errors.Is(err, ErrTriggerRefNotFound) {
+		t.Fatalf("expected ErrTriggerRefNotFound, got %v", err)
+	}
+
+	goodSteps := []FlowStep{
+		{
+			ID:   "if-1",
+			Type: StepTypeIf,
+			Branches: []FlowBranch{
+				{
+					ID:         "br-1",
+					Conditions: []Condition{{Type: ConditionTypeTrigger, TargetID: "t-1"}},
+				},
+			},
 		},
 	}
-	eng.UpdateSnapshot([]*Rule{ruleOnce, ruleInterval})
-
-	updated, toDisable := eng.ReconcileSchedulesOnBoot(now)
-	if len(toDisable) != 1 || toDisable[0] != "boot-once" {
-		t.Fatalf("expected boot-once to be disabled on boot, got %v", toDisable)
-	}
-	if updated["boot-interval"]["0"] == "" {
-		t.Fatalf("expected boot-interval anchor to be initialized on boot")
-	}
-
-	// StartupGate active with missing controller must skip scheduled event immediately
-	gate := NewStartupGate(30*time.Second, nil, func(string) bool { return false }, func(string) string { return "ctrl-1" }, nil, nil)
-	eng.SetStartupGate(gate)
-	ruleSchedCtrl := &Rule{
-		ID:             "sched-ctrl",
-		Name:           "Sched Ctrl",
-		IsEnabled:      true,
-		ConditionLogic: ConditionLogicAnd,
-		Conditions:     []Condition{{Type: ConditionTypeSchedule, Value: ScheduleSpec{Mode: ScheduleModeCron, Time: "08:00"}}},
-		Actions:        []Action{{Type: ActionTypeIOWrite, TargetID: "pt-1", Value: true}},
-	}
-	eng.UpdateSnapshot([]*Rule{ruleSchedCtrl})
-	eng.processRule(ruleSchedCtrl, TriggerEvent{RuleID: "sched-ctrl", ScheduleIndices: []int{0}})
-
-	logs := eng.Logs().Snapshot(5)
-	if len(logs) == 0 || logs[0].Status != "skipped" || logs[0].Reason != "controller_not_ready" {
-		t.Fatalf("expected controller_not_ready skip log, got %+v", logs)
+	if err := ValidateFlowTriggerRefs(triggers, goodSteps); err != nil {
+		t.Fatalf("expected valid trigger ref to pass, got %v", err)
 	}
 }

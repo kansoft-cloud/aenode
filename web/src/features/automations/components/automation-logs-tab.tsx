@@ -261,7 +261,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
               >
                 <CardContent className="flex flex-col gap-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 truncate text-sm font-medium">{log.rule_name}</span>
+                    <span className="min-w-0 truncate text-sm font-medium">{log.automation_name}</span>
                     <StatusBadge
                       tone={statusTone(log.status)}
                       label={renderStatusLabel(log.status)}
@@ -309,7 +309,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
                       <TableCell className="pl-4 text-xs text-muted-foreground tabular-nums">
                         {formatDateTimeShort(log.triggered_at, locale)}
                       </TableCell>
-                      <TableCell className="font-medium">{log.rule_name}</TableCell>
+                      <TableCell className="font-medium">{log.automation_name}</TableCell>
                       <TableCell className="max-w-md truncate text-muted-foreground">
                         {log.reason ? tErrorCode(log.reason, log.reason) : "—"}
                       </TableCell>
@@ -403,7 +403,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
             <DetailList>
               <DetailRow
                 label={t.system.logs.rule}
-                value={selected.rule_name}
+                value={selected.automation_name}
                 valueClassName="font-medium"
               />
               <DetailRow

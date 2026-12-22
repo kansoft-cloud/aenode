@@ -22,8 +22,8 @@ func TestRunMigrations_FreshDatabase(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
 		t.Fatalf("read user_version: %v", err)
 	}
-	if version != 6 {
-		t.Errorf("expected user_version 6, got %d", version)
+	if version != 7 {
+		t.Errorf("expected user_version 7, got %d", version)
 	}
 
 	// Verify trigger and cleanup on delete
@@ -64,20 +64,20 @@ func TestRunMigrations_FreshDatabase(t *testing.T) {
 		t.Fatalf("expected table scenes to exist, count=%d, err=%v", count, err)
 	}
 
-	// Verify rules table has conditions_json & actions_json and no longer has trigger_json or items_json
-	var restoredColCount int
-	if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('rules') WHERE name IN ('conditions_json', 'actions_json');").Scan(&restoredColCount); err != nil {
-		t.Fatalf("pragma_table_info rules restored failed: %v", err)
+	// Verify automations table has mode, triggers_json, steps_json, schedule_states_json
+	var autoColCount int
+	if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('automations') WHERE name IN ('mode', 'triggers_json', 'steps_json', 'schedule_states_json');").Scan(&autoColCount); err != nil {
+		t.Fatalf("pragma_table_info automations failed: %v", err)
 	}
-	if restoredColCount != 2 {
-		t.Errorf("expected conditions_json and actions_json on rules table, got %d", restoredColCount)
+	if autoColCount != 4 {
+		t.Errorf("expected 4 workflow columns on automations table, got %d", autoColCount)
 	}
-	var legacyColCount int
-	if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('rules') WHERE name IN ('trigger_json', 'items_json');").Scan(&legacyColCount); err != nil {
-		t.Fatalf("pragma_table_info rules legacy failed: %v", err)
+	var rulesTableCount int
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='rules';").Scan(&rulesTableCount); err != nil {
+		t.Fatalf("check rules table failed: %v", err)
 	}
-	if legacyColCount != 0 {
-		t.Errorf("expected trigger_json and items_json to be dropped, got %d", legacyColCount)
+	if rulesTableCount != 0 {
+		t.Errorf("expected rules table not to be created on fresh database, got %d", rulesTableCount)
 	}
 
 	// Verify devices table no longer has mode column
@@ -110,8 +110,8 @@ func TestRunMigrations_ExistingDatabase(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
 		t.Fatalf("read user_version: %v", err)
 	}
-	if version != 6 {
-		t.Errorf("expected user_version to remain 6, got %d", version)
+	if version != 7 {
+		t.Errorf("expected user_version to advance to 7, got %d", version)
 	}
 }
 

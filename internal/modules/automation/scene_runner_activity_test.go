@@ -60,7 +60,7 @@ func TestSceneRunner_PerStepActivityStatuses(t *testing.T) {
 		t.Fatalf("create scene failed: %v", err)
 	}
 
-	err := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{RuleID: "test"})
+	err := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{AutomationID: "test"})
 	if err == nil {
 		t.Fatalf("expected error from step 2")
 	}
@@ -188,7 +188,7 @@ func TestSceneRunner_SkipStep(t *testing.T) {
 
 	doneCh := make(chan error, 1)
 	go func() {
-		doneCh <- runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{RuleID: "test"})
+		doneCh <- runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{AutomationID: "test"})
 	}()
 
 	time.Sleep(50 * time.Millisecond)

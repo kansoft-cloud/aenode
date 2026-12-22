@@ -39,104 +39,133 @@ func (s *Service) SetStartupGate(g *StartupGate) {
 func (s *Service) GetStartupStatus() StartupStatusSnapshot {
 	if s.startupGate == nil {
 		return StartupStatusSnapshot{
-			WaitingRules:  []WaitingItemStatus{},
-			WaitingScenes: []WaitingItemStatus{},
+			WaitingAutomations: []WaitingItemStatus{},
+			WaitingScenes:      []WaitingItemStatus{},
 		}
 	}
 	return s.startupGate.Status()
 }
 
 func (s *Service) ReloadSnapshot(ctx context.Context) error {
-	rules, err := s.repo.ListEnabled(ctx)
+	autos, err := s.repo.ListEnabled(ctx)
 	if err != nil {
 		return err
 	}
 	if s.engine != nil {
-		s.engine.UpdateSnapshot(rules)
+		s.engine.UpdateSnapshot(autos)
 	}
 	return nil
 }
 
-func (s *Service) attachLiveState(ctx context.Context, rules ...*Rule) {
+func (s *Service) attachLiveState(autos ...*Automation) {
 	if s.engine == nil {
 		return
 	}
-	for _, r := range rules {
-		if r == nil {
+	for _, a := range autos {
+		if a == nil {
 			continue
 		}
-		r.LiveState = s.engine.EvaluateLiveState(ctx, r)
+		a.LiveState = s.engine.EvaluateLiveState(a)
 	}
 }
 
-func (s *Service) List(ctx context.Context) ([]*Rule, error) {
-	rules, err := s.repo.List(ctx)
+func (s *Service) List(ctx context.Context) ([]*Automation, error) {
+	autos, err := s.repo.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	s.attachLiveState(ctx, rules...)
-	return rules, nil
+	s.attachLiveState(autos...)
+	return autos, nil
 }
 
-func (s *Service) ListCursor(ctx context.Context, cursor string, limit int) ([]*Rule, response.CursorMeta, error) {
+func (s *Service) ListCursor(ctx context.Context, cursor string, limit int) ([]*Automation, response.CursorMeta, error) {
 	if limit <= 0 {
 		limit = response.DefaultCursorLimit
 	}
-	rules, err := s.repo.ListCursor(ctx, cursor, limit)
+	autos, err := s.repo.ListCursor(ctx, cursor, limit)
 	if err != nil {
 		return nil, response.CursorMeta{}, err
 	}
-	items, meta := response.SliceCursor(rules, limit, func(r *Rule) string {
-		return response.FormatOrderCursor(r.DisplayOrder, r.ID)
+	items, meta := response.SliceCursor(autos, limit, func(a *Automation) string {
+		return response.FormatOrderCursor(a.DisplayOrder, a.ID)
 	})
-	s.attachLiveState(ctx, items...)
+	s.attachLiveState(items...)
 	return items, meta, nil
 }
 
-func (s *Service) ListOrder(ctx context.Context) ([]*Rule, error) {
+func (s *Service) ListOrder(ctx context.Context) ([]*Automation, error) {
 	return s.repo.ListOrder(ctx)
 }
 
-func (s *Service) UpdateOrder(ctx context.Context, ruleIDs []string) error {
+func (s *Service) UpdateOrder(ctx context.Context, automationIDs []string) error {
 	now := time.Now().UTC().Format(time.RFC3339)
-	return s.repo.UpdateOrder(ctx, ruleIDs, now)
+	return s.repo.UpdateOrder(ctx, automationIDs, now)
 }
 
-func (s *Service) GetByID(ctx context.Context, id string) (*Rule, error) {
-	rule, err := s.repo.GetByID(ctx, id)
+func (s *Service) GetByID(ctx context.Context, id string) (*Automation, error) {
+	auto, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	s.attachLiveState(ctx, rule)
-	return rule, nil
+	s.attachLiveState(auto)
+	return auto, nil
 }
 
-func initIntervalAnchors(conditions []Condition, base map[string]string, now time.Time) map[string]string {
+func initIntervalAnchors(triggers []AutomationTrigger, base map[string]string, now time.Time) map[string]string {
 	out := make(map[string]string, len(base))
 	for k, v := range base {
 		out[k] = v
 	}
 	nowStr := now.UTC().Format(time.RFC3339)
-	for i, cond := range conditions {
-		if cond.Type != ConditionTypeSchedule {
+	for i, trig := range triggers {
+		if trig.Type != TriggerTypeSchedule {
 			continue
 		}
-		if spec, err := getConditionScheduleSpec(cond); err == nil && strings.ToLower(strings.TrimSpace(spec.Mode)) == ScheduleModeInterval {
+		if spec, err := getTriggerScheduleSpec(trig); err == nil && strings.ToLower(strings.TrimSpace(spec.Mode)) == ScheduleModeInterval {
 			out[strconv.Itoa(i)] = nowStr
 		}
 	}
 	return out
 }
 
-func resetOnceStatesOnEnable(conditions []Condition, states map[string]string) {
-	for i, cond := range conditions {
-		if cond.Type != ConditionTypeSchedule {
+func resetOnceStatesOnEnable(triggers []AutomationTrigger, states map[string]string) {
+	for i, trig := range triggers {
+		if trig.Type != TriggerTypeSchedule {
 			continue
 		}
-		if spec, err := getConditionScheduleSpec(cond); err == nil && strings.ToLower(strings.TrimSpace(spec.Mode)) == ScheduleModeOnce {
+		if spec, err := getTriggerScheduleSpec(trig); err == nil && isOnceLikeSchedule(spec) {
 			delete(states, strconv.Itoa(i))
 		}
 	}
+}
+
+func resolveOneShotCronTriggers(triggers []AutomationTrigger, now time.Time) bool {
+	changed := false
+	for i := range triggers {
+		if triggers[i].Type != TriggerTypeSchedule {
+			continue
+		}
+		spec, err := getTriggerScheduleSpec(triggers[i])
+		if err != nil {
+			continue
+		}
+		if strings.ToLower(strings.TrimSpace(spec.Mode)) != ScheduleModeCron {
+			continue
+		}
+		if len(spec.Days) == 0 {
+			nextAt := NextOccurrenceForTime(spec.Time, now).Format(time.RFC3339)
+			if spec.At != nextAt {
+				spec.At = nextAt
+				changed = true
+			}
+		} else if spec.At != "" {
+			spec.At = ""
+			changed = true
+		}
+		triggers[i].Schedule = &spec
+		triggers[i].Value = spec
+	}
+	return changed
 }
 
 func (s *Service) GetServerTime() ServerTimeInfo {
@@ -161,48 +190,46 @@ func (s *Service) ReconcileSchedulesOnBoot(ctx context.Context) {
 		return
 	}
 	updatedStates, toDisable := s.engine.ReconcileSchedulesOnBoot(time.Now())
-	for ruleID, states := range updatedStates {
-		_ = s.repo.UpdateScheduleStates(ctx, ruleID, states)
+	for autoID, states := range updatedStates {
+		_ = s.repo.UpdateScheduleStates(ctx, autoID, states)
 	}
-	for _, ruleID := range toDisable {
-		_ = s.repo.SetEnabled(ctx, ruleID, false)
+	for _, autoID := range toDisable {
+		_ = s.repo.SetEnabled(ctx, autoID, false)
 	}
 	if len(toDisable) > 0 {
 		_ = s.ReloadSnapshot(ctx)
 	}
 }
 
-func (s *Service) Create(ctx context.Context, input CreateRuleInput) (*Rule, error) {
+func (s *Service) Create(ctx context.Context, input CreateAutomationInput) (*Automation, error) {
 	name := strings.TrimSpace(input.Name)
 	if name == "" {
-		return nil, ErrRuleNameRequired
+		return nil, ErrAutomationNameRequired
 	}
 
-	if len(input.Conditions) == 0 {
-		return nil, ErrRuleConditionsRequired
+	if len(input.Triggers) == 0 {
+		return nil, ErrAutomationTriggersRequired
 	}
 
-	logic, err := NormalizeConditionLogic(input.ConditionLogic)
+	mode, err := NormalizeConcurrencyMode(input.Mode)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := ValidateRuleConditions(logic, input.Conditions); err != nil {
-		return nil, err
-	}
-	for _, cond := range input.Conditions {
-		if err := ValidateConditionOperatorForPoint(ctx, s.deviceResolver, s.pointMetaResolver, cond); err != nil {
+	for i := range input.Triggers {
+		if err := ValidateAutomationTrigger(&input.Triggers[i]); err != nil {
+			return nil, err
+		}
+		if err := ValidateTriggerOperatorForPoint(ctx, s.deviceResolver, s.pointMetaResolver, input.Triggers[i]); err != nil {
 			return nil, err
 		}
 	}
 
-	for _, act := range input.Actions {
-		if err := ValidateAction(act); err != nil {
-			return nil, err
-		}
-		if err := validateActionConditionOperators(ctx, s.deviceResolver, s.pointMetaResolver, act); err != nil {
-			return nil, err
-		}
+	if err := ValidateFlowSteps(input.Steps, 0); err != nil {
+		return nil, err
+	}
+	if err := ValidateFlowStepConditionOperators(ctx, s.deviceResolver, s.pointMetaResolver, input.Steps); err != nil {
+		return nil, err
 	}
 
 	isEnabled := true
@@ -210,8 +237,9 @@ func (s *Service) Create(ctx context.Context, input CreateRuleInput) (*Rule, err
 		isEnabled = *input.IsEnabled
 	}
 	nowLocal := time.Now()
+	resolveOneShotCronTriggers(input.Triggers, nowLocal)
 	if isEnabled {
-		if err := ValidateOnceSchedulesNotInPast(input.Conditions, nowLocal); err != nil {
+		if err := ValidateOnceTriggerSchedulesNotInPast(input.Triggers, nowLocal); err != nil {
 			return nil, err
 		}
 	}
@@ -223,11 +251,6 @@ func (s *Service) Create(ctx context.Context, input CreateRuleInput) (*Rule, err
 
 	now := nowLocal.UTC().Format(time.RFC3339)
 
-	priority := 0
-	if input.Priority != nil {
-		priority = *input.Priority
-	}
-
 	cooldownSec := 0
 	if input.CooldownSec != nil && *input.CooldownSec >= 0 {
 		cooldownSec = *input.CooldownSec
@@ -238,41 +261,45 @@ func (s *Service) Create(ctx context.Context, input CreateRuleInput) (*Rule, err
 		return nil, err
 	}
 
-	scheduleStates := initIntervalAnchors(input.Conditions, nil, nowLocal)
+	EnsureWorkflowIDs(input.Triggers, input.Steps)
+	if err := ValidateFlowTriggerRefs(input.Triggers, input.Steps); err != nil {
+		return nil, err
+	}
+	scheduleStates := initIntervalAnchors(input.Triggers, nil, nowLocal)
 
-	rule := &Rule{
+	auto := &Automation{
 		ID:             id.String(),
 		Name:           name,
 		IsEnabled:      isEnabled,
-		Priority:       priority,
+		Mode:           mode,
 		CooldownSec:    cooldownSec,
 		DisplayOrder:   displayOrder,
-		ConditionLogic: logic,
-		Conditions:     input.Conditions,
-		Actions:        input.Actions,
+		Triggers:       input.Triggers,
+		Steps:          input.Steps,
 		ScheduleStates: scheduleStates,
 		CreatedAt:      now,
 		UpdatedAt:      now,
 	}
-	if rule.Conditions == nil {
-		rule.Conditions = []Condition{}
+	if auto.Triggers == nil {
+		auto.Triggers = []AutomationTrigger{}
 	}
-	if rule.Actions == nil {
-		rule.Actions = []Action{}
+	if auto.Steps == nil {
+		auto.Steps = []FlowStep{}
 	}
 
-	if err := s.repo.Create(ctx, rule); err != nil {
+	if err := s.repo.Create(ctx, auto); err != nil {
 		return nil, err
 	}
 
 	if s.engine != nil {
-		s.engine.ResetScheduleState(rule.ID, rule.ScheduleStates)
+		s.engine.ResetScheduleState(auto.ID, auto.ScheduleStates)
 	}
 	_ = s.ReloadSnapshot(ctx)
-	return rule, nil
+	s.attachLiveState(auto)
+	return auto, nil
 }
 
-func (s *Service) Update(ctx context.Context, id string, input UpdateRuleInput) (*Rule, error) {
+func (s *Service) Update(ctx context.Context, id string, input UpdateAutomationInput) (*Automation, error) {
 	existing, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -282,7 +309,7 @@ func (s *Service) Update(ctx context.Context, id string, input UpdateRuleInput) 
 	if input.Name != nil {
 		name := strings.TrimSpace(*input.Name)
 		if name == "" {
-			return nil, ErrRuleNameRequired
+			return nil, ErrAutomationNameRequired
 		}
 		existing.Name = name
 	}
@@ -291,75 +318,70 @@ func (s *Service) Update(ctx context.Context, id string, input UpdateRuleInput) 
 		existing.IsEnabled = *input.IsEnabled
 	}
 
-	if input.Priority != nil {
-		existing.Priority = *input.Priority
+	if input.Mode != nil {
+		mode, err := NormalizeConcurrencyMode(*input.Mode)
+		if err != nil {
+			return nil, err
+		}
+		existing.Mode = mode
+	}
+	if existing.Mode == "" {
+		existing.Mode = ConcurrencyModeSingle
 	}
 
 	if input.CooldownSec != nil && *input.CooldownSec >= 0 {
 		existing.CooldownSec = *input.CooldownSec
 	}
 
-	effectiveLogic := existing.ConditionLogic
-	if effectiveLogic == "" {
-		effectiveLogic = ConditionLogicAnd
-	}
-	if input.ConditionLogic != nil {
-		normalized, err := NormalizeConditionLogic(*input.ConditionLogic)
-		if err != nil {
-			return nil, err
+	effectiveTriggers := existing.Triggers
+	if input.Triggers != nil {
+		if len(*input.Triggers) == 0 {
+			return nil, ErrAutomationTriggersRequired
 		}
-		effectiveLogic = normalized
-	}
-
-	effectiveConditions := existing.Conditions
-	if input.Conditions != nil {
-		if len(*input.Conditions) == 0 {
-			return nil, ErrRuleConditionsRequired
-		}
-		effectiveConditions = *input.Conditions
-	}
-
-	if input.Conditions != nil || input.ConditionLogic != nil {
-		if err := ValidateRuleConditions(effectiveLogic, effectiveConditions); err != nil {
-			return nil, err
-		}
-		if input.Conditions != nil {
-			for _, cond := range effectiveConditions {
-				if err := ValidateConditionOperatorForPoint(ctx, s.deviceResolver, s.pointMetaResolver, cond); err != nil {
-					return nil, err
-				}
+		effectiveTriggers = *input.Triggers
+		for i := range effectiveTriggers {
+			if err := ValidateAutomationTrigger(&effectiveTriggers[i]); err != nil {
+				return nil, err
+			}
+			if err := ValidateTriggerOperatorForPoint(ctx, s.deviceResolver, s.pointMetaResolver, effectiveTriggers[i]); err != nil {
+				return nil, err
 			}
 		}
 	}
 
 	nowLocal := time.Now()
-	if existing.IsEnabled && (!wasEnabled || input.Conditions != nil) {
-		if err := ValidateOnceSchedulesNotInPast(effectiveConditions, nowLocal); err != nil {
+	if input.Triggers != nil || (!wasEnabled && existing.IsEnabled) {
+		resolveOneShotCronTriggers(effectiveTriggers, nowLocal)
+	}
+	if existing.IsEnabled && (!wasEnabled || input.Triggers != nil) {
+		if err := ValidateOnceTriggerSchedulesNotInPast(effectiveTriggers, nowLocal); err != nil {
 			return nil, err
 		}
 	}
 
-	existing.ConditionLogic = effectiveLogic
-	if input.Conditions != nil {
-		existing.Conditions = effectiveConditions
-		existing.ScheduleStates = initIntervalAnchors(existing.Conditions, nil, nowLocal)
+	if input.Triggers != nil {
+		existing.Triggers = effectiveTriggers
+		existing.ScheduleStates = initIntervalAnchors(existing.Triggers, nil, nowLocal)
 	} else if !wasEnabled && existing.IsEnabled {
-		existing.ScheduleStates = initIntervalAnchors(existing.Conditions, existing.ScheduleStates, nowLocal)
-		resetOnceStatesOnEnable(existing.Conditions, existing.ScheduleStates)
+		existing.Triggers = effectiveTriggers
+		existing.ScheduleStates = initIntervalAnchors(existing.Triggers, existing.ScheduleStates, nowLocal)
+		resetOnceStatesOnEnable(existing.Triggers, existing.ScheduleStates)
 	}
 
-	if input.Actions != nil {
-		for _, act := range *input.Actions {
-			if err := ValidateAction(act); err != nil {
-				return nil, err
-			}
-			if err := validateActionConditionOperators(ctx, s.deviceResolver, s.pointMetaResolver, act); err != nil {
-				return nil, err
-			}
+	if input.Steps != nil {
+		if err := ValidateFlowSteps(*input.Steps, 0); err != nil {
+			return nil, err
 		}
-		existing.Actions = *input.Actions
+		if err := ValidateFlowStepConditionOperators(ctx, s.deviceResolver, s.pointMetaResolver, *input.Steps); err != nil {
+			return nil, err
+		}
+		existing.Steps = *input.Steps
 	}
 
+	EnsureWorkflowIDs(existing.Triggers, existing.Steps)
+	if err := ValidateFlowTriggerRefs(existing.Triggers, existing.Steps); err != nil {
+		return nil, err
+	}
 	existing.UpdatedAt = nowLocal.UTC().Format(time.RFC3339)
 
 	if err := s.repo.Update(ctx, existing); err != nil {
@@ -367,25 +389,31 @@ func (s *Service) Update(ctx context.Context, id string, input UpdateRuleInput) 
 	}
 
 	if s.engine != nil {
+		if !existing.IsEnabled {
+			s.engine.StopAutomation(existing.ID)
+		}
 		s.engine.ResetScheduleState(existing.ID, existing.ScheduleStates)
 	}
 	_ = s.ReloadSnapshot(ctx)
-	s.attachLiveState(ctx, existing)
+	s.attachLiveState(existing)
 	return existing, nil
 }
 
 func (s *Service) Delete(ctx context.Context, id string) error {
+	if s.engine != nil {
+		s.engine.StopAutomation(id)
+	}
 	if err := s.repo.Delete(ctx, id); err != nil {
 		return err
 	}
 	if s.engine != nil {
-		s.engine.ClearRuleState(id)
+		s.engine.ClearAutomationState(id)
 	}
 	_ = s.ReloadSnapshot(ctx)
 	return nil
 }
 
-func (s *Service) Toggle(ctx context.Context, id string, enabled bool) (*Rule, error) {
+func (s *Service) Toggle(ctx context.Context, id string, enabled bool) (*Automation, error) {
 	existing, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -393,12 +421,19 @@ func (s *Service) Toggle(ctx context.Context, id string, enabled bool) (*Rule, e
 
 	if enabled && !existing.IsEnabled {
 		nowLocal := time.Now()
-		if err := ValidateOnceSchedulesNotInPast(existing.Conditions, nowLocal); err != nil {
+		triggersChanged := resolveOneShotCronTriggers(existing.Triggers, nowLocal)
+		if err := ValidateOnceTriggerSchedulesNotInPast(existing.Triggers, nowLocal); err != nil {
 			return nil, err
 		}
-		states := initIntervalAnchors(existing.Conditions, existing.ScheduleStates, nowLocal)
-		resetOnceStatesOnEnable(existing.Conditions, states)
-		if err := s.repo.UpdateScheduleStates(ctx, id, states); err != nil {
+		states := initIntervalAnchors(existing.Triggers, existing.ScheduleStates, nowLocal)
+		resetOnceStatesOnEnable(existing.Triggers, states)
+		if triggersChanged {
+			existing.ScheduleStates = states
+			existing.UpdatedAt = nowLocal.UTC().Format(time.RFC3339)
+			if err := s.repo.Update(ctx, existing); err != nil {
+				return nil, err
+			}
+		} else if err := s.repo.UpdateScheduleStates(ctx, id, states); err != nil {
 			return nil, err
 		}
 		if s.engine != nil {
@@ -406,28 +441,42 @@ func (s *Service) Toggle(ctx context.Context, id string, enabled bool) (*Rule, e
 		}
 	}
 
+	if !enabled && s.engine != nil {
+		s.engine.StopAutomation(id)
+	}
+
 	if err := s.repo.SetEnabled(ctx, id, enabled); err != nil {
 		return nil, err
 	}
 	_ = s.ReloadSnapshot(ctx)
-	rule, err := s.repo.GetByID(ctx, id)
+	auto, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	s.attachLiveState(ctx, rule)
-	return rule, nil
+	s.attachLiveState(auto)
+	return auto, nil
 }
 
 func (s *Service) Trigger(ctx context.Context, id string) error {
-	rule, err := s.repo.GetByID(ctx, id)
+	auto, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return err
 	}
 	if s.engine == nil {
-		return ErrRuleNotFound
+		return ErrAutomationNotFound
 	}
-	if !s.engine.TriggerRule(rule.ID) {
+	if !s.engine.TriggerAutomation(auto.ID) {
 		return errors.New("engine queue full")
+	}
+	return nil
+}
+
+func (s *Service) Stop(ctx context.Context, id string) error {
+	if _, err := s.repo.GetByID(ctx, id); err != nil {
+		return err
+	}
+	if s.engine != nil {
+		s.engine.StopAutomation(id)
 	}
 	return nil
 }

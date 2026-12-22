@@ -284,8 +284,8 @@ func (r *SceneRunner) ResumeRunningScenes(ctx context.Context) error {
 					}
 				}
 				_ = r.TriggerScene(context.Background(), scene, scene.CurrentStep, ExecutionContext{
-					RuleID:      "reboot-resume",
-					TriggeredAt: time.Now(),
+					AutomationID: "reboot-resume",
+					TriggeredAt:  time.Now(),
 				})
 			}(sc)
 		} else {

@@ -12,17 +12,6 @@ type StateReader interface {
 	Get(pointID string) (any, bool)
 }
 
-func EvaluateTrigger(trigger Trigger, currentVal any) bool {
-	if trigger.Type == TriggerTypeSchedule {
-		return true
-	}
-	op := strings.ToLower(strings.TrimSpace(trigger.Operator))
-	if op == OpChanged {
-		return true
-	}
-	return compareValues(currentVal, op, trigger.Value)
-}
-
 func EvaluateCondition(cond Condition, reader StateReader) bool {
 	cType := strings.ToLower(strings.TrimSpace(cond.Type))
 	if cType == ConditionTypeTimeRange {
@@ -93,11 +82,47 @@ func EvaluateTimeRange(cond Condition, now time.Time) bool {
 	return nowMin >= startMin || nowMin <= endMin
 }
 
+// isOnceLikeSchedule returns true for explicit "once" schedules or "cron" schedules
+// with no weekdays selected (which execute once at the nearest future HH:MM).
+func isOnceLikeSchedule(spec ScheduleSpec) bool {
+	mode := strings.ToLower(strings.TrimSpace(spec.Mode))
+	if mode == ScheduleModeOnce {
+		return true
+	}
+	return mode == ScheduleModeCron && len(spec.Days) == 0 && strings.TrimSpace(spec.At) != ""
+}
+
+// NextOccurrenceForTime returns the nearest future local timestamp for HH:MM after now.
+func NextOccurrenceForTime(hhmm string, now time.Time) time.Time {
+	parts := strings.Split(strings.TrimSpace(hhmm), ":")
+	h, m := 0, 0
+	if len(parts) == 2 {
+		h, _ = strconv.Atoi(parts[0])
+		m, _ = strconv.Atoi(parts[1])
+	}
+	candidate := time.Date(now.Year(), now.Month(), now.Day(), h, m, 0, 0, now.Location())
+	if !candidate.After(now) {
+		candidate = candidate.AddDate(0, 0, 1)
+	}
+	return candidate
+}
+
 // IsScheduleDue checks if a rule schedule is due to fire at the current time.
 func IsScheduleDue(spec ScheduleSpec, now time.Time, lastFired time.Time) bool {
 	mode := strings.ToLower(strings.TrimSpace(spec.Mode))
 	switch mode {
 	case ScheduleModeCron:
+		if len(spec.Days) == 0 && strings.TrimSpace(spec.At) != "" {
+			if !lastFired.IsZero() {
+				return false
+			}
+			atTime, err := time.Parse(time.RFC3339, spec.At)
+			if err != nil {
+				return false
+			}
+			return !now.Before(atTime) && now.Sub(atTime) <= 60*time.Second
+		}
+
 		// Check Day of week (1=Mon, 7=Sun)
 		if len(spec.Days) > 0 {
 			weekday := int(now.Weekday())
@@ -170,13 +195,13 @@ func IsScheduleDue(spec ScheduleSpec, now time.Time, lastFired time.Time) bool {
 	}
 }
 
-// IsScheduleOnceMissed returns true when a once schedule with an RFC3339 `at` timestamp
-// has passed its 60s execution window without firing.
+// IsScheduleOnceMissed returns true when a once schedule (or one-shot cron without days)
+// with an RFC3339 `at` timestamp has passed its 60s execution window without firing.
 func IsScheduleOnceMissed(spec ScheduleSpec, now time.Time, lastFired time.Time) bool {
 	if !lastFired.IsZero() {
 		return false
 	}
-	if strings.ToLower(strings.TrimSpace(spec.Mode)) != ScheduleModeOnce {
+	if !isOnceLikeSchedule(spec) {
 		return false
 	}
 	if strings.TrimSpace(spec.At) == "" {

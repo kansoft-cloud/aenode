@@ -2,6 +2,7 @@ package automation
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func TestSceneRunner_ExecutionAndStop(t *testing.T) {
 	doneCh := make(chan error, 1)
 	go func() {
 		err := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{
-			RuleID:      "test-rule",
+			AutomationID:      "test-rule",
 			TriggeredAt: time.Now(),
 		})
 		doneCh <- err
@@ -65,7 +66,7 @@ func TestSceneRunner_ExecutionAndStop(t *testing.T) {
 	}
 
 	// Parallel trigger while running should be rejected
-	errParallel := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{RuleID: "parallel"})
+	errParallel := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{AutomationID: "parallel"})
 	if errParallel != ErrSceneAlreadyRunning {
 		t.Fatalf("expected ErrSceneAlreadyRunning, got %v", errParallel)
 	}
@@ -125,7 +126,7 @@ func TestSceneRunner_FullCompletion(t *testing.T) {
 		t.Fatalf("create scene failed: %v", err)
 	}
 
-	err := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{RuleID: "test"})
+	err := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{AutomationID: "test"})
 	if err != nil {
 		t.Fatalf("trigger scene failed: %v", err)
 	}
@@ -202,7 +203,7 @@ func TestSceneRunner_PauseAndResume(t *testing.T) {
 
 	go func() {
 		_ = runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{
-			RuleID:      "test-rule",
+			AutomationID:      "test-rule",
 			TriggeredAt: time.Now(),
 		})
 	}()
@@ -248,7 +249,7 @@ func TestSceneRunner_StepErrorStop(t *testing.T) {
 	bus := eventbus.New()
 	actions := NewActionRegistry()
 
-	mockHandler := &mockActionHandler{failType: ActionTypeIOWrite}
+	mockHandler := &mockActionHandler{err: errors.New("simulated failure")}
 	actions.Register(mockHandler)
 
 	runner := NewSceneRunner(sceneRepo, actions, bus, 5)
@@ -288,7 +289,7 @@ func TestSceneRunner_StepErrorStop(t *testing.T) {
 	})
 	defer sub.Unsubscribe()
 
-	err := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{RuleID: "test"})
+	err := runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{AutomationID: "test"})
 	if err == nil {
 		t.Fatalf("expected error from trigger scene")
 	}

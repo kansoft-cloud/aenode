@@ -8,10 +8,11 @@ import {
 import type {
   ActionItem,
   AutomationDeviceOption,
-  ConditionItem,
-  ConditionLogic,
+  AutomationItem,
+  AutomationTriggerItem,
+  ConcurrencyMode,
   ExecutionLogItem,
-  RuleItem,
+  FlowStepItem,
   SceneItem,
   ServerTimeInfo,
   SimpleIOPoint,
@@ -26,80 +27,82 @@ export function getServerTime(signal?: AbortSignal): Promise<ServerTimeInfo> {
   return apiRequest<ServerTimeInfo>("/api/v1/automation/server-time", { signal })
 }
 
-export function listRules(
+export function listAutomations(
   cursor?: string,
   limit = DEFAULT_PAGE_LIMIT,
   signal?: AbortSignal
-): Promise<CursorPage<RuleItem>> {
+): Promise<CursorPage<AutomationItem>> {
   const qs = new URLSearchParams({ limit: String(limit) })
   if (cursor) qs.set("cursor", cursor)
-  return apiCursorRequest<RuleItem>(`/api/v1/automation/rules?${qs.toString()}`, { signal })
+  return apiCursorRequest<AutomationItem>(`/api/v1/automations?${qs.toString()}`, { signal })
 }
 
-export function getRule(id: string, signal?: AbortSignal): Promise<RuleItem> {
-  return apiRequest<RuleItem>(`/api/v1/automation/rules/${id}`, { signal })
+export function getAutomation(id: string, signal?: AbortSignal): Promise<AutomationItem> {
+  return apiRequest<AutomationItem>(`/api/v1/automations/${id}`, { signal })
 }
 
-export function createRule(input: {
+export function createAutomation(input: {
   name: string
   is_enabled?: boolean
-  priority?: number
+  mode?: ConcurrencyMode
   cooldown_sec?: number
-  condition_logic?: ConditionLogic
-  conditions: ConditionItem[]
-  actions: ActionItem[]
+  triggers: AutomationTriggerItem[]
+  steps: FlowStepItem[]
 }) {
-  return apiRequest<RuleItem>("/api/v1/automation/rules", {
+  return apiRequest<AutomationItem>("/api/v1/automations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   })
 }
 
-export function updateRule(
+export function updateAutomation(
   id: string,
   input: {
     name?: string
     is_enabled?: boolean
-    priority?: number
+    mode?: ConcurrencyMode
     cooldown_sec?: number
-    condition_logic?: ConditionLogic
-    conditions?: ConditionItem[]
-    actions?: ActionItem[]
+    triggers?: AutomationTriggerItem[]
+    steps?: FlowStepItem[]
   }
 ) {
-  return apiRequest<RuleItem>(`/api/v1/automation/rules/${id}`, {
+  return apiRequest<AutomationItem>(`/api/v1/automations/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   })
 }
 
-export function toggleRule(id: string, isEnabled: boolean) {
-  return apiRequest<RuleItem>(`/api/v1/automation/rules/${id}/toggle`, {
+export function toggleAutomation(id: string, isEnabled: boolean) {
+  return apiRequest<AutomationItem>(`/api/v1/automations/${id}/toggle`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ is_enabled: isEnabled }),
   })
 }
 
-export function triggerRule(id: string) {
-  return apiAction(`/api/v1/automation/rules/${id}/trigger`, { method: "POST" })
+export function triggerAutomation(id: string) {
+  return apiAction(`/api/v1/automations/${id}/trigger`, { method: "POST" })
 }
 
-export function deleteRule(id: string) {
-  return apiAction(`/api/v1/automation/rules/${id}`, { method: "DELETE" })
+export function stopAutomation(id: string) {
+  return apiAction(`/api/v1/automations/${id}/stop`, { method: "POST" })
 }
 
-export function listRuleOrder() {
-  return apiRequest<RuleItem[]>("/api/v1/automation/rules/order")
+export function deleteAutomation(id: string) {
+  return apiAction(`/api/v1/automations/${id}`, { method: "DELETE" })
 }
 
-export function updateRuleOrder(ruleIds: string[]) {
-  return apiAction("/api/v1/automation/rules/order", {
+export function listAutomationOrder() {
+  return apiRequest<AutomationItem[]>("/api/v1/automations/order")
+}
+
+export function updateAutomationOrder(automationIds: string[]) {
+  return apiAction("/api/v1/automations/order", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ rule_ids: ruleIds }),
+    body: JSON.stringify({ automation_ids: automationIds }),
   })
 }
 
@@ -130,7 +133,7 @@ export function updateSceneOrder(sceneIds: string[]) {
 }
 
 export function listAvailableScenes(params: {
-  ruleId?: string
+  automationId?: string
   sceneId?: string
   search?: string
   cursor?: string
@@ -138,7 +141,7 @@ export function listAvailableScenes(params: {
   signal?: AbortSignal
 }): Promise<CursorPage<SceneItem>> {
   const qs = new URLSearchParams()
-  if (params.ruleId) qs.set("rule_id", params.ruleId)
+  if (params.automationId) qs.set("automation_id", params.automationId)
   if (params.sceneId) qs.set("scene_id", params.sceneId)
   if (params.search?.trim()) qs.set("search", params.search.trim())
   if (params.cursor) qs.set("cursor", params.cursor)

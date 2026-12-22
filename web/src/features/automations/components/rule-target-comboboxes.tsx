@@ -217,7 +217,7 @@ export function SceneCombobox({
     useCursorList(
       (cursor, signal) =>
         listAvailableScenes({
-          ruleId,
+          automationId: ruleId,
           sceneId,
           search: debouncedQuery.trim(),
           cursor,

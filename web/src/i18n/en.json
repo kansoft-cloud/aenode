@@ -239,14 +239,14 @@
     "kpis": {
       "controllers": "Controllers",
       "devices": "Devices",
-      "rules": "Rules",
+      "rules": "Automations",
       "scenes": "Scenes",
       "active": "active",
       "online": "online"
     },
     "chart": {
       "title": "24h Operations",
-      "ruleRuns": "Rule runs",
+      "ruleRuns": "Automation runs",
       "ioEvents": "IO events",
       "empty": "No activity recorded in the last 24 hours."
     },
@@ -384,9 +384,62 @@
   "automations": {
     "title": "Automations",
     "tabs": {
-      "rules": "Rules",
+      "rules": "Automations",
       "scenes": "Scenes",
       "logs": "Logs"
+    },
+    "workflows": {
+      "add": "Create automation",
+      "edit": "Edit automation",
+      "empty": "No automations yet",
+      "emptyHint": "Build a vertical workflow triggered by devices, IO points, or schedules.",
+      "name": "Automation name",
+      "mode": "Concurrency mode",
+      "modeSingle": "Single (skip if running)",
+      "modeRestart": "Restart from beginning",
+      "modeHint": "Single ignores new triggers while running; Restart cancels the current run and starts over.",
+      "triggers": "Triggers",
+      "triggersHint": "Any matching trigger (OR) starts the workflow.",
+      "addTrigger": "Add trigger",
+      "triggerDefaultName": "Trigger {{n}}",
+      "triggerNamePlaceholder": "Trigger name",
+      "selectTrigger": "Select trigger",
+      "triggerMissing": "Trigger no longer exists",
+      "selectTriggerType": "Select trigger type",
+      "emptyTriggers": "No triggers yet. Add at least one trigger to save.",
+      "logicAnd": "AND",
+      "logicOr": "OR",
+      "addConditionShort": "Condition",
+      "steps": "Flow steps",
+      "addStep": "Add step",
+      "insertStep": "Insert step",
+      "addActionShort": "Action",
+      "emptySteps": "No actions yet.",
+      "stop": "Stop",
+      "stopSuccess": "Stopped \"{{name}}\"",
+      "triggerSuccess": "Triggered \"{{name}}\"",
+      "triggerConfirmTitle": "Test run automation?",
+      "triggerConfirmDesc": "Execute workflow \"{{name}}\" immediately?",
+      "deleteConfirm": "Delete this automation?",
+      "continueOnError": "Continue on error",
+      "timeoutAction": "On timeout",
+      "timeoutStop": "Stop workflow",
+      "timeoutContinue": "Continue to next step",
+      "ifBranch": "IF",
+      "elseIfBranch": "ELSE IF",
+      "elseBranch": "ELSE",
+      "addElseIf": "Add ELSE IF",
+      "addElse": "Add ELSE",
+      "emptyConditions": "No conditions yet.",
+      "stepTypes": {
+        "device_control": "Control device",
+        "iopoint_write": "Write IO point",
+        "run_scene": "Run scene",
+        "stop_scene": "Stop scene",
+        "delay": "Delay",
+        "wait_for_condition": "Wait for condition",
+        "if": "If / Else"
+      }
     },
     "rules": {
       "add": "New Rule",
@@ -412,7 +465,8 @@
         "device": "Device",
         "io_point": "IO Point Value",
         "schedule": "Schedule",
-        "time_range": "Time Range"
+        "time_range": "Time Range",
+        "trigger": "Triggered by"
       },
       "conditionLogic": {
         "label": "Match",

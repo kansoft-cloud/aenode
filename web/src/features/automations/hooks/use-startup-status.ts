@@ -49,24 +49,24 @@ export function useStartupStatus() {
     }
   }, [status?.active, status?.deadline])
 
-  const waitingRuleIds = React.useMemo(
-    () => new Set((status?.waiting_rules ?? []).map((r) => r.id)),
-    [status?.waiting_rules]
+  const waitingAutomationIds = React.useMemo(
+    () => new Set((status?.waiting_automations ?? []).map((r) => r.id)),
+    [status?.waiting_automations]
   )
   const waitingSceneIds = React.useMemo(
     () => new Set((status?.waiting_scenes ?? []).map((s) => s.id)),
     [status?.waiting_scenes]
   )
-  const ruleErrors = React.useMemo<Record<string, StartupErrorStatus>>(
-    () => status?.rule_errors ?? {},
-    [status?.rule_errors]
+  const automationErrors = React.useMemo<Record<string, StartupErrorStatus>>(
+    () => status?.automation_errors ?? {},
+    [status?.automation_errors]
   )
 
   return {
     status,
     remainingSec: status?.active ? remainingSec : 0,
-    waitingRuleIds,
+    waitingAutomationIds,
     waitingSceneIds,
-    ruleErrors,
+    automationErrors,
   }
 }

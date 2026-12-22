@@ -60,7 +60,7 @@ type SceneOption struct {
 }
 
 func (h *SceneHandler) ListAvailableScenes(w http.ResponseWriter, r *http.Request) {
-	ruleID := r.URL.Query().Get("rule_id")
+	automationID := r.URL.Query().Get("automation_id")
 	sceneID := r.URL.Query().Get("scene_id")
 
 	var excludeIDs []string
@@ -78,8 +78,8 @@ func (h *SceneHandler) ListAvailableScenes(w http.ResponseWriter, r *http.Reques
 	cursor, limit := response.ParseCursorParams(r)
 
 	filter := AvailableScenesFilter{
-		RuleID:     ruleID,
-		SceneID:    sceneID,
+		AutomationID: automationID,
+		SceneID:      sceneID,
 		ExcludeIDs: excludeIDs,
 		Search:     r.URL.Query().Get("search"),
 		Cursor:     cursor,

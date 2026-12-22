@@ -24,8 +24,8 @@ type SceneRepository interface {
 	Delete(ctx context.Context, id string) error
 	SetRunningState(ctx context.Context, id string, isRunning bool, currentStep int, startedAt *string) error
 	ListRunningScenes(ctx context.Context) ([]*Scene, error)
-	FindRulesReferencingScene(ctx context.Context, sceneID string) ([]string, error)
-	GetRuleSceneIDs(ctx context.Context, ruleID string) ([]string, error)
+	FindAutomationsReferencingScene(ctx context.Context, sceneID string) ([]string, error)
+	GetAutomationSceneIDs(ctx context.Context, automationID string) ([]string, error)
 }
 
 type sqliteSceneRepository struct {
@@ -368,63 +368,74 @@ func (r *sqliteSceneRepository) ListRunningScenes(ctx context.Context) ([]*Scene
 	return scenes, nil
 }
 
-func (r *sqliteSceneRepository) FindRulesReferencingScene(ctx context.Context, sceneID string) ([]string, error) {
+func collectSceneIDsFromSteps(steps []FlowStep, out map[string]bool) {
+	for _, step := range steps {
+		if (strings.EqualFold(step.Type, ActionTypeRunScene) || strings.EqualFold(step.Type, ActionTypeStopScene)) && step.TargetID != "" {
+			out[step.TargetID] = true
+		}
+		for _, br := range step.Branches {
+			collectSceneIDsFromSteps(br.Steps, out)
+		}
+		collectSceneIDsFromSteps(step.ElseSteps, out)
+	}
+}
+
+func (r *sqliteSceneRepository) FindAutomationsReferencingScene(ctx context.Context, sceneID string) ([]string, error) {
 	query := `
-		SELECT name, actions_json
-		FROM rules
-		WHERE actions_json LIKE '%' || ? || '%';
+		SELECT name, steps_json
+		FROM automations
+		WHERE steps_json LIKE '%' || ? || '%';
 	`
 	rows, err := r.db.QueryContext(ctx, query, sceneID)
 	if err != nil {
-		return nil, fmt.Errorf("find rules referencing scene: %w", err)
+		return nil, fmt.Errorf("find automations referencing scene: %w", err)
 	}
 	defer rows.Close()
 
-	var ruleNames []string
+	var autoNames []string
 	for rows.Next() {
-		var name, actionsJSON string
-		if err := rows.Scan(&name, &actionsJSON); err != nil {
+		var name, stepsJSON string
+		if err := rows.Scan(&name, &stepsJSON); err != nil {
 			return nil, err
 		}
 
-		var actions []Action
-		if err := json.Unmarshal([]byte(actionsJSON), &actions); err != nil {
+		var steps []FlowStep
+		if err := json.Unmarshal([]byte(stepsJSON), &steps); err != nil {
 			continue
 		}
-		for _, act := range actions {
-			if act.Type == ActionTypeRunScene && act.TargetID == sceneID {
-				ruleNames = append(ruleNames, name)
-				break
-			}
+		used := make(map[string]bool)
+		collectSceneIDsFromSteps(steps, used)
+		if used[sceneID] {
+			autoNames = append(autoNames, name)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate referencing rules: %w", err)
+		return nil, fmt.Errorf("iterate referencing automations: %w", err)
 	}
-	return ruleNames, nil
+	return autoNames, nil
 }
 
-func (r *sqliteSceneRepository) GetRuleSceneIDs(ctx context.Context, ruleID string) ([]string, error) {
-	query := `SELECT actions_json FROM rules WHERE id = ?;`
-	var actionsJSON string
-	err := r.db.QueryRowContext(ctx, query, ruleID).Scan(&actionsJSON)
+func (r *sqliteSceneRepository) GetAutomationSceneIDs(ctx context.Context, automationID string) ([]string, error) {
+	query := `SELECT steps_json FROM automations WHERE id = ?;`
+	var stepsJSON string
+	err := r.db.QueryRowContext(ctx, query, automationID).Scan(&stepsJSON)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("get rule actions: %w", err)
+		return nil, fmt.Errorf("get automation steps: %w", err)
 	}
 
-	var actions []Action
-	if err := json.Unmarshal([]byte(actionsJSON), &actions); err != nil {
+	var steps []FlowStep
+	if err := json.Unmarshal([]byte(stepsJSON), &steps); err != nil {
 		return nil, nil
 	}
 
-	var sceneIDs []string
-	for _, act := range actions {
-		if strings.EqualFold(act.Type, ActionTypeRunScene) && act.TargetID != "" {
-			sceneIDs = append(sceneIDs, act.TargetID)
-		}
+	used := make(map[string]bool)
+	collectSceneIDsFromSteps(steps, used)
+	sceneIDs := make([]string, 0, len(used))
+	for id := range used {
+		sceneIDs = append(sceneIDs, id)
 	}
 	return sceneIDs, nil
 }

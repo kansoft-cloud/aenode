@@ -16,7 +16,6 @@ type Scheduler struct {
 	wg         sync.WaitGroup
 	mu         sync.Mutex
 	dispatched map[string]time.Time
-	lastMinute time.Time
 }
 
 func NewScheduler(engine *Engine) *Scheduler {
@@ -26,11 +25,11 @@ func NewScheduler(engine *Engine) *Scheduler {
 	}
 }
 
-func (s *Scheduler) ResetRule(ruleID string) {
-	if s == nil || ruleID == "" {
+func (s *Scheduler) ResetAutomation(automationID string) {
+	if s == nil || automationID == "" {
 		return
 	}
-	prefix := ruleID + ":"
+	prefix := automationID + ":"
 	s.mu.Lock()
 	for k := range s.dispatched {
 		if strings.HasPrefix(k, prefix) {
@@ -80,26 +79,20 @@ func (s *Scheduler) tick(now time.Time) {
 		return
 	}
 
-	curMin := now.Truncate(time.Minute)
-	if !curMin.Equal(s.lastMinute) {
-		s.lastMinute = curMin
-		s.engine.RefreshTimeRangeStates(now)
-	}
-
-	schedRules := snap.GetScheduleRules()
-	for _, rule := range schedRules {
+	schedAutos := snap.GetScheduleAutomations()
+	for _, auto := range schedAutos {
 		var dueIndices []int
-		for idx, cond := range rule.Conditions {
-			if cond.Type != ConditionTypeSchedule {
+		for idx, trig := range auto.Triggers {
+			if trig.Type != TriggerTypeSchedule {
 				continue
 			}
-			spec, err := getConditionScheduleSpec(cond)
+			spec, err := getTriggerScheduleSpec(trig)
 			if err != nil {
 				continue
 			}
 
-			key := rule.ID + ":" + strconv.Itoa(idx)
-			effectiveLast := s.engine.GetScheduleLastFired(rule.ID, idx)
+			key := auto.ID + ":" + strconv.Itoa(idx)
+			effectiveLast := s.engine.GetScheduleLastFired(auto.ID, idx)
 			s.mu.Lock()
 			if d, ok := s.dispatched[key]; ok && d.After(effectiveLast) {
 				effectiveLast = d
@@ -110,7 +103,7 @@ func (s *Scheduler) tick(now time.Time) {
 				s.mu.Lock()
 				s.dispatched[key] = now
 				s.mu.Unlock()
-				s.engine.handleMissedOnce(rule, idx, now, "missed_schedule")
+				s.engine.handleMissedOnce(auto, idx, now, "missed_schedule")
 				continue
 			}
 
@@ -124,7 +117,7 @@ func (s *Scheduler) tick(now time.Time) {
 
 		if len(dueIndices) > 0 {
 			s.engine.Enqueue(TriggerEvent{
-				RuleID:          rule.ID,
+				AutomationID:    auto.ID,
 				ScheduleIndices: dueIndices,
 				Value:           now,
 				ReportedAt:      now.UTC().Format(time.RFC3339),

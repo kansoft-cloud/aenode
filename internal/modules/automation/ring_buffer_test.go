@@ -12,8 +12,8 @@ func TestRingBuffer(t *testing.T) {
 		t.Fatalf("expected count 0, got %d", rb.Count())
 	}
 
-	rb.Add(ExecutionLog{ID: "1", RuleName: "Rule 1"})
-	rb.Add(ExecutionLog{ID: "2", RuleName: "Rule 2"})
+	rb.Add(ExecutionLog{ID: "1", AutomationName: "Rule 1"})
+	rb.Add(ExecutionLog{ID: "2", AutomationName: "Rule 2"})
 
 	if rb.Count() != 2 {
 		t.Fatalf("expected count 2, got %d", rb.Count())
@@ -29,8 +29,8 @@ func TestRingBuffer(t *testing.T) {
 	}
 
 	// Add 3rd and 4th, capacity is 3 so 1 should be overwritten
-	rb.Add(ExecutionLog{ID: "3", RuleName: "Rule 3"})
-	rb.Add(ExecutionLog{ID: "4", RuleName: "Rule 4"})
+	rb.Add(ExecutionLog{ID: "3", AutomationName: "Rule 3"})
+	rb.Add(ExecutionLog{ID: "4", AutomationName: "Rule 4"})
 
 	if rb.Count() != 3 {
 		t.Fatalf("expected count 3, got %d", rb.Count())
@@ -92,10 +92,10 @@ func TestRingBuffer_Concurrent(t *testing.T) {
 
 func TestRingBuffer_SnapshotCursorFiltered(t *testing.T) {
 	rb := NewRingBuffer(10)
-	rb.Add(ExecutionLog{ID: "01", RuleName: "Pump Morning", Status: "fired"})
-	rb.Add(ExecutionLog{ID: "02", RuleName: "Fan Night", Status: "skipped"})
-	rb.Add(ExecutionLog{ID: "03", RuleName: "Pump Evening", Status: "error"})
-	rb.Add(ExecutionLog{ID: "04", RuleName: "Pump Auto", Status: "fired"})
+	rb.Add(ExecutionLog{ID: "01", AutomationName: "Pump Morning", Status: "fired"})
+	rb.Add(ExecutionLog{ID: "02", AutomationName: "Fan Night", Status: "skipped"})
+	rb.Add(ExecutionLog{ID: "03", AutomationName: "Pump Evening", Status: "error"})
+	rb.Add(ExecutionLog{ID: "04", AutomationName: "Pump Auto", Status: "fired"})
 
 	byStatus := rb.SnapshotCursorFiltered("", 10, LogFilter{Status: "fired"})
 	if len(byStatus) != 2 || byStatus[0].ID != "04" || byStatus[1].ID != "01" {

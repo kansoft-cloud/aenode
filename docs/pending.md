@@ -17,3 +17,5 @@
 
 
 
+
+- Tính năng `While / Loop` (vòng lặp) cho Automation Vertical Workflow (giới hạn số lần lặp / điều kiện thoát an toàn).

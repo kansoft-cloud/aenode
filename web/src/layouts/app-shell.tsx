@@ -152,7 +152,7 @@ export function AppShell() {
         ...(canReadDevices ? [{ to: "/operations", label: t.nav.operations, icon: SlidersHorizontal }] : []),
         ...(canReadAutomations
           ? [
-              { to: "/automations", label: t.nav.rules, icon: Zap },
+              { to: "/automations", label: t.nav.automations, icon: Zap },
               { to: "/scenes", label: t.nav.scenes, icon: Layers },
             ]
           : []),

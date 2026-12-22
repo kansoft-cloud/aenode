@@ -169,12 +169,12 @@ func sceneRunStateFromActivityLog(sc *Scene, log *activitylog.ActivityLog) *Scen
 }
 
 type AvailableScenesFilter struct {
-	RuleID     string
-	SceneID    string
-	ExcludeIDs []string
-	Search     string
-	Cursor     string
-	Limit      int
+	AutomationID string
+	SceneID      string
+	ExcludeIDs   []string
+	Search       string
+	Cursor       string
+	Limit        int
 }
 
 func (s *SceneService) ListAvailable(ctx context.Context, filter AvailableScenesFilter) ([]*Scene, response.CursorMeta, error) {
@@ -192,10 +192,10 @@ func (s *SceneService) ListAvailable(ctx context.Context, filter AvailableScenes
 		}
 	}
 
-	if filter.RuleID != "" {
-		ruleSceneIDs, err := s.repo.GetRuleSceneIDs(ctx, filter.RuleID)
+	if filter.AutomationID != "" {
+		autoSceneIDs, err := s.repo.GetAutomationSceneIDs(ctx, filter.AutomationID)
 		if err == nil {
-			for _, id := range ruleSceneIDs {
+			for _, id := range autoSceneIDs {
 				excluded[id] = true
 			}
 		}
@@ -386,13 +386,12 @@ func (s *SceneService) Update(ctx context.Context, id string, input UpdateSceneI
 }
 
 func (s *SceneService) Delete(ctx context.Context, id string) error {
-	// Check if in use by rules (decision Q1 Round 3)
-	referencingRules, err := s.repo.FindRulesReferencingScene(ctx, id)
+	referencingAutos, err := s.repo.FindAutomationsReferencingScene(ctx, id)
 	if err != nil {
 		return fmt.Errorf("check scene references: %w", err)
 	}
-	if len(referencingRules) > 0 {
-		return fmt.Errorf("%w: %s", ErrSceneInUse, strings.Join(referencingRules, ", "))
+	if len(referencingAutos) > 0 {
+		return fmt.Errorf("%w: %s", ErrSceneInUse, strings.Join(referencingAutos, ", "))
 	}
 
 	if s.runner != nil && s.runner.IsRunning(id) {
@@ -419,8 +418,8 @@ func (s *SceneService) Trigger(ctx context.Context, id string) error {
 	// Run scene asynchronously in background so HTTP response returns immediately
 	go func() {
 		_ = s.runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{
-			RuleID:      "manual-scene-trigger",
-			TriggeredAt: time.Now(),
+			AutomationID: "manual-scene-trigger",
+			TriggeredAt:  time.Now(),
 		})
 	}()
 

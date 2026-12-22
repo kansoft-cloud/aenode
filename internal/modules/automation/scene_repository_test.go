@@ -90,50 +90,51 @@ func TestSceneRepository_CRUD(t *testing.T) {
 	}
 }
 
-func TestSceneRepository_FindRulesReferencingScene(t *testing.T) {
+func TestSceneRepository_FindAutomationsReferencingScene(t *testing.T) {
 	db := setupTestDB(t)
 	defer db.Close()
 
 	sceneRepo := NewSceneRepository(db)
-	ruleRepo := NewRepository(db)
+	autoRepo := NewRepository(db)
 	ctx := context.Background()
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	rule := &Rule{
-		ID:        "rule-1",
-		Name:      "Daily Irrigation Rule",
+	auto := &Automation{
+		ID:        "auto-1",
+		Name:      "Daily Irrigation",
 		IsEnabled: true,
-		Conditions: []Condition{
+		Triggers: []AutomationTrigger{
 			{
-				Type: ConditionTypeSchedule,
+				ID:   "t1",
+				Type: TriggerTypeSchedule,
 				Value: ScheduleSpec{
 					Mode: ScheduleModeCron,
 					Time: "06:00",
 				},
 			},
 		},
-		Actions: []Action{
-			{Type: ActionTypeRunScene, TargetID: "scene-xyz"},
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeRunScene, TargetID: "scene-xyz"},
 		},
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-	if err := ruleRepo.Create(ctx, rule); err != nil {
-		t.Fatalf("create rule failed: %v", err)
+	if err := autoRepo.Create(ctx, auto); err != nil {
+		t.Fatalf("create automation failed: %v", err)
 	}
 
-	referencing, err := sceneRepo.FindRulesReferencingScene(ctx, "scene-xyz")
+	referencing, err := sceneRepo.FindAutomationsReferencingScene(ctx, "scene-xyz")
 	if err != nil {
-		t.Fatalf("FindRulesReferencingScene failed: %v", err)
+		t.Fatalf("FindAutomationsReferencingScene failed: %v", err)
 	}
-	if len(referencing) != 1 || referencing[0] != "Daily Irrigation Rule" {
-		t.Fatalf("expected ['Daily Irrigation Rule'], got %v", referencing)
+	if len(referencing) != 1 || referencing[0] != "Daily Irrigation" {
+		t.Fatalf("expected ['Daily Irrigation'], got %v", referencing)
 	}
 
 	// Non-referenced scene
-	referencingEmpty, err := sceneRepo.FindRulesReferencingScene(ctx, "other-scene")
+	referencingEmpty, err := sceneRepo.FindAutomationsReferencingScene(ctx, "other-scene")
 	if err != nil || len(referencingEmpty) != 0 {
-		t.Fatalf("expected 0 referencing rules for other-scene, got %v", referencingEmpty)
+		t.Fatalf("expected 0 referencing automations for other-scene, got %v", referencingEmpty)
 	}
 }
 

@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router"
 import { useAuth } from "@/features/auth/auth-context"
 import { LoginPage } from "@/features/auth/login-page"
 import { AutomationsPage } from "@/features/automations/automations-page"
-import { RuleUpsertPage } from "@/features/automations/rule-upsert-page"
+import { AutomationUpsertPage } from "@/features/automations/automation-upsert-page"
 import { SceneUpsertPage } from "@/features/automations/scene-upsert-page"
 import { ScenesPage } from "@/features/automations/scenes-page"
 import { DeviceUpsertPage } from "@/features/operations/device-upsert-page"
@@ -112,8 +112,8 @@ export function AppRouter() {
                 <Route path="scenes" element={<ScenesPage />} />
               </Route>
               <Route element={<PermissionRoute checks={[["automation", "manage"]]} fallback="/automations" />}>
-                <Route path="automations/new" element={<RuleUpsertPage />} />
-                <Route path="automations/:ruleId" element={<RuleUpsertPage />} />
+                <Route path="automations/new" element={<AutomationUpsertPage />} />
+                <Route path="automations/:automationId" element={<AutomationUpsertPage />} />
                 <Route path="scenes/new" element={<SceneUpsertPage />} />
                 <Route path="scenes/:sceneId" element={<SceneUpsertPage />} />
               </Route>

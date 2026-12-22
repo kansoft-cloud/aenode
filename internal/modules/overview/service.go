@@ -124,13 +124,13 @@ func (s *Service) queryKPIs(ctx context.Context) (OverviewKPIs, error) {
 		return kpis, fmt.Errorf("count devices: %w", err)
 	}
 
-	// Rules: active (is_enabled = 1) / total
+	// Automations: active (is_enabled = 1) / total
 	err = s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_enabled = 1 THEN 1 ELSE 0 END), 0)
-		FROM rules;
+		FROM automations;
 	`).Scan(&kpis.Rules.Total, &kpis.Rules.Active)
 	if err != nil && err != sql.ErrNoRows {
-		return kpis, fmt.Errorf("count rules: %w", err)
+		return kpis, fmt.Errorf("count automations: %w", err)
 	}
 
 	// Scenes: active (is_running = 1) / total

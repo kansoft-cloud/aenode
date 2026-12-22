@@ -7,74 +7,101 @@ import { AppShell } from "@/layouts/app-shell"
 import { getBasePath } from "@/shared/lib/base-path"
 import { hasPermission } from "@/shared/lib/permissions"
 
-const LoginPage = React.lazy(() =>
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazyRoute<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+): React.ComponentType<React.ComponentProps<T>> {
+  let Lazy: React.LazyExoticComponent<T> | null = null
+  let failed = false
+  const getLazy = () => {
+    if (!Lazy || failed) {
+      failed = false
+      Lazy = React.lazy(() =>
+        factory().catch((err) => {
+          failed = true
+          throw err
+        })
+      )
+    }
+    return Lazy
+  }
+  return function LazyRouteWrapper(props: React.ComponentProps<T>) {
+    const Comp = getLazy() as React.ComponentType<React.ComponentProps<T>>
+    return <Comp {...props} />
+  }
+}
+
+const LoginPage = lazyRoute(() =>
   import("@/features/auth/login-page").then((m) => ({ default: m.LoginPage }))
 )
-const AutomationsPage = React.lazy(() =>
+const AutomationsPage = lazyRoute(() =>
   import("@/features/automations/automations-page").then((m) => ({ default: m.AutomationsPage }))
 )
-const AutomationUpsertPage = React.lazy(() =>
+const AutomationUpsertPage = lazyRoute(() =>
   import("@/features/automations/automation-upsert-page").then((m) => ({ default: m.AutomationUpsertPage }))
 )
-const SceneUpsertPage = React.lazy(() =>
+const SceneUpsertPage = lazyRoute(() =>
   import("@/features/automations/scene-upsert-page").then((m) => ({ default: m.SceneUpsertPage }))
 )
-const ScenesPage = React.lazy(() =>
+const ScenesPage = lazyRoute(() =>
   import("@/features/automations/scenes-page").then((m) => ({ default: m.ScenesPage }))
 )
-const DeviceUpsertPage = React.lazy(() =>
+const DeviceUpsertPage = lazyRoute(() =>
   import("@/features/operations/device-upsert-page").then((m) => ({ default: m.DeviceUpsertPage }))
 )
-const DevicesPage = React.lazy(() =>
+const DevicesPage = lazyRoute(() =>
   import("@/features/operations/devices-page").then((m) => ({ default: m.DevicesPage }))
 )
-const OperationsPage = React.lazy(() =>
+const OperationsPage = lazyRoute(() =>
   import("@/features/operations/operations-page").then((m) => ({ default: m.OperationsPage }))
 )
-const ZonesPage = React.lazy(() =>
+const ZonesPage = lazyRoute(() =>
   import("@/features/operations/zones-page").then((m) => ({ default: m.ZonesPage }))
 )
-const OverviewPage = React.lazy(() =>
+const OverviewPage = lazyRoute(() =>
   import("@/features/overview/overview-page").then((m) => ({ default: m.OverviewPage }))
 )
-const SettingsBackupPage = React.lazy(() =>
+const SettingsAppPage = lazyRoute(() =>
+  import("@/features/settings/settings-app-page").then((m) => ({ default: m.SettingsAppPage }))
+)
+const SettingsBackupPage = lazyRoute(() =>
   import("@/features/settings/settings-backup-page").then((m) => ({ default: m.SettingsBackupPage }))
 )
-const SettingsCatalogTypePage = React.lazy(() =>
+const SettingsCatalogTypePage = lazyRoute(() =>
   import("@/features/settings/settings-catalog-type-page").then((m) => ({ default: m.SettingsCatalogTypePage }))
 )
-const SettingsCloudPage = React.lazy(() =>
+const SettingsCloudPage = lazyRoute(() =>
   import("@/features/settings/settings-cloud-page").then((m) => ({ default: m.SettingsCloudPage }))
 )
-const SettingsPage = React.lazy(() =>
+const SettingsPage = lazyRoute(() =>
   import("@/features/settings/settings-page").then((m) => ({ default: m.SettingsPage }))
 )
-const SettingsProfilePage = React.lazy(() =>
+const SettingsProfilePage = lazyRoute(() =>
   import("@/features/settings/settings-profile-page").then((m) => ({ default: m.SettingsProfilePage }))
 )
-const SettingsRolesPage = React.lazy(() =>
+const SettingsRolesPage = lazyRoute(() =>
   import("@/features/settings/settings-roles-page").then((m) => ({ default: m.SettingsRolesPage }))
 )
-const SettingsUsersPage = React.lazy(() =>
+const SettingsUsersPage = lazyRoute(() =>
   import("@/features/settings/settings-users-page").then((m) => ({ default: m.SettingsUsersPage }))
 )
-const ControllerDetailPage = React.lazy(() =>
+const ControllerDetailPage = lazyRoute(() =>
   import("@/features/system/controller-detail-page").then((m) => ({ default: m.ControllerDetailPage }))
 )
-const ControllersPage = React.lazy(() =>
+const ControllersPage = lazyRoute(() =>
   import("@/features/system/controllers-page").then((m) => ({ default: m.ControllersPage }))
 )
-const ActivityLogsPage = React.lazy(() =>
+const ActivityLogsPage = lazyRoute(() =>
   import("@/features/system/logs-page").then((m) => ({ default: m.ActivityLogsPage }))
 )
-const LogsRedirectPage = React.lazy(() =>
+const LogsRedirectPage = lazyRoute(() =>
   import("@/features/system/logs-page").then((m) => ({ default: m.LogsRedirectPage }))
 )
-const SystemLogsPage = React.lazy(() =>
+const SystemLogsPage = lazyRoute(() =>
   import("@/features/system/logs-page").then((m) => ({ default: m.SystemLogsPage }))
 )
 
-function RouteFallback() {
+export function RouteFallback() {
   return (
     <div className="flex min-h-[40vh] items-center justify-center">
       <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -191,6 +218,7 @@ export function AppRouter() {
               </Route>
               <Route path="settings" element={<SettingsPage />}>
                 <Route path="profile" element={<SettingsProfilePage />} />
+                <Route path="app" element={<SettingsAppPage />} />
                 <Route element={<PermissionRoute checks={[["user", "read"]]} />}>
                   <Route path="users" element={<SettingsUsersPage />} />
                   <Route path="roles" element={<SettingsRolesPage />} />

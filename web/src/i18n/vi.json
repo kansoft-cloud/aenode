@@ -277,6 +277,7 @@
     "theme": "Giao diện",
     "tabs": {
       "account": "Hồ sơ",
+      "app": "Ứng dụng",
       "usersRoles": "Người dùng & Vai trò",
       "types": "Danh mục Loại",
       "cloud": "Kết nối Cloud",
@@ -289,6 +290,28 @@
       "controllerTypes": "Phân loại bo mạch ESP32, Relay...",
       "cloud": "Cấu hình tunnel kết nối Cloud Server",
       "backup": "Xuất hoặc khôi phục cơ sở dữ liệu SQLite"
+    },
+    "app": {
+      "statusInstalled": "Đã cài đặt",
+      "statusBrowser": "Trình duyệt",
+      "installTitle": "Cài đặt ứng dụng",
+      "installButton": "Cài đặt ứng dụng",
+      "installSuccess": "Đã cài đặt ứng dụng",
+      "alreadyInstalled": "Đã cài trên thiết bị này.",
+      "guideTitle": "Hướng dẫn cài đặt",
+      "iosTitle": "iPhone / iPad (Safari)",
+      "iosStep1": "Mở bằng **Safari**",
+      "iosStep2": "Bấm **Chia sẻ**",
+      "iosStep3": "Chọn **Thêm vào MH chính** → **Thêm**",
+      "chromeTitle": "Chrome / Edge",
+      "chromeStep1": "HTTPS: bấm **Cài đặt** ở thanh địa chỉ",
+      "chromeStep2": "Máy tính: **⋮** → **Truyền, lưu và chia sẻ** → **Cài đặt trang dưới dạng ứng dụng**",
+      "chromeStep3": "Android: **⋮** → **Thêm vào màn hình chính**",
+      "updateTitle": "Cập nhật ứng dụng",
+      "checkUpdate": "Cập nhật ứng dụng",
+      "installUpdate": "Cài bản cập nhật mới",
+      "updateAvailableHint": "Có bản mới — bấm để cập nhật.",
+      "updateFailed": "Không thể làm mới ứng dụng"
     },
     "profile": {
       "infoTitle": "Thông tin tài khoản",
@@ -407,8 +430,8 @@
       "triggerMissing": "Kích hoạt không còn tồn tại",
       "selectTriggerType": "Chọn loại kích hoạt",
       "emptyTriggers": "Chưa có kích hoạt nào. Thêm ít nhất 1 kích hoạt để lưu.",
-      "logicAnd": "VÀ",
-      "logicOr": "HOẶC",
+      "logicAnd": "Và",
+      "logicOr": "Hoặc",
       "addConditionShort": "Điều kiện",
       "steps": "Luồng xử lý",
       "addStep": "Thêm bước",
@@ -425,11 +448,12 @@
       "timeoutAction": "Khi hết giờ",
       "timeoutStop": "Dừng luồng",
       "timeoutContinue": "Tiếp tục bước sau",
-      "ifBranch": "NẾU",
-      "elseIfBranch": "NẾU KHÁC",
-      "elseBranch": "NGƯỢC LẠI",
-      "addElseIf": "Thêm NẾU KHÁC",
-      "addElse": "Thêm NGƯỢC LẠI",
+      "ifBranch": "Nếu",
+      "thenBranch": "Thì",
+      "elseIfBranch": "Hoặc nếu",
+      "elseBranch": "Ngược lại thì",
+      "addElseIf": "Hoặc nếu",
+      "addElse": "Ngược lại thì",
       "emptyConditions": "Chưa có điều kiện nào.",
       "stepTypes": {
         "device_control": "Điều khiển thiết bị",
@@ -438,7 +462,7 @@
         "stop_scene": "Dừng kịch bản",
         "delay": "Chờ",
         "wait_for_condition": "Chờ điều kiện",
-        "if": "Nếu / Thì"
+        "if": "Nếu"
       }
     },
     "rules": {
@@ -1243,6 +1267,7 @@
         "device": "Thiết bị",
         "controller": "Bộ điều khiển",
         "zone": "Khu vực",
+        "automation": "Tự động hóa",
         "rule": "Quy tắc",
         "scene": "Kịch bản",
         "system": "Hệ thống",

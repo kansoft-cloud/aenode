@@ -85,7 +85,7 @@ function createStepByType(type: FlowStepType, scenes: SceneItem[]): FlowStepItem
   }
 }
 
-function AddActionButton({
+export function AddActionButton({
   depth,
   scenes,
   onAdd,
@@ -216,6 +216,8 @@ interface WorkflowTimelineProps {
   activeStepId?: string
   remainingSec?: number
   stepStates?: Record<string, SceneStepState>
+  headerLeading?: React.ReactNode
+  addButtonPlacement?: "header" | "footer" | "none"
   onChange: (next: FlowStepItem[]) => void
 }
 
@@ -231,6 +233,8 @@ export function WorkflowTimeline({
   activeStepId,
   remainingSec,
   stepStates,
+  headerLeading,
+  addButtonPlacement = "footer",
   onChange,
 }: WorkflowTimelineProps) {
   const { t } = useI18n()
@@ -252,8 +256,19 @@ export function WorkflowTimeline({
     onChange(arrayMove(steps, oldIndex, newIndex))
   }
 
+  const showHeaderAdd = addButtonPlacement === "header" && !disabled
+
   return (
     <div className="flex flex-col gap-2.5">
+      {(headerLeading || showHeaderAdd) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">{headerLeading}</div>
+          {showHeaderAdd && (
+            <AddActionButton depth={depth} scenes={scenes} onAdd={handleAppend} />
+          )}
+        </div>
+      )}
+
       {steps.length === 0 ? (
         <div className="rounded-lg border border-dashed px-3 py-3 text-center text-xs text-muted-foreground">
           {t.automations.workflows.emptySteps}
@@ -291,7 +306,7 @@ export function WorkflowTimeline({
         </DndContext>
       )}
 
-      {!disabled && (
+      {!disabled && addButtonPlacement === "footer" && (
         <div className="flex justify-end">
           <AddActionButton depth={depth} scenes={scenes} onAdd={handleAppend} />
         </div>

@@ -101,6 +101,11 @@ func newSPAHandler(distFS fs.FS, nodeName string) http.HandlerFunc {
 			}
 		}
 
+		if strings.HasPrefix(cleanPath, "assets/") {
+			http.NotFound(w, r)
+			return
+		}
+
 		tunnelID := sanitizeTunnelID(r.Header.Get("X-Tunnel-ID"))
 		if tunnelID == "" && len(rootIndexHTML) > 0 {
 			serveHTMLBytes(w, r, rootIndexHTML, rootIndexHTMLGz)

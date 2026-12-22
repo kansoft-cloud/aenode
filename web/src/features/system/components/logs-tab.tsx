@@ -46,6 +46,7 @@ const RESOURCE_OPTIONS = [
   "controller",
   "io_point",
   "zone",
+  "automation",
   "rule",
   "scene",
   "automation_log",

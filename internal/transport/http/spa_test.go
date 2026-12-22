@@ -145,6 +145,14 @@ func TestSPAHandler(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-cache" {
 		t.Fatalf("expected 200 + no-cache for sw.js, got %d %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}
+
+	// 12. Missing /assets/* returns 404, not index.html
+	req = httptest.NewRequest(http.MethodGet, "/assets/missing.js", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for missing asset, got %d", rec.Code)
+	}
 }
 
 func mustGunzip(t *testing.T, data []byte) string {

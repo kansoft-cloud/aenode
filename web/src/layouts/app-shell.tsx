@@ -7,6 +7,7 @@ import {
   History,
   Layers,
   LayoutGrid,
+  Loader2,
   LogOut,
   MapPin,
   MoreHorizontal,
@@ -46,6 +47,7 @@ import {
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
+import { RouteErrorBoundary } from "@/shared/components/app-error-boundary"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { TopControls } from "@/shared/components/top-controls"
 import { WsStatusBadge } from "@/shared/components/ws-status-badge"
@@ -377,33 +379,45 @@ export function AppShell() {
 
         {/* Main Content Area: only <main> scrolls */}
         <SidebarInset className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 md:px-6">
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="hidden md:inline-flex" />
-              <div className="flex items-center gap-2 md:hidden">
-                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
-                  <img src={withBasePath("/pwa-192x192.png")} alt="" className="size-4 object-contain" />
-                </div>
-                <div className="grid min-w-0 leading-tight">
-                  <span className="truncate text-sm font-semibold">{t.appName}</span>
-                  {nodeVersion && (
-                    <span className="truncate text-[11px] text-muted-foreground tabular-nums">
-                      {nodeVersion.version}
-                    </span>
-                  )}
+          <header className="fixed inset-x-0 top-0 z-40 shrink-0 border-b border-sidebar-border bg-sidebar pt-[env(safe-area-inset-top)] md:static md:inset-x-auto md:top-auto md:z-auto md:pt-0">
+            <div className="flex h-14 items-center justify-between px-4 md:px-6">
+              <div className="flex items-center gap-2">
+                <SidebarTrigger className="hidden md:inline-flex" />
+                <div className="flex items-center gap-2 md:hidden">
+                  <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+                    <img src={withBasePath("/pwa-192x192.png")} alt="" className="size-4 object-contain" />
+                  </div>
+                  <div className="grid min-w-0 leading-tight">
+                    <span className="truncate text-sm font-semibold">{t.appName}</span>
+                    {nodeVersion && (
+                      <span className="truncate text-[11px] text-muted-foreground tabular-nums">
+                        {nodeVersion.version}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-1.5">
-              <WsStatusBadge />
-              <TopControls />
+              <div className="flex items-center gap-1.5">
+                <WsStatusBadge />
+                <TopControls />
+              </div>
             </div>
           </header>
 
-          <main className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-24 md:px-6 md:py-6">
-              <Outlet />
+          <main className="min-h-0 flex-1 overflow-y-auto pt-[calc(3.5rem+env(safe-area-inset-top))] md:pt-0">
+            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:py-6">
+              <RouteErrorBoundary>
+                <React.Suspense
+                  fallback={
+                    <div className="flex min-h-[40vh] items-center justify-center">
+                      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+                    </div>
+                  }
+                >
+                  <Outlet />
+                </React.Suspense>
+              </RouteErrorBoundary>
             </div>
           </main>
         </SidebarInset>
@@ -411,7 +425,7 @@ export function AppShell() {
         {/* Mobile Bottom Tab Bar (4 primary + More) */}
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {mobilePrimary.map((item) => {
             const Icon = item.icon

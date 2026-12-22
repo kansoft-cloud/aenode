@@ -43,6 +43,7 @@ interface WorkflowConditionListProps {
   disabled?: boolean
   headerLeading?: React.ReactNode
   headerTrailing?: React.ReactNode
+  addButtonPlacement?: "header" | "footer" | "none"
 }
 
 export function WorkflowConditionList({
@@ -58,6 +59,7 @@ export function WorkflowConditionList({
   disabled = false,
   headerLeading,
   headerTrailing,
+  addButtonPlacement = "footer",
 }: WorkflowConditionListProps) {
   const { t } = useI18n()
   const { ioMap, handleHydratePoint } = useHydratedIOPointMap(ioPoints)
@@ -80,7 +82,10 @@ export function WorkflowConditionList({
     trig.name?.trim() ||
     t.automations.workflows.triggerDefaultName.replace("{{n}}", String(idx + 1))
 
-  const hasHeader = Boolean(headerLeading || conditions.length >= 2 || headerTrailing)
+  const showHeaderAdd = addButtonPlacement === "header" && !disabled
+  const hasHeader = Boolean(
+    headerLeading || conditions.length >= 2 || headerTrailing || showHeaderAdd
+  )
 
   return (
     <div className="flex flex-col gap-2">
@@ -116,8 +121,16 @@ export function WorkflowConditionList({
             )}
           </div>
 
-          {headerTrailing && (
-            <div className="flex shrink-0 items-center gap-1">{headerTrailing}</div>
+          {(showHeaderAdd || headerTrailing) && (
+            <div className="flex shrink-0 items-center gap-1">
+              {showHeaderAdd && (
+                <Button type="button" size="xs" variant="outline" onClick={handleAdd}>
+                  <Plus data-icon="inline-start" />
+                  <span>{t.automations.workflows.addConditionShort}</span>
+                </Button>
+              )}
+              {headerTrailing}
+            </div>
           )}
         </div>
       )}
@@ -464,7 +477,7 @@ export function WorkflowConditionList({
         })
       )}
 
-      {!disabled && (
+      {!disabled && addButtonPlacement === "footer" && (
         <div className="flex justify-end">
           <Button type="button" size="xs" variant="outline" onClick={handleAdd}>
             <Plus data-icon="inline-start" />

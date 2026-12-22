@@ -277,6 +277,7 @@
     "theme": "Appearance",
     "tabs": {
       "account": "Profile",
+      "app": "App",
       "usersRoles": "Users & Roles",
       "types": "Catalog Types",
       "cloud": "Cloud Tunnel",
@@ -289,6 +290,28 @@
       "controllerTypes": "Categorize ESP32 and relay boards...",
       "cloud": "Configure Cloud Server tunnel connection",
       "backup": "Export or restore SQLite database snapshots"
+    },
+    "app": {
+      "statusInstalled": "Installed",
+      "statusBrowser": "Browser",
+      "installTitle": "Install App",
+      "installButton": "Install App",
+      "installSuccess": "App installed",
+      "alreadyInstalled": "Installed on this device.",
+      "guideTitle": "Install Guide",
+      "iosTitle": "iPhone / iPad (Safari)",
+      "iosStep1": "Open in **Safari**",
+      "iosStep2": "Tap **Share**",
+      "iosStep3": "Tap **Add to Home Screen** → **Add**",
+      "chromeTitle": "Chrome / Edge",
+      "chromeStep1": "HTTPS: click **Install** in the address bar",
+      "chromeStep2": "Desktop: **⋮** → **Cast, save, and share** → **Install page as app**",
+      "chromeStep3": "Android: **⋮** → **Add to Home screen**",
+      "updateTitle": "App Updates",
+      "checkUpdate": "Update App",
+      "installUpdate": "Install New Update",
+      "updateAvailableHint": "Update ready — click to apply.",
+      "updateFailed": "Failed to refresh the app"
     },
     "profile": {
       "infoTitle": "Account Information",
@@ -407,8 +430,8 @@
       "triggerMissing": "Trigger no longer exists",
       "selectTriggerType": "Select trigger type",
       "emptyTriggers": "No triggers yet. Add at least one trigger to save.",
-      "logicAnd": "AND",
-      "logicOr": "OR",
+      "logicAnd": "And",
+      "logicOr": "Or",
       "addConditionShort": "Condition",
       "steps": "Flow steps",
       "addStep": "Add step",
@@ -425,11 +448,12 @@
       "timeoutAction": "On timeout",
       "timeoutStop": "Stop workflow",
       "timeoutContinue": "Continue to next step",
-      "ifBranch": "IF",
-      "elseIfBranch": "ELSE IF",
-      "elseBranch": "ELSE",
-      "addElseIf": "Add ELSE IF",
-      "addElse": "Add ELSE",
+      "ifBranch": "If",
+      "thenBranch": "Then",
+      "elseIfBranch": "Else if",
+      "elseBranch": "Else",
+      "addElseIf": "Else if",
+      "addElse": "Else",
       "emptyConditions": "No conditions yet.",
       "stepTypes": {
         "device_control": "Control device",
@@ -438,7 +462,7 @@
         "stop_scene": "Stop scene",
         "delay": "Delay",
         "wait_for_condition": "Wait for condition",
-        "if": "If / Else"
+        "if": "If"
       }
     },
     "rules": {
@@ -1243,6 +1267,7 @@
         "device": "Device",
         "controller": "Controller",
         "zone": "Zone",
+        "automation": "Automation",
         "rule": "Rule",
         "scene": "Scene",
         "system": "System",

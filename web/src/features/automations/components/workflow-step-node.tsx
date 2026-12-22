@@ -54,7 +54,7 @@ import { useHydratedDeviceMap, useHydratedIOPointMap } from "./rule-step-cards"
 import { IOPointCombobox, SceneCombobox } from "./rule-target-comboboxes"
 import { getDefaultValueForPoint, StepValueInput } from "./step-value-input"
 import { WorkflowConditionList } from "./workflow-condition-list"
-import { WorkflowTimeline } from "./workflow-timeline"
+import { AddActionButton, WorkflowTimeline } from "./workflow-timeline"
 
 function newLocalId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -209,6 +209,62 @@ export function WorkflowStepNode({
             <span className="tabular-nums">· {formatCountdownSec(remainingSec)}</span>
           )}
         </Badge>
+      )}
+
+      {!disabled && step.type === "wait_for_condition" && (
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={() =>
+            onUpdate({
+              ...step,
+              conditions: [
+                ...(step.conditions ?? []),
+                { type: "device", target_id: "", operator: "eq", value: true },
+              ],
+            })
+          }
+        >
+          <Plus data-icon="inline-start" />
+          <span>{t.automations.workflows.addConditionShort}</span>
+        </Button>
+      )}
+
+      {!disabled && step.type === "if" && (
+        <>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              const newBr: FlowBranchItem = {
+                id: newLocalId(),
+                condition_logic: "and",
+                conditions: [
+                  { type: "device", target_id: "", operator: "eq", value: true },
+                ],
+                steps: [],
+              }
+              onUpdate({ ...step, branches: [...(step.branches ?? []), newBr] })
+            }}
+          >
+            <Plus data-icon="inline-start" />
+            <span>{t.automations.workflows.addElseIf}</span>
+          </Button>
+
+          {step.else_steps === undefined && (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => onUpdate({ ...step, else_steps: [] })}
+            >
+              <Plus data-icon="inline-start" />
+              <span>{t.automations.workflows.addElse}</span>
+            </Button>
+          )}
+        </>
       )}
 
       {!disabled && (
@@ -380,7 +436,7 @@ export function WorkflowStepNode({
         stepStatus === "failed" && "border-destructive/50"
       )}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {!disabled && dragHandleProps && (
             <button
@@ -411,6 +467,7 @@ export function WorkflowStepNode({
               devices={devices}
               allowTimeRange
               disabled={disabled}
+              addButtonPlacement="none"
             />
 
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -551,6 +608,7 @@ export function WorkflowStepNode({
                       disabled={disabled}
                       headerLeading={branchTrigger}
                       headerTrailing={branchDeleteBtn}
+                      addButtonPlacement="header"
                     />
 
                     <div className="border-t border-border/70" />
@@ -567,6 +625,15 @@ export function WorkflowStepNode({
                       activeStepId={activeStepId}
                       remainingSec={remainingSec}
                       stepStates={stepStates}
+                      headerLeading={
+                        <Badge
+                          variant="outline"
+                          className="h-5 border-emerald-500/40 bg-emerald-500/10 px-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                        >
+                          {t.automations.workflows.thenBranch}
+                        </Badge>
+                      }
+                      addButtonPlacement="header"
                       onChange={(nextSteps) =>
                         onUpdate({
                           ...step,
@@ -608,15 +675,29 @@ export function WorkflowStepNode({
                   </CollapsibleTrigger>
 
                   {!disabled && (
-                    <Button
-                      type="button"
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={t.common.delete}
-                      onClick={() => onUpdate({ ...step, else_steps: undefined })}
-                    >
-                      <Trash2 className="size-3.5 text-destructive" />
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {!collapsedBranches["else"] && (
+                        <AddActionButton
+                          depth={depth + 1}
+                          scenes={scenes}
+                          onAdd={(newStep) =>
+                            onUpdate({
+                              ...step,
+                              else_steps: [...(step.else_steps ?? []), newStep],
+                            })
+                          }
+                        />
+                      )}
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t.common.delete}
+                        onClick={() => onUpdate({ ...step, else_steps: undefined })}
+                      >
+                        <Trash2 className="size-3.5 text-destructive" />
+                      </Button>
+                    </div>
                   )}
                 </div>
 
@@ -633,46 +714,11 @@ export function WorkflowStepNode({
                     activeStepId={activeStepId}
                     remainingSec={remainingSec}
                     stepStates={stepStates}
+                    addButtonPlacement="none"
                     onChange={(nextSteps) => onUpdate({ ...step, else_steps: nextSteps })}
                   />
                 </CollapsibleContent>
               </Collapsible>
-            )}
-
-            {!disabled && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() => {
-                    const newBr: FlowBranchItem = {
-                      id: newLocalId(),
-                      condition_logic: "and",
-                      conditions: [
-                        { type: "device", target_id: "", operator: "eq", value: true },
-                      ],
-                      steps: [],
-                    }
-                    onUpdate({ ...step, branches: [...(step.branches ?? []), newBr] })
-                  }}
-                >
-                  <Plus data-icon="inline-start" />
-                  <span>{t.automations.workflows.addElseIf}</span>
-                </Button>
-
-                {step.else_steps === undefined && (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    onClick={() => onUpdate({ ...step, else_steps: [] })}
-                  >
-                    <Plus data-icon="inline-start" />
-                    <span>{t.automations.workflows.addElse}</span>
-                  </Button>
-                )}
-              </div>
             )}
           </div>
         )}

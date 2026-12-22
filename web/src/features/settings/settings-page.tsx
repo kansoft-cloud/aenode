@@ -5,6 +5,7 @@ import {
   MapPin,
   Router,
   Shield,
+  Smartphone,
   User,
   Users,
   type LucideIcon,
@@ -81,6 +82,11 @@ export function SettingsPage() {
               },
             ]
           : []),
+        {
+          to: "/settings/app",
+          label: t.settings.tabs.app,
+          icon: Smartphone,
+        },
       ],
     },
     {

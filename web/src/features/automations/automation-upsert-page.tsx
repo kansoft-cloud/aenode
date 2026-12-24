@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { FormFieldLabel } from "@/shared/components/form-field"
 import { FormDetailSkeleton } from "@/shared/components/skeletons"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isAbortError } from "@/shared/lib/api-client"
 import {
   createAutomation,
@@ -93,96 +94,89 @@ export function AutomationUpsertPage() {
   const [validationFocus, setValidationFocus] = React.useState<ValidationFocus | null>(null)
   const [highlightedTargetKey, setHighlightedTargetKey] = React.useState<string | null>(null)
 
-  React.useEffect(() => {
-    const controller = new AbortController()
-    const load = async () => {
-      try {
-        const [pts, condDevs, actDevs, availScenes, auto, srvTime] = await Promise.all([
-          listAllIOPoints(controller.signal).catch((err) => {
+  useDeferredEffect(async (signal) => {
+    try {
+      const [pts, condDevs, actDevs, availScenes, auto, srvTime] = await Promise.all([
+        listAllIOPoints(signal).catch((err) => {
+          if (isAbortError(err)) throw err
+          return []
+        }),
+        searchAutomationDevices("condition", "", undefined, undefined, signal)
+          .then((r) => r.items)
+          .catch((err) => {
             if (isAbortError(err)) throw err
             return []
           }),
-          searchAutomationDevices("condition", "", undefined, undefined, controller.signal)
-            .then((r) => r.items)
-            .catch((err) => {
-              if (isAbortError(err)) throw err
-              return []
-            }),
-          searchAutomationDevices("action", "", undefined, undefined, controller.signal)
-            .then((r) => r.items)
-            .catch((err) => {
-              if (isAbortError(err)) throw err
-              return []
-            }),
-          listAvailableScenes({ automationId, signal: controller.signal })
-            .then((r) => r.items)
-            .catch((err) => {
-              if (isAbortError(err)) throw err
-              return []
-            }),
-          isEdit && automationId
-            ? getAutomation(automationId, controller.signal).catch((err) => {
-                if (isAbortError(err)) throw err
-                return null
-              })
-            : Promise.resolve(null),
-          getServerTime(controller.signal).catch((err) => {
+        searchAutomationDevices("action", "", undefined, undefined, signal)
+          .then((r) => r.items)
+          .catch((err) => {
             if (isAbortError(err)) throw err
-            return null
+            return []
           }),
-        ])
-        if (controller.signal.aborted) return
-
-        if (isEdit && !auto) {
-          navigate("/automations", { replace: true })
-          return
-        }
-
-        setIoPoints(pts)
-        setConditionDevices(condDevs)
-        setActionDevices(actDevs)
-        setScenes(availScenes)
-        setServerTime(srvTime)
-
-        if (auto) {
-          const cooldownStr = String(auto.cooldown_sec)
-          const runMode: ConcurrencyMode = auto.mode === "restart" ? "restart" : "single"
-          setName(auto.name)
-          setIsEnabled(auto.is_enabled)
-          setMode(runMode)
-          setCooldown(cooldownStr)
-          setTriggers(auto.triggers)
-          setSteps(auto.steps)
-          setInitialLiveState(auto.live_state ?? null)
-          setInitialSnapshot(
-            serializeAutomationForm({
-              name: auto.name.trim(),
-              is_enabled: auto.is_enabled,
-              mode: runMode,
-              cooldown_sec: Number(cooldownStr) || 0,
-              triggers: auto.triggers,
-              steps: auto.steps,
+        listAvailableScenes({ automationId, signal })
+          .then((r) => r.items)
+          .catch((err) => {
+            if (isAbortError(err)) throw err
+            return []
+          }),
+        isEdit && automationId
+          ? getAutomation(automationId, signal).catch((err) => {
+              if (isAbortError(err)) throw err
+              return null
             })
-          )
-        } else {
-          setName("")
-          setIsEnabled(true)
-          setMode("single")
-          setCooldown("0")
-          setTriggers([])
-          setSteps([])
-          setInitialLiveState(null)
-          setInitialSnapshot(null)
-        }
-      } catch (err) {
-        if (isAbortError(err) || controller.signal.aborted) return
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
+          : Promise.resolve(null),
+        getServerTime(signal).catch((err) => {
+          if (isAbortError(err)) throw err
+          return null
+        }),
+      ])
+      if (signal.aborted) return
+
+      if (isEdit && !auto) {
+        navigate("/automations", { replace: true })
+        return
       }
-    }
-    void load()
-    return () => {
-      controller.abort()
+
+      setIoPoints(pts)
+      setConditionDevices(condDevs)
+      setActionDevices(actDevs)
+      setScenes(availScenes)
+      setServerTime(srvTime)
+
+      if (auto) {
+        const cooldownStr = String(auto.cooldown_sec)
+        const runMode: ConcurrencyMode = auto.mode === "restart" ? "restart" : "single"
+        setName(auto.name)
+        setIsEnabled(auto.is_enabled)
+        setMode(runMode)
+        setCooldown(cooldownStr)
+        setTriggers(auto.triggers)
+        setSteps(auto.steps)
+        setInitialLiveState(auto.live_state ?? null)
+        setInitialSnapshot(
+          serializeAutomationForm({
+            name: auto.name.trim(),
+            is_enabled: auto.is_enabled,
+            mode: runMode,
+            cooldown_sec: Number(cooldownStr) || 0,
+            triggers: auto.triggers,
+            steps: auto.steps,
+          })
+        )
+      } else {
+        setName("")
+        setIsEnabled(true)
+        setMode("single")
+        setCooldown("0")
+        setTriggers([])
+        setSteps([])
+        setInitialLiveState(null)
+        setInitialSnapshot(null)
+      }
+    } catch (err) {
+      if (isAbortError(err) || signal.aborted) return
+    } finally {
+      if (!signal.aborted) setLoading(false)
     }
   }, [automationId, isEdit, navigate])
 

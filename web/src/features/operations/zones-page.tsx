@@ -21,6 +21,7 @@ import { CSS } from "@dnd-kit/utilities"
 import { ArrowUpDown, Layers, Plus, Search } from "lucide-react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -131,12 +132,11 @@ export function ZonesPage() {
   }, [parentId, trailState])
 
   // Reconstruct breadcrumb trail on F5 / deep link / browser Forward when not in local trail.
-  React.useEffect(() => {
+  useDeferredEffect((signal) => {
     if (!parentId || breadcrumbs.length > 0) return
-    const controller = new AbortController()
-    void getZone(parentId, controller.signal)
+    void getZone(parentId, signal)
       .then((zone) => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         setTrailState({
           forParentId: parentId,
           items:
@@ -146,10 +146,9 @@ export function ZonesPage() {
         })
       })
       .catch(() => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         setSearchParams({}, { replace: true })
       })
-    return () => controller.abort()
   }, [parentId, breadcrumbs.length, setSearchParams])
 
   const {

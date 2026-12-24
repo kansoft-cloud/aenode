@@ -43,7 +43,7 @@ class WsClient {
   private reconnectTimer: number | null = null
   private pingTimer: number | null = null
   private flushTimer: number | null = null
-  private topicListeners = new Map<string, Set<MessageListener>>()
+  private topicListeners = new Map<string, Map<MessageListener, boolean>>()
   private statusListeners = new Set<StatusListener>()
   // topic -> skipSnapshot (false wins if any active subscriber wants snapshot)
   private pendingSub = new Map<string, boolean>()
@@ -91,16 +91,16 @@ class WsClient {
     listener: MessageListener,
     opts?: SubscribeOptions
   ): () => void {
-    let set = this.topicListeners.get(topic)
-    const isNewTopic = !set || set.size === 0
-    if (!set) {
-      set = new Set()
-      this.topicListeners.set(topic, set)
+    const skipSnapshot = opts?.skipSnapshot ?? false
+    let map = this.topicListeners.get(topic)
+    const isNewTopic = !map || map.size === 0
+    if (!map) {
+      map = new Map()
+      this.topicListeners.set(topic, map)
     }
-    set.add(listener)
+    map.set(listener, skipSnapshot)
 
     if (isNewTopic && this.ws?.readyState === WebSocket.OPEN) {
-      const skipSnapshot = opts?.skipSnapshot ?? false
       if (this.pendingUnsub.has(topic)) {
         this.pendingUnsub.delete(topic)
       } else {
@@ -174,7 +174,7 @@ class WsClient {
     if (!msg.topic) return
     const listeners = this.topicListeners.get(msg.topic)
     if (!listeners) return
-    for (const fn of listeners) {
+    for (const fn of listeners.keys()) {
       fn(msg)
     }
   }
@@ -198,9 +198,28 @@ class WsClient {
       this.pendingUnsub.clear()
       this.setStatus("connected")
 
-      const activeTopics = Array.from(this.topicListeners.keys())
-      if (activeTopics.length > 0) {
-        this.send({ op: "subscribe", topics: activeTopics, skip_snapshot: false })
+      const withSnap: string[] = []
+      const noSnap: string[] = []
+      for (const [topic, listeners] of this.topicListeners.entries()) {
+        if (listeners.size === 0) continue
+        let allSkip = true
+        for (const skip of listeners.values()) {
+          if (!skip) {
+            allSkip = false
+            break
+          }
+        }
+        if (allSkip) {
+          noSnap.push(topic)
+        } else {
+          withSnap.push(topic)
+        }
+      }
+      if (withSnap.length > 0) {
+        this.send({ op: "subscribe", topics: withSnap, skip_snapshot: false })
+      }
+      if (noSnap.length > 0) {
+        this.send({ op: "subscribe", topics: noSnap, skip_snapshot: true })
       }
 
       this.pingTimer = window.setInterval(() => {

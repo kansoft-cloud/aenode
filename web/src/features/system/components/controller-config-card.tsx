@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/tooltip"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { FormFieldsSkeleton } from "@/shared/components/skeletons"
 import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
 import { hasPermission } from "@/shared/lib/permissions"
@@ -103,13 +104,12 @@ export function ControllerConfigCard({
   const [jsonDraft, setJsonDraft] = React.useState("")
   const [createPointTarget, setCreatePointTarget] = React.useState<PointRequestTarget | null>(null)
 
-  React.useEffect(() => {
-    let active = true
+  useDeferredEffect((signal) => {
     void Promise.all([
       getControllerConfig(controllerId).catch(() => null),
       listBoardProfiles().catch(() => [] as BoardProfileTemplate[]),
     ]).then(([cfg, profs]) => {
-      if (!active) return
+      if (signal.aborted) return
       setProfiles(profs)
       if (cfg) {
         const parsed = parseControllerUIConfig(cfg.config_json, cfg.board_profile || "custom")
@@ -133,9 +133,6 @@ export function ControllerConfigCard({
       }
       setLoading(false)
     })
-    return () => {
-      active = false
-    }
   }, [controllerId])
 
   useWsTopic(

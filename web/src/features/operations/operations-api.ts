@@ -80,12 +80,15 @@ export function updateZoneOrder(items: ZoneOrderInputItem[]) {
 export function listDeviceZoneOptions(
   search = "",
   cursor?: string,
-  limit = DEFAULT_PAGE_LIMIT
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
 ): Promise<CursorPage<ZoneItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (search.trim()) params.set("search", search.trim())
   if (cursor) params.set("cursor", cursor)
-  return apiCursorRequest<ZoneItem>(`/api/v1/devices/options/zones?${params.toString()}`)
+  return apiCursorRequest<ZoneItem>(`/api/v1/devices/options/zones?${params.toString()}`, {
+    signal,
+  })
 }
 
 export function listZoneParentOptions(

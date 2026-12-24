@@ -9,6 +9,7 @@ import { EmptyState } from "@/shared/components/empty-state"
 import { OverviewSkeleton } from "@/shared/components/skeletons"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isAbortError } from "@/shared/lib/api-client"
 import { hasPermission } from "@/shared/lib/permissions"
 import { useWsStatus, useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
@@ -106,6 +107,7 @@ export function OverviewPage() {
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [hardwareOpen, setHardwareOpen] = React.useState(false)
   const debounceTimerRef = React.useRef<number | null>(null)
+  const lastLoadedAtRef = React.useRef(0)
   const tErrorRef = React.useRef(tError)
   React.useEffect(() => {
     tErrorRef.current = tError
@@ -115,6 +117,7 @@ export function OverviewPage() {
     setIsRefreshing(true)
     try {
       const next = await fetchOverview()
+      lastLoadedAtRef.current = Date.now()
       setData(next)
       setHasLoaded(true)
       setLoadError(null)
@@ -135,6 +138,7 @@ export function OverviewPage() {
       debounceTimerRef.current = null
       void fetchOverview()
         .then((next) => {
+          lastLoadedAtRef.current = Date.now()
           setData(next)
           setHasLoaded(true)
           setLoadError(null)
@@ -153,29 +157,21 @@ export function OverviewPage() {
     }
   }, [])
 
-  React.useEffect(() => {
-    const controller = new AbortController()
-
-    const loadInitial = async () => {
-      try {
-        const next = await fetchOverview(controller.signal)
-        if (controller.signal.aborted) return
-        setData(next)
-        setHasLoaded(true)
-        setLoadError(null)
-      } catch (err) {
-        if (isAbortError(err) || controller.signal.aborted) return
-        const msg = tErrorRef.current(err)
-        toast.error(msg)
-        setLoadError(msg)
-      } finally {
-        if (!controller.signal.aborted) setIsLoading(false)
-      }
-    }
-
-    void loadInitial()
-    return () => {
-      controller.abort()
+  useDeferredEffect(async (signal) => {
+    try {
+      const next = await fetchOverview(signal)
+      if (signal.aborted) return
+      lastLoadedAtRef.current = Date.now()
+      setData(next)
+      setHasLoaded(true)
+      setLoadError(null)
+    } catch (err) {
+      if (isAbortError(err) || signal.aborted) return
+      const msg = tErrorRef.current(err)
+      toast.error(msg)
+      setLoadError(msg)
+    } finally {
+      if (!signal.aborted) setIsLoading(false)
     }
   }, [])
 
@@ -222,13 +218,14 @@ export function OverviewPage() {
   const handleDomainEvent = React.useCallback(
     (msg: WsMessage) => {
       if (msg.type !== "event") return
+      if (Date.now() - lastLoadedAtRef.current < 3_000) return
       scheduleOverviewRefresh()
     },
     [scheduleOverviewRefresh]
   )
 
-  useWsTopic("controller.status", handleDomainEvent)
-  useWsTopic("iopoint.state", handleDomainEvent)
+  useWsTopic("controller.status", handleDomainEvent, { skipSnapshot: true })
+  useWsTopic("iopoint.state", handleDomainEvent, { skipSnapshot: true })
 
   const displayName = user?.display_name || user?.username || ""
   const canManageSystem = hasPermission(user?.role?.permissions, "system", "manage")

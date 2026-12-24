@@ -31,6 +31,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { EmptyState } from "@/shared/components/empty-state"
 import { InfiniteScrollSentinel } from "@/shared/components/infinite-scroll-sentinel"
@@ -226,26 +227,22 @@ export function ControllerIOCard({
     setLoading(true)
   }
 
-  React.useEffect(() => {
-    let cancelled = false
+  useDeferredEffect((signal) => {
     void listControllerIOPoints(controllerId, undefined, debouncedSearch)
       .then((page) => {
-        if (cancelled) return
+        if (signal.aborted) return
         syncPoints(page.items)
         setIoPoints(page.items)
         setNextCursor(page.next_cursor)
         setHasMore(page.has_more)
       })
       .catch((err) => {
-        if (cancelled) return
+        if (signal.aborted) return
         toast.error(tErrorRef.current(err))
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       })
-    return () => {
-      cancelled = true
-    }
   }, [controllerId, debouncedSearch, syncPoints])
 
   const handlePointState = React.useCallback((msg: WsMessage) => {

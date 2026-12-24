@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { FormFieldsSkeleton } from "@/shared/components/skeletons"
 import { withBasePath } from "@/shared/lib/base-path"
@@ -59,6 +60,10 @@ export function SystemUpdatePanel() {
   const mountedRef = React.useRef(true)
   const pollingRestartRef = React.useRef(false)
   const prevStartedAtRef = React.useRef<string | null>(null)
+  const tErrorRef = React.useRef(tError)
+  React.useEffect(() => {
+    tErrorRef.current = tError
+  }, [tError])
 
   React.useEffect(() => {
     mountedRef.current = true
@@ -67,23 +72,19 @@ export function SystemUpdatePanel() {
     }
   }, [])
 
-  React.useEffect(() => {
-    let active = true
+  useDeferredEffect((signal) => {
     setLoading(true)
     getSystemUpdateStatus()
       .then((res) => {
-        if (active) setStatus(res)
+        if (!signal.aborted) setStatus(res)
       })
       .catch((err) => {
-        if (active) toast.error(tError(err))
+        if (!signal.aborted) toast.error(tErrorRef.current(err))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       })
-    return () => {
-      active = false
-    }
-  }, [tError])
+  }, [])
 
   const startRestartPolling = React.useCallback(async () => {
     if (pollingRestartRef.current) return

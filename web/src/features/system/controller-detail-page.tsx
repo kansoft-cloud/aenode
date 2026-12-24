@@ -21,6 +21,7 @@ import { QuickTypeSelect } from "@/shared/components/quick-type-select"
 import { FormDetailSkeleton } from "@/shared/components/skeletons"
 import { StatusDot } from "@/shared/components/status-dot"
 import { WifiSignalBars } from "@/shared/components/wifi-signal-bars"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isAbortError } from "@/shared/lib/api-client"
 import { hasPermission } from "@/shared/lib/permissions"
 import { useWsTopic, wsClient, type WsMessage } from "@/shared/lib/ws-client"
@@ -66,6 +67,7 @@ export function ControllerDetailPage() {
   const [confirmAction, setConfirmAction] = React.useState<"disconnect" | "delete" | null>(null)
   const [confirmLoading, setConfirmLoading] = React.useState(false)
   const [activeTab, setActiveTab] = React.useState<"info" | "io" | "config">("info")
+  const [openedConfigForId, setOpenedConfigForId] = React.useState<string | null>(null)
 
   const [controller, setController] = React.useState<ControllerItem | null>(null)
   const [selectedZoneItem, setSelectedZoneItem] = React.useState<RefItem | null>(null)
@@ -109,19 +111,18 @@ export function ControllerDetailPage() {
     setLoading(true)
   }
 
-  React.useEffect(() => {
+  useDeferredEffect((signal) => {
     if (!controllerId) {
       navigate("/controllers", { replace: true })
       return
     }
-    const controller = new AbortController()
-    void getController(controllerId, controller.signal)
+    void getController(controllerId, signal)
       .catch((err) => {
         if (isAbortError(err)) throw err
         return null
       })
       .then((item) => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         if (!item) {
           navigate("/controllers", { replace: true })
           return
@@ -129,15 +130,11 @@ export function ControllerDetailPage() {
         applyLoadedController(item)
       })
       .catch((err) => {
-        if (isAbortError(err) || controller.signal.aborted) return
+        if (isAbortError(err) || signal.aborted) return
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       })
-
-    return () => {
-      controller.abort()
-    }
   }, [applyLoadedController, controllerId, navigate])
 
   React.useEffect(() => {
@@ -186,7 +183,7 @@ export function ControllerDetailPage() {
     }
     if (!p.is_online) {
       setTelemetry(null)
-    } else if (controllerId) {
+    } else if (msg.type === "event" && controllerId) {
       setFirmwareWaiting(false)
       void getController(controllerId)
         .then((item) => {
@@ -271,10 +268,19 @@ export function ControllerDetailPage() {
 
   const edge = controller?.runtime?.edge
   const desktopRightTab = activeTab === "info" ? "io" : activeTab
+  const shouldMountConfig =
+    Boolean(controller) &&
+    (openedConfigForId === controller?.id || desktopRightTab === "config")
   const desktopRightTabs = (
     <Tabs
       value={desktopRightTab}
-      onValueChange={(v) => setActiveTab(v as "io" | "config")}
+      onValueChange={(v) => {
+        const nextTab = v as "io" | "config"
+        if (nextTab === "config" && controller) {
+          setOpenedConfigForId(controller.id)
+        }
+        setActiveTab(nextTab)
+      }}
     >
       <TabsList>
         <TabsTrigger value="io">{t.system.controllers.ioTab}</TabsTrigger>
@@ -525,13 +531,15 @@ export function ControllerDetailPage() {
                 />
               </div>
 
-              <div className={desktopRightTab === "config" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                <ControllerConfigCard
-                  controllerId={controller.id}
-                  isOnline={controller.is_online && controller.is_enabled}
-                  headerTabs={desktopRightTabs}
-                />
-              </div>
+              {shouldMountConfig && (
+                <div className={desktopRightTab === "config" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                  <ControllerConfigCard
+                    controllerId={controller.id}
+                    isOnline={controller.is_online && controller.is_enabled}
+                    headerTabs={desktopRightTabs}
+                  />
+                </div>
+              )}
             </div>
           </form>
         )}

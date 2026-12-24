@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { hasPermission } from "@/shared/lib/permissions"
@@ -38,6 +39,7 @@ export function ControlTab() {
   const valueLabels = useOperationValueLabels()
   const [selectedZone, setSelectedZone] = React.useState("")
   const [zoneFilterOpen, setZoneFilterOpen] = React.useState(false)
+  const [zonePopoverOpened, setZonePopoverOpened] = React.useState(false)
   const [selectedZoneItem, setSelectedZoneItem] = React.useState<ZoneItem | null>(null)
   const [zoneQuery, setZoneQuery] = React.useState("")
   const [search, setSearch] = React.useState("")
@@ -66,12 +68,15 @@ export function ControlTab() {
 
   const {
     items: zones,
+    loading: loadingZones,
     hasMore: hasMoreZones,
     loadingMore: loadingMoreZones,
     loadMore: loadMoreZones,
   } = useCursorList(
-    (cursor) => listDeviceZoneOptions(debouncedZoneQuery, cursor),
-    [debouncedZoneQuery]
+    (cursor, signal) =>
+      listDeviceZoneOptions(debouncedZoneQuery, cursor, undefined, signal),
+    [debouncedZoneQuery],
+    zonePopoverOpened
   )
 
   const detailDevice = React.useMemo(
@@ -226,7 +231,13 @@ export function ControlTab() {
             />
           </InputGroup>
 
-          <Popover open={zoneFilterOpen} onOpenChange={setZoneFilterOpen}>
+          <Popover
+            open={zoneFilterOpen}
+            onOpenChange={(open) => {
+              setZoneFilterOpen(open)
+              if (open) setZonePopoverOpened(true)
+            }}
+          >
             <PopoverTrigger asChild>
               <Button
                 type="button"
@@ -271,30 +282,40 @@ export function ControlTab() {
                   </span>
                   {!selectedZone && <Check className="size-4 shrink-0 text-primary" />}
                 </button>
-                {zones.map((z: ZoneItem) => (
-                  <button
-                    key={z.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedZone(z.id)
-                      setSelectedZoneItem(z)
-                      setZoneQuery("")
-                      setZoneFilterOpen(false)
-                    }}
-                    className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
-                  >
-                    <span className={selectedZone === z.id ? "truncate font-medium" : "truncate"}>
-                      {z.name}
-                    </span>
-                    {selectedZone === z.id && (
-                      <Check className="size-4 shrink-0 text-primary" />
+                {loadingZones ? (
+                  <div className="flex flex-col gap-1 py-1">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <Skeleton key={idx} className="h-7 w-full rounded-md" />
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    {zones.map((z: ZoneItem) => (
+                      <button
+                        key={z.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedZone(z.id)
+                          setSelectedZoneItem(z)
+                          setZoneQuery("")
+                          setZoneFilterOpen(false)
+                        }}
+                        className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+                      >
+                        <span className={selectedZone === z.id ? "truncate font-medium" : "truncate"}>
+                          {z.name}
+                        </span>
+                        {selectedZone === z.id && (
+                          <Check className="size-4 shrink-0 text-primary" />
+                        )}
+                      </button>
+                    ))}
+                    {zones.length === 0 && zoneQuery && (
+                      <p className="px-2.5 py-2 text-xs text-muted-foreground">
+                        {t.operations.control.zoneEmpty}
+                      </p>
                     )}
-                  </button>
-                ))}
-                {zones.length === 0 && zoneQuery && (
-                  <p className="px-2.5 py-2 text-xs text-muted-foreground">
-                    {t.operations.control.zoneEmpty}
-                  </p>
+                  </>
                 )}
               </div>
             </PopoverContent>

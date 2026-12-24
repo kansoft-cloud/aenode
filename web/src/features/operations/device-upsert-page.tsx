@@ -23,6 +23,7 @@ import { AsyncCombobox } from "@/shared/components/async-combobox"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { QuickTypeSelect } from "@/shared/components/quick-type-select"
 import { FormDetailSkeleton } from "@/shared/components/skeletons"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isAbortError } from "@/shared/lib/api-client"
 import { AttachIOSheet } from "./components/attach-io-sheet"
 import { DeviceAttachedIOCard } from "./components/device-attached-io-card"
@@ -79,72 +80,65 @@ export function DeviceUpsertPage() {
   const [pendingAttachPoints, setPendingAttachPoints] = React.useState<AvailableIOPoint[]>([])
   const [initialSnapshot, setInitialSnapshot] = React.useState<string | null>(null)
 
-  React.useEffect(() => {
-    const controller = new AbortController()
-    const load = async () => {
-      try {
-        const full =
-          isEdit && deviceId
-            ? await getDevice(deviceId, controller.signal).catch((err) => {
-                if (isAbortError(err)) throw err
-                return null
-              })
-            : null
-        if (controller.signal.aborted) return
-
-        if (isEdit && !full) {
-          navigate("/devices", { replace: true })
-          return
-        }
-
-        setDevice(full)
-
-        if (full) {
-          const z = full.zone_id ?? ""
-          const tp = full.type_id ?? ""
-          const c = full.primary_command_io_point_id ?? ""
-          const f = full.primary_feedback_io_point_id ?? ""
-          setName(full.name)
-          setIsEnabled(full.is_enabled)
-          setZoneId(z)
-          setSelectedZoneItem(full.zone ?? null)
-          setTypeId(tp)
-          setSelectedTypeItem(full.type ?? null)
-          setCmdId(c)
-          setFbId(f)
-          setPendingAttachPoints([])
-          setInitialSnapshot(
-            serializeDeviceForm({
-              name: full.name.trim(),
-              zone_id: z,
-              type_id: tp,
-              is_enabled: full.is_enabled,
-              primary_command_io_point_id: c,
-              primary_feedback_io_point_id: f,
-              pending_attach_ids: [],
+  useDeferredEffect(async (signal) => {
+    try {
+      const full =
+        isEdit && deviceId
+          ? await getDevice(deviceId, signal).catch((err) => {
+              if (isAbortError(err)) throw err
+              return null
             })
-          )
-        } else {
-          setName("")
-          setIsEnabled(true)
-          setZoneId("")
-          setSelectedZoneItem(null)
-          setTypeId("")
-          setSelectedTypeItem(null)
-          setCmdId("")
-          setFbId("")
-          setPendingAttachPoints([])
-          setInitialSnapshot(null)
-        }
-      } catch (err) {
-        if (isAbortError(err) || controller.signal.aborted) return
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
+          : null
+      if (signal.aborted) return
+
+      if (isEdit && !full) {
+        navigate("/devices", { replace: true })
+        return
       }
-    }
-    void load()
-    return () => {
-      controller.abort()
+
+      setDevice(full)
+
+      if (full) {
+        const z = full.zone_id ?? ""
+        const tp = full.type_id ?? ""
+        const c = full.primary_command_io_point_id ?? ""
+        const f = full.primary_feedback_io_point_id ?? ""
+        setName(full.name)
+        setIsEnabled(full.is_enabled)
+        setZoneId(z)
+        setSelectedZoneItem(full.zone ?? null)
+        setTypeId(tp)
+        setSelectedTypeItem(full.type ?? null)
+        setCmdId(c)
+        setFbId(f)
+        setPendingAttachPoints([])
+        setInitialSnapshot(
+          serializeDeviceForm({
+            name: full.name.trim(),
+            zone_id: z,
+            type_id: tp,
+            is_enabled: full.is_enabled,
+            primary_command_io_point_id: c,
+            primary_feedback_io_point_id: f,
+            pending_attach_ids: [],
+          })
+        )
+      } else {
+        setName("")
+        setIsEnabled(true)
+        setZoneId("")
+        setSelectedZoneItem(null)
+        setTypeId("")
+        setSelectedTypeItem(null)
+        setCmdId("")
+        setFbId("")
+        setPendingAttachPoints([])
+        setInitialSnapshot(null)
+      }
+    } catch (err) {
+      if (isAbortError(err) || signal.aborted) return
+    } finally {
+      if (!signal.aborted) setLoading(false)
     }
   }, [deviceId, isEdit, navigate])
 

@@ -179,15 +179,9 @@ export function HealthCard({
               </div>
             </div>
           </Button>
-
-          <CloudTunnelSection
-            cloud={cloud}
-            canManage={canManageCloud}
-            onExpired={onCloudExpired}
-          />
         </div>
 
-        {/* Desktop: Health Summary + merged Cloud Tunnel */}
+        {/* Desktop: Health Summary */}
         <div className="hidden flex-1 flex-col justify-between gap-3 lg:flex">
           <div className="flex items-center gap-4">
             <div className="relative flex size-16 shrink-0 items-center justify-center">
@@ -233,13 +227,13 @@ export function HealthCard({
               </div>
             </div>
           </div>
-
-          <CloudTunnelSection
-            cloud={cloud}
-            canManage={canManageCloud}
-            onExpired={onCloudExpired}
-          />
         </div>
+
+        <CloudTunnelSection
+          cloud={cloud}
+          canManage={canManageCloud}
+          onExpired={onCloudExpired}
+        />
       </CardContent>
     </Card>
   )

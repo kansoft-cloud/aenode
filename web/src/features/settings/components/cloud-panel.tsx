@@ -25,6 +25,7 @@ import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import {
   CloudLatencyBadge,
   useTunnelCountdown,
@@ -83,22 +84,17 @@ export function CloudPanel() {
     }
   }, [])
 
-  React.useEffect(() => {
-    let active = true
+  useDeferredEffect((signal) => {
     void getCloudConfig()
       .then((c) => {
-        if (!active) return
-        setCloud(c)
+        if (!signal.aborted) setCloud(c)
       })
       .catch((err) => {
-        if (active) toast.error(tErrorRef.current(err))
+        if (!signal.aborted) toast.error(tErrorRef.current(err))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       })
-    return () => {
-      active = false
-    }
   }, [])
 
   React.useEffect(() => {

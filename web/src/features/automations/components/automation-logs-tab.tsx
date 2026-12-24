@@ -31,6 +31,7 @@ import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { ListRowsSkeleton, TableSkeleton } from "@/shared/components/skeletons"
 import { StatusBadge } from "@/shared/components/status-badge"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { formatDateTimeFull, formatDateTimeShort } from "@/shared/lib/format"
 import { clearAutomationLogs, listAutomationLogs } from "../automations-api"
 import type { ExecutionLogItem } from "../types"
@@ -70,27 +71,20 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
   const activeFilterCount =
     (debouncedSearch !== "" ? 1 : 0) + (statusFilter !== "all" ? 1 : 0)
 
-  React.useEffect(() => {
-    let active = true
-    const run = async () => {
-      try {
-        const page = await listAutomationLogs(currentCursor, undefined, {
-          search: debouncedSearch || undefined,
-          status: statusFilter === "all" ? undefined : statusFilter,
-        })
-        if (!active) return
-        setLogs(page.items)
-        setNextCursor(page.next_cursor)
-        setHasMore(page.has_more)
-      } catch (err) {
-        if (active) toast.error(tErrorRef.current(err))
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void run()
-    return () => {
-      active = false
+  useDeferredEffect(async (signal) => {
+    try {
+      const page = await listAutomationLogs(currentCursor, undefined, {
+        search: debouncedSearch || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+      })
+      if (signal.aborted) return
+      setLogs(page.items)
+      setNextCursor(page.next_cursor)
+      setHasMore(page.has_more)
+    } catch (err) {
+      if (!signal.aborted) toast.error(tErrorRef.current(err))
+    } finally {
+      if (!signal.aborted) setLoading(false)
     }
   }, [currentCursor, debouncedSearch, statusFilter, refreshTick])
 

@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { formatBytes, formatDateTimeShort } from "@/shared/lib/format"
 import {
   getCloudBackupStatus,
@@ -45,6 +46,11 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
   const [pushing, setPushing] = React.useState(false)
   const [nowMs, setNowMs] = React.useState(() => Date.now())
 
+  const tErrorRef = React.useRef(tError)
+  React.useEffect(() => {
+    tErrorRef.current = tError
+  }, [tError])
+
   const loadStatus = React.useCallback(
     async (refresh = false, silent = false) => {
       if (refresh && !silent) setRefreshing(true)
@@ -52,31 +58,27 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
         const data = await getCloudBackupStatus(refresh)
         setStatus(data)
       } catch (err) {
-        toast.error(tError(err))
+        toast.error(tErrorRef.current(err))
       } finally {
         setLoading(false)
         setRefreshing(false)
       }
     },
-    [tError]
+    []
   )
 
-  React.useEffect(() => {
-    let active = true
+  useDeferredEffect((signal) => {
     getCloudBackupStatus(false)
       .then((data) => {
-        if (active) setStatus(data)
+        if (!signal.aborted) setStatus(data)
       })
       .catch((err) => {
-        if (active) toast.error(tError(err))
+        if (!signal.aborted) toast.error(tErrorRef.current(err))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       })
-    return () => {
-      active = false
-    }
-  }, [tError])
+  }, [])
 
   const cooldownUntilMs = status?.policy?.manual_cooldown_until
     ? Date.parse(status.policy.manual_cooldown_until)

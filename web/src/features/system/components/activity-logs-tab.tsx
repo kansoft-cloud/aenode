@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/table"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { EmptyState } from "@/shared/components/empty-state"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { ListRowsSkeleton, TableSkeleton } from "@/shared/components/skeletons"
@@ -89,28 +90,21 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
     (statusFilter !== "all" ? 1 : 0) +
     (timeRange !== "all" ? 1 : 0)
 
-  React.useEffect(() => {
-    let active = true
-    const run = async () => {
-      try {
-        const res = await listActivityLogs(currentCursor, undefined, {
-          sourceType: sourceFilter === "all" ? undefined : sourceFilter,
-          status: statusFilter === "all" ? undefined : statusFilter,
-          fromDate: computeFromDate(timeRange),
-        })
-        if (!active) return
-        setItems(res.items)
-        setNextCursor(res.next_cursor)
-        setHasMore(res.has_more)
-      } catch (err) {
-        if (active) toast.error(tErrorRef.current(err))
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void run()
-    return () => {
-      active = false
+  useDeferredEffect(async (signal) => {
+    try {
+      const res = await listActivityLogs(currentCursor, undefined, {
+        sourceType: sourceFilter === "all" ? undefined : sourceFilter,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        fromDate: computeFromDate(timeRange),
+      })
+      if (signal.aborted) return
+      setItems(res.items)
+      setNextCursor(res.next_cursor)
+      setHasMore(res.has_more)
+    } catch (err) {
+      if (!signal.aborted) toast.error(tErrorRef.current(err))
+    } finally {
+      if (!signal.aborted) setLoading(false)
     }
   }, [currentCursor, sourceFilter, statusFilter, timeRange, refreshTick])
 

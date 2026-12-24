@@ -1,9 +1,11 @@
 import * as React from "react"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import {
   clearStoredToken,
   getStoredToken,
   setUnauthorizedHandler,
 } from "@/shared/lib/api-client"
+import { pairingsStore } from "@/shared/lib/pairings-store"
 import { wsClient } from "@/shared/lib/ws-client"
 import { fetchMeRequest, loginRequest, logoutRequest } from "./auth-api"
 import type { AuthUser } from "./types"
@@ -27,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     setUnauthorizedHandler(() => {
       wsClient.disconnect()
+      pairingsStore.reset()
       setUser(null)
     })
     return () => setUnauthorizedHandler(null)
@@ -40,25 +43,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user])
 
-  React.useEffect(() => {
+  useDeferredEffect((signal) => {
     if (!getStoredToken()) return
 
-    let active = true
     fetchMeRequest()
       .then((me) => {
-        if (active) setUser(me)
+        if (!signal.aborted) setUser(me)
       })
       .catch(() => {
         clearStoredToken()
-        if (active) setUser(null)
+        if (!signal.aborted) setUser(null)
       })
       .finally(() => {
-        if (active) setIsChecking(false)
+        if (!signal.aborted) setIsChecking(false)
       })
-
-    return () => {
-      active = false
-    }
   }, [])
 
   const signIn = React.useCallback(
@@ -71,6 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = React.useCallback(async () => {
     wsClient.disconnect()
+    pairingsStore.reset()
     await logoutRequest()
     setUser(null)
   }, [])

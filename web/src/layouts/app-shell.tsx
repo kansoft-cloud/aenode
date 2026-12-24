@@ -61,10 +61,12 @@ import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { AppLogo } from "@/shared/components/app-logo"
 import { TopControls } from "@/shared/components/top-controls"
 import { WsStatusBadge } from "@/shared/components/ws-status-badge"
-import { apiCursorRequest } from "@/shared/lib/api-client"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { withBasePath } from "@/shared/lib/base-path"
+import { pairingsStore, usePendingPairings } from "@/shared/lib/pairings-store"
 import { hasPermission } from "@/shared/lib/permissions"
-import { useWsTopic } from "@/shared/lib/ws-client"
+import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
+import type { PairingRequestItem } from "@/features/system/types"
 
 interface NavItem {
   to: string
@@ -84,7 +86,7 @@ export function AppShell() {
   const { user, signOut } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [pendingPairings, setPendingPairings] = React.useState(0)
+  const pendingPairings = usePendingPairings().length
   const [userMenuOpen, setUserMenuOpen] = React.useState(false)
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false)
@@ -107,26 +109,17 @@ export function AppShell() {
   const canReadAutomations = hasPermission(perms, "automation", "read")
   const canReadSystem = hasPermission(perms, "system", "read")
 
-  const refreshPairings = React.useCallback(() => {
-    if (!canReadControllers) return
-    void apiCursorRequest<{ status: string }>("/api/v1/controllers/pairings")
-      .then((page) => {
-        setPendingPairings(page.items.filter((p) => p.status === "pending").length)
-      })
-      .catch(() => {
-        // Ignore if user has no controller:read permission or offline
-      })
+  useDeferredEffect(() => {
+    if (canReadControllers) {
+      void pairingsStore.ensureLoaded()
+    }
   }, [canReadControllers])
 
-  React.useEffect(() => {
-    refreshPairings()
-  }, [refreshPairings])
-
-  React.useEffect(() => {
-    const controller = new AbortController()
-    fetch(withBasePath("/api/v1/health"), { signal: controller.signal })
+  useDeferredEffect((signal) => {
+    fetch(withBasePath("/api/v1/health"), { signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { version?: unknown; commit?: unknown; build_date?: unknown } | null) => {
+        if (signal.aborted) return
         if (data && typeof data.version === "string" && data.version) {
           setNodeVersion({
             version: data.version,
@@ -141,10 +134,18 @@ export function AppShell() {
       .catch(() => {
         // Ignore version fetch errors when offline
       })
-    return () => controller.abort()
   }, [])
 
-  useWsTopic("controller.pairing", refreshPairings)
+  useWsTopic(
+    "controller.pairing",
+    React.useCallback((msg: WsMessage) => {
+      if (msg.type !== "event") return
+      pairingsStore.applyWsEvent(
+        msg.payload as { action?: string; pairing?: PairingRequestItem } | null
+      )
+    }, []),
+    { skipSnapshot: true }
+  )
 
   const handleConfirmLogout = React.useCallback(async () => {
     setLoggingOut(true)

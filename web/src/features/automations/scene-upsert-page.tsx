@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { FormDetailSkeleton } from "@/shared/components/skeletons"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isAbortError } from "@/shared/lib/api-client"
 import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
 import {
@@ -97,77 +98,70 @@ export function SceneUpsertPage() {
     )
   )
 
-  React.useEffect(() => {
-    const controller = new AbortController()
-    const load = async () => {
-      try {
-        const [pts, actDevs, avail, scene] = await Promise.all([
-          listAllIOPoints(controller.signal).catch((err) => {
+  useDeferredEffect(async (signal) => {
+    try {
+      const [pts, actDevs, avail, scene] = await Promise.all([
+        listAllIOPoints(signal).catch((err) => {
+          if (isAbortError(err)) throw err
+          return []
+        }),
+        searchAutomationDevices("action", "", undefined, undefined, signal)
+          .then((r) => r.items)
+          .catch((err) => {
             if (isAbortError(err)) throw err
             return []
           }),
-          searchAutomationDevices("action", "", undefined, undefined, controller.signal)
-            .then((r) => r.items)
-            .catch((err) => {
+        listAvailableScenes({ sceneId, signal })
+          .then((r) => r.items)
+          .catch((err) => {
+            if (isAbortError(err)) throw err
+            return []
+          }),
+        isEdit && sceneId
+          ? getScene(sceneId, signal).catch((err) => {
               if (isAbortError(err)) throw err
-              return []
-            }),
-          listAvailableScenes({ sceneId, signal: controller.signal })
-            .then((r) => r.items)
-            .catch((err) => {
-              if (isAbortError(err)) throw err
-              return []
-            }),
-          isEdit && sceneId
-            ? getScene(sceneId, controller.signal).catch((err) => {
-                if (isAbortError(err)) throw err
-                return null
-              })
-            : Promise.resolve(null),
-        ])
-        if (controller.signal.aborted) return
-
-        if (isEdit && !scene) {
-          navigate(backTo, { replace: true })
-          return
-        }
-
-        setIoPoints(pts)
-        setActionDevices(actDevs)
-        setAvailScenes(avail)
-        setSceneMeta(scene)
-        setHideRunOverlay(false)
-
-        if (scene) {
-          const delayStr = String(scene.resume_delay_sec ?? 0)
-          setName(scene.name)
-          setResumeOnReboot(Boolean(scene.resume_on_reboot))
-          setResumeDelaySec(delayStr)
-          setActions(scene.actions)
-          setInitialSnapshot(
-            serializeSceneForm({
-              name: scene.name.trim(),
-              resume_on_reboot: Boolean(scene.resume_on_reboot),
-              resume_delay_sec: Number(delayStr) || 0,
-              actions: scene.actions,
+              return null
             })
-          )
-        } else {
-          setName("")
-          setResumeOnReboot(false)
-          setResumeDelaySec("0")
-          setActions([])
-          setInitialSnapshot(null)
-        }
-      } catch (err) {
-        if (isAbortError(err) || controller.signal.aborted) return
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
+          : Promise.resolve(null),
+      ])
+      if (signal.aborted) return
+
+      if (isEdit && !scene) {
+        navigate(backTo, { replace: true })
+        return
       }
-    }
-    void load()
-    return () => {
-      controller.abort()
+
+      setIoPoints(pts)
+      setActionDevices(actDevs)
+      setAvailScenes(avail)
+      setSceneMeta(scene)
+      setHideRunOverlay(false)
+
+      if (scene) {
+        const delayStr = String(scene.resume_delay_sec ?? 0)
+        setName(scene.name)
+        setResumeOnReboot(Boolean(scene.resume_on_reboot))
+        setResumeDelaySec(delayStr)
+        setActions(scene.actions)
+        setInitialSnapshot(
+          serializeSceneForm({
+            name: scene.name.trim(),
+            resume_on_reboot: Boolean(scene.resume_on_reboot),
+            resume_delay_sec: Number(delayStr) || 0,
+            actions: scene.actions,
+          })
+        )
+      } else {
+        setName("")
+        setResumeOnReboot(false)
+        setResumeDelaySec("0")
+        setActions([])
+        setInitialSnapshot(null)
+      }
+    } catch (err) {
+      if (isAbortError(err) || signal.aborted) return
+    } finally {
+      if (!signal.aborted) setLoading(false)
     }
   }, [backTo, isEdit, navigate, sceneId])
 

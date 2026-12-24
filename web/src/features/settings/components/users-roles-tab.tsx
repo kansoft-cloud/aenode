@@ -62,7 +62,8 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
     reload: reloadUsers,
   } = useCursorList(
     (cursor, signal) => listUsers(cursor, undefined, signal, debouncedUserSearch),
-    [debouncedUserSearch]
+    [debouncedUserSearch],
+    showUsers
   )
 
   const {
@@ -75,14 +76,18 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
     reload: reloadRoles,
   } = useCursorList(
     (cursor, signal) => listRoles(cursor, undefined, signal, debouncedRoleSearch),
-    [debouncedRoleSearch]
+    [debouncedRoleSearch],
+    showRoles
   )
 
-  const loading = loadingUsers || loadingRoles
+  const loading = (showUsers && loadingUsers) || (showRoles && loadingRoles)
 
   const loadAll = React.useCallback(async () => {
-    await Promise.all([reloadUsers({ silent: true }), reloadRoles({ silent: true })])
-  }, [reloadUsers, reloadRoles])
+    const tasks: Promise<void>[] = []
+    if (showUsers) tasks.push(reloadUsers({ silent: true }))
+    if (showRoles) tasks.push(reloadRoles({ silent: true }))
+    await Promise.all(tasks)
+  }, [reloadRoles, reloadUsers, showRoles, showUsers])
 
   const openUserSheet = (u?: UserItem) => {
     setUserSheetOpen(true)
@@ -201,8 +206,8 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
   if (loading) {
     return (
       <div className="flex flex-col gap-6">
-        <CardGridSkeleton minWidth={240} count={3} compact />
-        <CardGridSkeleton minWidth={240} count={3} compact />
+        {showUsers && <CardGridSkeleton minWidth={240} count={3} compact />}
+        {showRoles && <CardGridSkeleton minWidth={240} count={3} compact />}
       </div>
     )
   }

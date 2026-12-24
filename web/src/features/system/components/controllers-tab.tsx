@@ -27,7 +27,9 @@ import { InfiniteScrollSentinel } from "@/shared/components/infinite-scroll-sent
 import { CardGridSkeleton } from "@/shared/components/skeletons"
 import { useCursorList } from "@/shared/hooks/use-cursor-list"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { useVisibleWsTopics } from "@/shared/hooks/use-visible-ws-topics"
+import { pairingsStore, usePendingPairings } from "@/shared/lib/pairings-store"
 import { hasPermission } from "@/shared/lib/permissions"
 import { realtimeStore } from "@/shared/lib/realtime-store"
 import { useWsStatus, useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
@@ -36,7 +38,6 @@ import {
   getNextControllerCode,
   listControllerOrder,
   listControllers,
-  listPairings,
   updateController,
   updateControllerOrder,
 } from "../system-api"
@@ -60,7 +61,7 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
   const prevWsStatusRef = React.useRef(wsStatus)
   const canManage = hasPermission(user?.role?.permissions, "controller", "manage")
   const navigate = useNavigate()
-  const [pairings, setPairings] = React.useState<PairingRequestItem[]>([])
+  const pairings = usePendingPairings()
   const [search, setSearch] = React.useState("")
   const debouncedSearch = useDebouncedValue(search, 300)
 
@@ -143,35 +144,25 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
     }
   })
 
-  useWsTopic("controller.pairing", (msg) => {
-    if (msg.type !== "event") return
-    const payload = msg.payload as {
-      action?: string
-      pairing?: PairingRequestItem
-    } | null
-    const pairing = payload?.pairing
-    if (!pairing?.id) return
+  useWsTopic(
+    "controller.pairing",
+    (msg) => {
+      if (msg.type !== "event") return
+      const payload = msg.payload as {
+        action?: string
+        pairing?: PairingRequestItem
+      } | null
+      const pairing = payload?.pairing
+      if (!pairing?.id) return
 
-    setTrackedPairing((prev) => (prev && prev.id === pairing.id ? pairing : prev))
+      setTrackedPairing((prev) => (prev && prev.id === pairing.id ? pairing : prev))
 
-    if (payload?.action === "activated") {
-      void reloadControllers({ silent: true })
-    }
-
-    setPairings((prev) => {
-      let next: PairingRequestItem[]
-      if (payload?.action === "created" && pairing.status === "pending") {
-        next = [
-          pairing,
-          ...prev.filter((p) => p.id !== pairing.id && p.device_id !== pairing.device_id),
-        ]
-      } else {
-        next = prev.filter((p) => p.id !== pairing.id)
+      if (payload?.action === "activated") {
+        void reloadControllers({ silent: true })
       }
-      onPendingPairingsChange?.(next.length)
-      return next
-    })
-  })
+    },
+    { skipSnapshot: true }
+  )
 
   const hasOnlineVisible = React.useMemo(
     () => !isReordering && controllers.some((c) => c.is_online),
@@ -246,38 +237,25 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
     : null
 
   const loadMeta = React.useCallback(async () => {
-    const pairRes = await listPairings()
-      .then((r) => r.items)
-      .catch(() => [] as PairingRequestItem[])
-    const pending = pairRes.filter((p) => p.status === "pending")
-    setPairings(pending)
-    onPendingPairingsChange?.(pending.length)
-  }, [onPendingPairingsChange])
+    await pairingsStore.refresh()
+  }, [])
 
   const loadAll = React.useCallback(async () => {
     await Promise.all([reloadControllers({ silent: true }), loadMeta()])
   }, [reloadControllers, loadMeta])
 
+  useDeferredEffect(() => {
+    void pairingsStore.ensureLoaded()
+  }, [])
+
   React.useEffect(() => {
-    let cancelled = false
-    void listPairings()
-      .then((r) => r.items)
-      .catch(() => [] as PairingRequestItem[])
-      .then((pairRes) => {
-        if (cancelled) return
-        const pending = pairRes.filter((p) => p.status === "pending")
-        setPairings(pending)
-        onPendingPairingsChange?.(pending.length)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [onPendingPairingsChange])
+    onPendingPairingsChange?.(pairings.length)
+  }, [onPendingPairingsChange, pairings.length])
 
   React.useEffect(() => {
     const prev = prevWsStatusRef.current
     prevWsStatusRef.current = wsStatus
-    if (wsStatus === "connected" && prev !== "connected") {
+    if (wsStatus === "connected" && prev === "reconnecting") {
       void loadAll()
     }
   }, [wsStatus, loadAll])

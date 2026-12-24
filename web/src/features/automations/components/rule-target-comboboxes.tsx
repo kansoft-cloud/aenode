@@ -10,6 +10,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isNearScrollBottom, useCursorList } from "@/shared/hooks/use-cursor-list"
 import {
   getIOPoint,
@@ -91,19 +92,15 @@ export function IOPointCombobox({
     )
   }, [fetchedSelected, initialItems, items, value])
 
-  React.useEffect(() => {
+  useDeferredEffect((signal) => {
     if (!value || knownSelected) return
-    let cancelled = false
     void getIOPoint(value)
       .then((pt) => {
-        if (cancelled) return
+        if (signal.aborted) return
         setFetchedSelected(pt)
         onHydrate?.(pt)
       })
       .catch(() => {})
-    return () => {
-      cancelled = true
-    }
   }, [knownSelected, onHydrate, value])
 
   const selectedItem = React.useMemo<SimpleIOPoint | null>(() => {

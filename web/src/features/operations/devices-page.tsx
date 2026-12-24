@@ -31,6 +31,7 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
@@ -81,6 +82,7 @@ export function DevicesPage() {
   const navigate = useNavigate()
   const [search, setSearch] = React.useState("")
   const [selectedZone, setSelectedZone] = React.useState("")
+  const [zoneComboboxOpened, setZoneComboboxOpened] = React.useState(false)
   const [selectedZoneItem, setSelectedZoneItem] = React.useState<ZoneItem | null>(null)
   const [zoneQuery, setZoneQuery] = React.useState("")
   const debouncedSearch = useDebouncedValue(search, 300)
@@ -116,12 +118,15 @@ export function DevicesPage() {
 
   const {
     items: zones,
+    loading: loadingZones,
     hasMore: hasMoreZones,
     loadingMore: loadingMoreZones,
     loadMore: loadMoreZones,
   } = useCursorList(
-    (cursor) => listDeviceZoneOptions(debouncedZoneQuery, cursor),
-    [debouncedZoneQuery]
+    (cursor, signal) =>
+      listDeviceZoneOptions(debouncedZoneQuery, cursor, undefined, signal),
+    [debouncedZoneQuery],
+    zoneComboboxOpened
   )
 
   const handleToggle = React.useCallback(
@@ -295,6 +300,9 @@ export function DevicesPage() {
               value={selectedZoneItem}
               itemToStringLabel={(z) => z.name}
               isItemEqualToValue={(a, b) => a.id === b.id}
+              onOpenChange={(open) => {
+                if (open) setZoneComboboxOpened(true)
+              }}
               onValueChange={(val) => {
                 setSelectedZone(val?.id ?? "")
                 setSelectedZoneItem(val ?? null)
@@ -318,20 +326,30 @@ export function DevicesPage() {
                 className="w-full @lg:w-56 [&_input]:text-sm"
               />
               <ComboboxContent>
-                <ComboboxEmpty className="px-3 py-3">{t.operations.control.zoneEmpty}</ComboboxEmpty>
-                <ComboboxList
-                  onScroll={(e) => {
-                    if (hasMoreZones && !loadingMoreZones && isNearScrollBottom(e.currentTarget)) {
-                      void loadMoreZones()
-                    }
-                  }}
-                >
-                  {(z: ZoneItem) => (
-                    <ComboboxItem key={z.id} value={z}>
-                      {z.name}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
+                {loadingZones ? (
+                  <div className="flex flex-col gap-1 p-1">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <Skeleton key={idx} className="h-7 w-full rounded-md" />
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    <ComboboxEmpty className="px-3 py-3">{t.operations.control.zoneEmpty}</ComboboxEmpty>
+                    <ComboboxList
+                      onScroll={(e) => {
+                        if (hasMoreZones && !loadingMoreZones && isNearScrollBottom(e.currentTarget)) {
+                          void loadMoreZones()
+                        }
+                      }}
+                    >
+                      {(z: ZoneItem) => (
+                        <ComboboxItem key={z.id} value={z}>
+                          {z.name}
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                  </>
+                )}
               </ComboboxContent>
             </Combobox>
           </div>

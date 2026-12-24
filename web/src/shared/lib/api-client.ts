@@ -92,134 +92,240 @@ export async function apiRequest<T>(
   init: RequestInit = {},
   options: { auth?: boolean } = { auth: true }
 ): Promise<T> {
-  const headers = new Headers(init.headers)
-  if (options.auth !== false) {
-    const token = getStoredToken()
-    if (token && !headers.has("Authorization")) {
-      headers.set("Authorization", `Bearer ${token}`)
+  const isGet = (init.method ?? "GET").toUpperCase() === "GET"
+  const run = async (signal?: AbortSignal): Promise<T> => {
+    const headers = new Headers(init.headers)
+    if (options.auth !== false) {
+      const token = getStoredToken()
+      if (token && !headers.has("Authorization")) {
+        headers.set("Authorization", `Bearer ${token}`)
+      }
     }
+
+    let res: Response
+    try {
+      res = await fetch(withBasePath(url), { ...init, headers, signal })
+    } catch (err) {
+      if (isAbortError(err) || signal?.aborted) throw err
+      throw new ApiError("network_error", "Network request failed", 0)
+    }
+
+    let body: ApiResponse<T> | undefined
+    try {
+      body = (await res.json()) as ApiResponse<T>
+    } catch {
+      body = undefined
+    }
+
+    if (res.status === 401 && options.auth !== false) {
+      clearStoredToken()
+      unauthorizedHandler?.()
+    }
+
+    if (!res.ok || !body?.success || body.data === undefined) {
+      throw new ApiError(
+        body?.error?.code || "unknown_error",
+        body?.error?.message || `Request failed (${res.status})`,
+        res.status
+      )
+    }
+
+    return body.data
   }
 
-  let res: Response
-  try {
-    res = await fetch(withBasePath(url), { ...init, headers })
-  } catch (err) {
-    if (isAbortError(err) || init.signal?.aborted) throw err
-    throw new ApiError("network_error", "Network request failed", 0)
+  if (!isGet) {
+    return run(init.signal ?? undefined)
   }
 
-  let body: ApiResponse<T> | undefined
-  try {
-    body = (await res.json()) as ApiResponse<T>
-  } catch {
-    body = undefined
+  const authKey = options.auth === false ? "anon" : (getStoredToken() ?? "none")
+  return dedupGetFetch(`request:${withBasePath(url)}:${authKey}`, init.signal, run)
+}
+
+interface InFlightEntry {
+  promise: Promise<unknown>
+  controller: AbortController
+  refCount: number
+}
+
+const inFlightGets = new Map<string, InFlightEntry>()
+
+function createAbortError(): DOMException {
+  return new DOMException("The operation was aborted.", "AbortError")
+}
+
+function dedupGetFetch<T>(
+  key: string,
+  callerSignal: AbortSignal | null | undefined,
+  executor: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
+  if (callerSignal?.aborted) {
+    return Promise.reject(createAbortError())
   }
 
-  if (res.status === 401 && options.auth !== false) {
-    clearStoredToken()
-    unauthorizedHandler?.()
+  let entry = inFlightGets.get(key)
+  if (!entry) {
+    const controller = new AbortController()
+    const newEntry: InFlightEntry = {
+      controller,
+      refCount: 0,
+      promise: executor(controller.signal).finally(() => {
+        if (inFlightGets.get(key) === newEntry) {
+          inFlightGets.delete(key)
+        }
+      }),
+    }
+    inFlightGets.set(key, newEntry)
+    entry = newEntry
   }
 
-  if (!res.ok || !body?.success || body.data === undefined) {
-    throw new ApiError(
-      body?.error?.code || "unknown_error",
-      body?.error?.message || `Request failed (${res.status})`,
-      res.status
+  const activeEntry = entry
+  activeEntry.refCount += 1
+
+  return new Promise<T>((resolve, reject) => {
+    let settled = false
+    const onAbort = () => {
+      if (settled) return
+      settled = true
+      activeEntry.refCount -= 1
+      if (activeEntry.refCount <= 0) {
+        if (inFlightGets.get(key) === activeEntry) {
+          inFlightGets.delete(key)
+        }
+        activeEntry.controller.abort()
+      }
+      reject(createAbortError())
+    }
+
+    if (callerSignal) {
+      callerSignal.addEventListener("abort", onAbort, { once: true })
+    }
+
+    activeEntry.promise.then(
+      (value) => {
+        if (settled) return
+        settled = true
+        callerSignal?.removeEventListener("abort", onAbort)
+        resolve(value as T)
+      },
+      (err) => {
+        if (settled) return
+        settled = true
+        callerSignal?.removeEventListener("abort", onAbort)
+        reject(err)
+      }
     )
-  }
-
-  return body.data
+  })
 }
 
 export async function apiPagedRequest<T>(
   url: string,
   init: RequestInit = {}
 ): Promise<{ data: T[]; meta?: PaginationMeta }> {
-  const headers = new Headers(init.headers)
-  const token = getStoredToken()
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`)
+  const isGet = (init.method ?? "GET").toUpperCase() === "GET"
+  const run = async (signal?: AbortSignal): Promise<{ data: T[]; meta?: PaginationMeta }> => {
+    const headers = new Headers(init.headers)
+    const token = getStoredToken()
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`)
+    }
+
+    let res: Response
+    try {
+      res = await fetch(withBasePath(url), { ...init, headers, signal })
+    } catch (err) {
+      if (isAbortError(err) || signal?.aborted) throw err
+      throw new ApiError("network_error", "Network request failed", 0)
+    }
+
+    let body: ApiResponse<T[]> | undefined
+    try {
+      body = (await res.json()) as ApiResponse<T[]>
+    } catch {
+      body = undefined
+    }
+
+    if (res.status === 401) {
+      clearStoredToken()
+      unauthorizedHandler?.()
+    }
+
+    if (!res.ok || !body?.success) {
+      throw new ApiError(
+        body?.error?.code || "unknown_error",
+        body?.error?.message || `Request failed (${res.status})`,
+        res.status
+      )
+    }
+
+    return {
+      data: Array.isArray(body.data) ? body.data : [],
+      meta: body.meta as PaginationMeta | undefined,
+    }
   }
 
-  let res: Response
-  try {
-    res = await fetch(withBasePath(url), { ...init, headers })
-  } catch (err) {
-    if (isAbortError(err) || init.signal?.aborted) throw err
-    throw new ApiError("network_error", "Network request failed", 0)
+  if (!isGet) {
+    return run(init.signal ?? undefined)
   }
 
-  let body: ApiResponse<T[]> | undefined
-  try {
-    body = (await res.json()) as ApiResponse<T[]>
-  } catch {
-    body = undefined
-  }
-
-  if (res.status === 401) {
-    clearStoredToken()
-    unauthorizedHandler?.()
-  }
-
-  if (!res.ok || !body?.success) {
-    throw new ApiError(
-      body?.error?.code || "unknown_error",
-      body?.error?.message || `Request failed (${res.status})`,
-      res.status
-    )
-  }
-
-  return {
-    data: Array.isArray(body.data) ? body.data : [],
-    meta: body.meta as PaginationMeta | undefined,
-  }
+  const authKey = getStoredToken() ?? "none"
+  return dedupGetFetch(`paged:${withBasePath(url)}:${authKey}`, init.signal, run)
 }
 
 export async function apiCursorRequest<T>(
   url: string,
   init: RequestInit = {}
 ): Promise<CursorPage<T>> {
-  const headers = new Headers(init.headers)
-  const token = getStoredToken()
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`)
+  const isGet = (init.method ?? "GET").toUpperCase() === "GET"
+  const run = async (signal?: AbortSignal): Promise<CursorPage<T>> => {
+    const headers = new Headers(init.headers)
+    const token = getStoredToken()
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`)
+    }
+
+    let res: Response
+    try {
+      res = await fetch(withBasePath(url), { ...init, headers, signal })
+    } catch (err) {
+      if (isAbortError(err) || signal?.aborted) throw err
+      throw new ApiError("network_error", "Network request failed", 0)
+    }
+
+    let body: ApiResponse<T[]> | undefined
+    try {
+      body = (await res.json()) as ApiResponse<T[]>
+    } catch {
+      body = undefined
+    }
+
+    if (res.status === 401) {
+      clearStoredToken()
+      unauthorizedHandler?.()
+    }
+
+    if (!res.ok || !body?.success) {
+      throw new ApiError(
+        body?.error?.code || "unknown_error",
+        body?.error?.message || `Request failed (${res.status})`,
+        res.status
+      )
+    }
+
+    const meta = body.meta as CursorMeta | undefined
+    return {
+      items: Array.isArray(body.data) ? body.data : [],
+      next_cursor: meta?.next_cursor,
+      has_more: Boolean(meta?.has_more),
+      limit: meta?.limit ?? DEFAULT_PAGE_LIMIT,
+    }
   }
 
-  let res: Response
-  try {
-    res = await fetch(withBasePath(url), { ...init, headers })
-  } catch (err) {
-    if (isAbortError(err) || init.signal?.aborted) throw err
-    throw new ApiError("network_error", "Network request failed", 0)
+  if (!isGet) {
+    return run(init.signal ?? undefined)
   }
 
-  let body: ApiResponse<T[]> | undefined
-  try {
-    body = (await res.json()) as ApiResponse<T[]>
-  } catch {
-    body = undefined
-  }
-
-  if (res.status === 401) {
-    clearStoredToken()
-    unauthorizedHandler?.()
-  }
-
-  if (!res.ok || !body?.success) {
-    throw new ApiError(
-      body?.error?.code || "unknown_error",
-      body?.error?.message || `Request failed (${res.status})`,
-      res.status
-    )
-  }
-
-  const meta = body.meta as CursorMeta | undefined
-  return {
-    items: Array.isArray(body.data) ? body.data : [],
-    next_cursor: meta?.next_cursor,
-    has_more: Boolean(meta?.has_more),
-    limit: meta?.limit ?? DEFAULT_PAGE_LIMIT,
-  }
+  const authKey = getStoredToken() ?? "none"
+  return dedupGetFetch(`cursor:${withBasePath(url)}:${authKey}`, init.signal, run)
 }
 
 export async function apiAction(

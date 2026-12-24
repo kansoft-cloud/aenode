@@ -93,7 +93,7 @@ func scanPoint(scanner interface{ Scan(...any) error }) (*IOPoint, error) {
 	if unit.Valid {
 		p.Unit = &unit.String
 	}
-	if lastValue.Valid {
+	if lastValue.Valid && lastValue.String != "" && lastValue.String != "<nil>" {
 		p.LastValue = &lastValue.String
 	}
 	if lastSeenAt.Valid {

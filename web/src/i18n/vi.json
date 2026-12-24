@@ -246,7 +246,12 @@
       "ready": "sẵn sàng",
       "emptyScenes": "trống",
       "networkTotal": "Tổng đã dùng",
-      "networkSampling": "Đang lấy mẫu để dự báo 24h..."
+      "networkSampling": "Đang lấy mẫu để dự báo 24h...",
+      "allOnline": "Tất cả trực tuyến",
+      "offlineCount": "{{count}} ngoại tuyến",
+      "runs24h": "{{count}} lượt / 24h",
+      "disabledCount": "{{count}} tắt",
+      "none": "Chưa có"
     },
     "chart": {
       "title": "Vận hành 24h gần nhất",
@@ -750,8 +755,6 @@
       "title": "Yêu cầu Pairing chờ duyệt",
       "lanConnect": "Kết nối thiết bị LAN",
       "lanConnectShort": "Kết nối LAN",
-      "lanBanner": "Có {{count}} thiết bị LAN đang chờ kết nối",
-      "lanOpenDialog": "Mở danh sách",
       "lanHint": "Cắm dây mạng LAN hoặc kết nối thiết bị vào cùng mạng Wi-Fi (qua Wi-Fi AE-Controller-Setup). Thiết bị sẽ tự động hiển thị bên dưới.",
       "waitingTitle": "Đang lắng nghe thiết bị trong mạng LAN...",
       "waitingDesc": "Khi ESP32 gửi yêu cầu kết nối tới Node, thiết bị sẽ xuất hiện tại đây theo thời gian thực.",
@@ -803,9 +806,9 @@
       "simulationModeHint": "Chạy bộ điều khiển ảo trên node qua MQTT, không cần phần cứng thật.",
       "simulationBadge": "Giả lập",
       "network": {
-        "speed": "Tốc độ mạng (1s)",
+        "speed": "Tốc độ",
         "totalUsed": "Tổng dung lượng",
-        "estimate24h": "Dự báo 24h (SIM)",
+        "estimate24h": "Dự báo 24h",
         "sampling": "Đang lấy mẫu ({sec}s/60s)",
         "estimateHint": "Ước lượng dung lượng L3 (gồm TLS + IP/TCP header & ACK) ngoại suy cho 24h, loại trừ gói tải firmware OTA.",
         "resetAction": "Đặt lại bộ đếm dung lượng",

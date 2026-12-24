@@ -24,6 +24,107 @@ type IssueResult struct {
 	ServerTimeUnix int64
 }
 
+type VerifyPairingStatusResult struct {
+	DeviceID       string `json:"device_id"`
+	ServerID       string `json:"server_id"`
+	Paired         bool   `json:"paired"`
+	Status         string `json:"status"`
+	ServerMismatch bool   `json:"server_mismatch,omitempty"`
+}
+
+func normalizeDeviceLookupKey(val string) string {
+	v := strings.ToLower(strings.TrimSpace(val))
+	v = strings.TrimPrefix(v, "esp-")
+	v = strings.ReplaceAll(v, ":", "")
+	v = strings.ReplaceAll(v, "-", "")
+	return v
+}
+
+func (s *Service) VerifyPairingStatus(ctx context.Context, deviceID, expectedServerID string) VerifyPairingStatusResult {
+	deviceID = strings.TrimSpace(deviceID)
+	expectedServerID = strings.TrimSpace(expectedServerID)
+
+	if expectedServerID != "" && s.serverID != "" && !strings.EqualFold(expectedServerID, s.serverID) {
+		return VerifyPairingStatusResult{
+			DeviceID:       deviceID,
+			ServerID:       s.serverID,
+			Paired:         true,
+			Status:         "server_mismatch",
+			ServerMismatch: true,
+		}
+	}
+
+	targetKey := normalizeDeviceLookupKey(deviceID)
+	if targetKey == "" {
+		return VerifyPairingStatusResult{
+			DeviceID: deviceID,
+			ServerID: s.serverID,
+			Paired:   false,
+			Status:   "unpaired",
+		}
+	}
+
+	if s.repo != nil {
+		ctrls, err := s.repo.ListControllers(ctx, "", 500, "", "", "")
+		if err == nil {
+			for _, ctrl := range ctrls {
+				if ctrl == nil {
+					continue
+				}
+				if normalizeDeviceLookupKey(ctrl.Name) == targetKey || normalizeDeviceLookupKey(ctrl.Code) == targetKey {
+					return VerifyPairingStatusResult{
+						DeviceID: deviceID,
+						ServerID: s.serverID,
+						Paired:   true,
+						Status:   "active",
+					}
+				}
+				if ctrl.Metadata != nil && *ctrl.Metadata != "" {
+					var meta map[string]any
+					if json.Unmarshal([]byte(*ctrl.Metadata), &meta) == nil {
+						for _, field := range []string{"mac", "device_id", "mac_address"} {
+							if raw, ok := meta[field].(string); ok && normalizeDeviceLookupKey(raw) == targetKey {
+								return VerifyPairingStatusResult{
+									DeviceID: deviceID,
+									ServerID: s.serverID,
+									Paired:   true,
+									Status:   "active",
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if s.pairingStore != nil {
+		s.pairingStore.mu.RLock()
+		for _, req := range s.pairingStore.requests {
+			if req == nil || (req.Status != "approved" && req.Status != "cert_issued" && req.Status != "active") {
+				continue
+			}
+			if normalizeDeviceLookupKey(req.DeviceID) == targetKey || normalizeDeviceLookupKey(req.MACAddress) == targetKey {
+				s.pairingStore.mu.RUnlock()
+				return VerifyPairingStatusResult{
+					DeviceID: deviceID,
+					ServerID: s.serverID,
+					Paired:   true,
+					Status:   req.Status,
+				}
+			}
+		}
+		s.pairingStore.mu.RUnlock()
+	}
+
+	return VerifyPairingStatusResult{
+		DeviceID: deviceID,
+		ServerID: s.serverID,
+		Paired:   false,
+		Status:   "unpaired",
+	}
+}
+
 func (s *Service) publishPairingEvent(action string, req *PairingRequest) {
 	if s.bus == nil || req == nil {
 		return

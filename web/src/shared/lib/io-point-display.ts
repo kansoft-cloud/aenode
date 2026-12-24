@@ -197,7 +197,11 @@ export function getIOPointDisplayInfo(
   const role = pt.role || "switch_control"
   const dataType = (pt.data_type || "boolean") as IODataType
   const rawSource = pt.value !== undefined && pt.value !== null ? pt.value : pt.last_value
-  const hasValue = rawSource !== undefined && rawSource !== null && rawSource !== ""
+  const hasValue =
+    rawSource !== undefined &&
+    rawSource !== null &&
+    rawSource !== "" &&
+    rawSource !== "<nil>"
   const rawVal = hasValue ? String(rawSource) : ""
   const comp = (v: string) => normalizeComparable(v, dataType)
 

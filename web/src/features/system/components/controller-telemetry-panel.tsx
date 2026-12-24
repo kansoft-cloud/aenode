@@ -70,22 +70,22 @@ export function ControllerTelemetryPanel({
         />
       </div>
 
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <Clock className="size-3.5" />
-          <span>{t.system.controllers.uptime}</span>
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Clock className="size-3.5 shrink-0" />
+          <span className="truncate">{t.system.controllers.uptime}</span>
         </span>
-        <span className="font-mono font-medium tabular-nums text-foreground">
+        <span className="shrink-0 font-mono font-medium whitespace-nowrap tabular-nums text-foreground">
           {uptimeText}
         </span>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <History className="size-3.5" />
-          <span>{t.system.controllers.lastSeen}</span>
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <History className="size-3.5 shrink-0" />
+          <span className="truncate">{t.system.controllers.lastSeen}</span>
         </span>
-        <span className="font-mono font-medium tabular-nums text-foreground">
+        <span className="shrink-0 font-mono font-medium whitespace-nowrap tabular-nums text-foreground">
           {controller.last_seen_at
             ? formatDateTimeFull(controller.last_seen_at, locale)
             : "-"}
@@ -94,19 +94,19 @@ export function ControllerTelemetryPanel({
 
       <div className="grid gap-1.5 rounded-lg border bg-muted/30 p-2.5 text-xs">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">{t.system.controllers.firmware}</span>
+          <span className="shrink-0 whitespace-nowrap text-muted-foreground">{t.system.controllers.firmware}</span>
           <span className="truncate font-mono font-medium">
             {edge?.firmware_version || "-"}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">{t.system.controllers.ip}</span>
+          <span className="shrink-0 whitespace-nowrap text-muted-foreground">{t.system.controllers.ip}</span>
           <span className="truncate font-mono font-medium">
             {edge?.ip_address || "-"}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">{t.system.controllers.mac}</span>
+          <span className="shrink-0 whitespace-nowrap text-muted-foreground">{t.system.controllers.mac}</span>
           <span className="truncate font-mono font-medium">
             {edge?.mac_address || "-"}
           </span>
@@ -116,30 +116,30 @@ export function ControllerTelemetryPanel({
       {!controller.simulation_mode && (
         <div className="grid gap-1.5 rounded-lg border bg-muted/30 p-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Network className="size-3.5" />
-              <span>{t.system.controllers.network.speed}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+              <Network className="size-3.5 shrink-0" />
+              <span className="truncate">{t.system.controllers.network.speed}</span>
             </span>
-            <span className="flex items-center gap-1.5 font-mono font-medium tabular-nums">
-              <span className="inline-flex items-center gap-0.5">
-                <ArrowDown className="size-3 text-(--net-down)" strokeWidth={2.5} />
+            <span className="flex shrink-0 items-center gap-1.5 font-mono font-medium whitespace-nowrap tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap">
+                <ArrowDown className="size-3 shrink-0 text-(--net-down)" strokeWidth={2.5} />
                 {formatRate(networkMetrics?.inbound_bytes_per_sec ?? 0)}
               </span>
               <span className="text-muted-foreground">·</span>
-              <span className="inline-flex items-center gap-0.5">
-                <ArrowUp className="size-3 text-(--net-up)" strokeWidth={2.5} />
+              <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap">
+                <ArrowUp className="size-3 shrink-0 text-(--net-up)" strokeWidth={2.5} />
                 {formatRate(networkMetrics?.outbound_bytes_per_sec ?? 0)}
               </span>
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">
+            <span className="min-w-0 truncate text-muted-foreground">
               {t.system.controllers.network.totalUsed}
             </span>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="cursor-default font-mono font-medium tabular-nums text-foreground">
+                <span className="shrink-0 cursor-default font-mono font-medium whitespace-nowrap tabular-nums text-foreground">
                   {formatBytes(networkMetrics?.total_bytes ?? 0)}{" "}
                   <span className="font-normal text-muted-foreground">
                     ({formatUptime(networkMetrics?.elapsed_sec ?? 0)})
@@ -163,12 +163,12 @@ export function ControllerTelemetryPanel({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">
+            <span className="min-w-0 truncate text-muted-foreground">
               {t.system.controllers.network.estimate24h}
             </span>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="cursor-default font-mono font-medium tabular-nums text-foreground">
+                <span className="shrink-0 cursor-default font-mono font-medium whitespace-nowrap tabular-nums text-foreground">
                   {!networkMetrics || networkMetrics.warming_up
                     ? t.system.controllers.network.sampling.replace(
                         "{sec}",

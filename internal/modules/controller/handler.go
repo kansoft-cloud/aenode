@@ -458,6 +458,13 @@ func (h *Handler) PublicCancelPairing(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, map[string]bool{"cancelled": true})
 }
 
+func (h *Handler) PublicVerifyPairingStatus(w http.ResponseWriter, r *http.Request) {
+	deviceID := r.URL.Query().Get("device_id")
+	expectedServerID := r.URL.Query().Get("server_id")
+	res := h.svc.VerifyPairingStatus(r.Context(), deviceID, expectedServerID)
+	response.Success(w, http.StatusOK, res)
+}
+
 // --- Network Metrics ---
 
 func (h *Handler) GetNetworkMetrics(w http.ResponseWriter, r *http.Request) {

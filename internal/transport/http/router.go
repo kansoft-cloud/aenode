@@ -169,6 +169,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 
 		// Public controller pairings handshake (ESP32)
 		api.Route("/public/controller-pairings", func(pubRouter chi.Router) {
+			pubRouter.Get("/verify-status", cfg.ControllerHandler.PublicVerifyPairingStatus)
 			pubRouter.Post("/", cfg.ControllerHandler.PublicCreatePairing)
 			pubRouter.Post("/{id}/wait", cfg.ControllerHandler.PublicWaitPairing)
 			pubRouter.Post("/{id}/issue", cfg.ControllerHandler.PublicIssuePairing)

@@ -60,6 +60,7 @@ type Service struct {
 	simManager            SimulationManager
 	presence              *PresenceWorker
 	bus                   *eventbus.Bus
+	serverID              string
 	boardProfilesDir      string
 	watchdogsMu           sync.Mutex
 	applyWatchdogs        map[string]*time.Timer
@@ -88,6 +89,10 @@ func (s *Service) SetTestModeDispatcher(d TestModeDispatcher) {
 
 func (s *Service) SetSimulationManager(m SimulationManager) {
 	s.simManager = m
+}
+
+func (s *Service) SetServerID(serverID string) {
+	s.serverID = strings.TrimSpace(serverID)
 }
 
 func (s *Service) SetBus(b *eventbus.Bus) {

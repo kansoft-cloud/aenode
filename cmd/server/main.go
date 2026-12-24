@@ -354,7 +354,7 @@ func runServer() serverExitAction {
 	}
 
 	// 11. Presence Worker & MQTT Broker (Mochi MQTT v2)
-	presenceWorker := controller.NewPresenceWorker(controllerRepo, bus, 5*time.Second, log)
+	presenceWorker := controller.NewPresenceWorker(controllerRepo, bus, 10*time.Second, log)
 	presenceWorker.SetTelemetryStore(controllerTelemetryStore)
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
@@ -387,6 +387,7 @@ func runServer() serverExitAction {
 	controllerSvc.SetSimulationManager(mqttBroker)
 	controllerSvc.SetPresenceWorker(presenceWorker)
 	controllerSvc.SetBus(bus)
+	controllerSvc.SetServerID(cfg.ServerID)
 	mqttBroker.SetPointIngester(pointStore)
 	pointSvc.SetCommandDispatcher(mqttBroker)
 	pointSvc.SetSimulationInjector(mqttBroker)

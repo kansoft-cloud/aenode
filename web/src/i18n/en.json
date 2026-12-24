@@ -246,7 +246,12 @@
       "ready": "ready",
       "emptyScenes": "empty",
       "networkTotal": "Total used",
-      "networkSampling": "Sampling for 24h estimate..."
+      "networkSampling": "Sampling for 24h estimate...",
+      "allOnline": "All online",
+      "offlineCount": "{{count}} offline",
+      "runs24h": "{{count}} runs / 24h",
+      "disabledCount": "{{count}} off",
+      "none": "None"
     },
     "chart": {
       "title": "24h Operations",
@@ -750,8 +755,6 @@
       "title": "Pending Pairing Requests",
       "lanConnect": "Connect LAN Device",
       "lanConnectShort": "Connect LAN",
-      "lanBanner": "{{count}} LAN device(s) waiting to connect",
-      "lanOpenDialog": "Open list",
       "lanHint": "Plug in an Ethernet cable or connect the ESP32 to the same Wi-Fi (via AE-Controller-Setup). Devices will appear automatically below.",
       "waitingTitle": "Listening for LAN devices...",
       "waitingDesc": "When an ESP32 sends a pairing request to this Node, it will appear here in real time.",
@@ -803,9 +806,9 @@
       "simulationModeHint": "Run a virtual controller on the node over MQTT without real hardware.",
       "simulationBadge": "Simulated",
       "network": {
-        "speed": "Network speed (1s)",
+        "speed": "Speed",
         "totalUsed": "Total used",
-        "estimate24h": "24h estimate (SIM)",
+        "estimate24h": "24h estimate",
         "sampling": "Sampling ({sec}s/60s)",
         "estimateHint": "Estimated L3 carrier usage (including TLS + IP/TCP headers & ACKs) extrapolated to 24h, excluding OTA firmware downloads.",
         "resetAction": "Reset data counter",

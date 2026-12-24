@@ -318,7 +318,7 @@ export function ZonesPage() {
             <InputGroupInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.operations.manage.searchZonesPlaceholder}
+              placeholder={t.common.search}
             />
           </InputGroup>
         ) : (

@@ -82,6 +82,23 @@ func (b *Broker) StartSimulation(ctx context.Context, ctrl *controller.Controlle
 		}
 	}
 
+	// Ensure simulated controller is immediately marked online in DB, presence, and event bus on boot/restart.
+	now := time.Now().UTC().Format(time.RFC3339)
+	if b.ctrlRepo != nil {
+		_ = b.ctrlRepo.UpdateOnlineStatus(ctx, ctrl.ID, true, now)
+	}
+	if b.presence != nil {
+		b.presence.RecordHeartbeat(ctrl.ID, ctrl.Code)
+	}
+	if b.bus != nil {
+		b.bus.Publish("controller.status", map[string]any{
+			"controller_id":   ctrl.ID,
+			"controller_code": ctrl.Code,
+			"is_online":       true,
+			"last_seen_at":    now,
+		})
+	}
+
 	go b.runSimulatorLoop(runner)
 	b.log.Info("controller simulation started", "controller_id", ctrl.ID, "code", ctrl.Code)
 	return nil
@@ -97,6 +114,9 @@ func (b *Broker) runSimulatorLoop(runner *simRunner) {
 		case <-runner.ctx.Done():
 			return
 		case <-ticker.C:
+			if b.presence != nil {
+				b.presence.RecordHeartbeat(runner.id, runner.code)
+			}
 			if b.server == nil {
 				continue
 			}

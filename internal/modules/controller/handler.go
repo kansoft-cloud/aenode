@@ -13,11 +13,16 @@ import (
 )
 
 type Handler struct {
-	svc *Service
+	svc            *Service
+	networkMetrics *NetworkMetricsStore
 }
 
 func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
+}
+
+func (h *Handler) SetNetworkMetricsStore(store *NetworkMetricsStore) {
+	h.networkMetrics = store
 }
 
 // --- Controller Types ---
@@ -451,4 +456,53 @@ func (h *Handler) PublicCancelPairing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, map[string]bool{"cancelled": true})
+}
+
+func (h *Handler) PublicVerifyPairingStatus(w http.ResponseWriter, r *http.Request) {
+	deviceID := r.URL.Query().Get("device_id")
+	expectedServerID := r.URL.Query().Get("server_id")
+	res := h.svc.VerifyPairingStatus(r.Context(), deviceID, expectedServerID)
+	response.Success(w, http.StatusOK, res)
+}
+
+// --- Network Metrics ---
+
+func (h *Handler) GetNetworkMetrics(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if h.networkMetrics == nil {
+		response.Success(w, http.StatusOK, ControllerNetworkSnapshot{ControllerID: id, WarmingUp: true, WarmupRemainingSec: WarmupSeconds})
+		return
+	}
+	if snap, ok := h.networkMetrics.Get(id); ok {
+		response.Success(w, http.StatusOK, snap)
+		return
+	}
+	response.Success(w, http.StatusOK, ControllerNetworkSnapshot{ControllerID: id, WarmingUp: true, WarmupRemainingSec: WarmupSeconds})
+}
+
+func (h *Handler) ResetNetworkMetrics(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if h.networkMetrics == nil {
+		response.Success(w, http.StatusOK, ControllerNetworkSnapshot{ControllerID: id, WarmingUp: true, WarmupRemainingSec: WarmupSeconds})
+		return
+	}
+	snap := h.networkMetrics.ResetController(id)
+	response.Success(w, http.StatusOK, snap)
+}
+
+func (h *Handler) GetAggregateNetworkMetrics(w http.ResponseWriter, r *http.Request) {
+	if h.networkMetrics == nil {
+		response.Success(w, http.StatusOK, AggregateNetworkSnapshot{})
+		return
+	}
+	response.Success(w, http.StatusOK, h.networkMetrics.GetAggregate())
+}
+
+func (h *Handler) ResetAllNetworkMetrics(w http.ResponseWriter, r *http.Request) {
+	if h.networkMetrics == nil {
+		response.Success(w, http.StatusOK, AggregateNetworkSnapshot{})
+		return
+	}
+	agg := h.networkMetrics.ResetAll()
+	response.Success(w, http.StatusOK, agg)
 }

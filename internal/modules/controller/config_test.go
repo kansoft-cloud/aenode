@@ -462,3 +462,49 @@ func TestControllerConfig_SaveAutoCreatesRollbackOnCompileError(t *testing.T) {
 		t.Fatalf("expected 0 io_points after rollback, got %d", count)
 	}
 }
+
+func TestVerifyPairingStatus_PairedUnpairedAndServerMismatch(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	repo := controller.NewRepository(db)
+	store := controller.NewPairingStore()
+	defer store.Close()
+	svc := controller.NewService(repo, nil, store, nil, nil)
+	svc.SetServerID("node-A")
+
+	ctx := context.Background()
+	meta := `{"mac":"24:58:7C:00:11:22","ip":"192.168.100.102"}`
+	ctrl, err := svc.CreateController(ctx, controller.CreateControllerInput{
+		Name:     "ESP-1",
+		Metadata: &meta,
+	})
+	if err != nil {
+		t.Fatalf("create controller failed: %v", err)
+	}
+
+	// 1. Paired controller (with and without esp- prefix, case-insensitive)
+	res1 := svc.VerifyPairingStatus(ctx, "esp-24:58:7c:00:11:22", "node-A")
+	if !res1.Paired || res1.ServerMismatch || res1.ServerID != "node-A" {
+		t.Fatalf("expected paired on matching server, got %+v", res1)
+	}
+	res2 := svc.VerifyPairingStatus(ctx, "24:58:7C:00:11:22", "")
+	if !res2.Paired || res2.ServerMismatch {
+		t.Fatalf("expected paired without esp- prefix, got %+v", res2)
+	}
+
+	// 2. Server mismatch must NOT report unpaired
+	resMismatch := svc.VerifyPairingStatus(ctx, "esp-99:99:99:99:99:99", "node-B")
+	if !resMismatch.ServerMismatch || !resMismatch.Paired || resMismatch.Status != "server_mismatch" {
+		t.Fatalf("expected server_mismatch with paired=true, got %+v", resMismatch)
+	}
+
+	// 3. Delete controller -> same server_id reports unpaired
+	if err := svc.DeleteController(ctx, ctrl.ID); err != nil {
+		t.Fatalf("delete controller failed: %v", err)
+	}
+	resUnpaired := svc.VerifyPairingStatus(ctx, "esp-24:58:7c:00:11:22", "node-A")
+	if resUnpaired.Paired || resUnpaired.Status != "unpaired" || resUnpaired.ServerMismatch {
+		t.Fatalf("expected unpaired after delete, got %+v", resUnpaired)
+	}
+}

@@ -69,6 +69,21 @@ export interface ControllerTelemetryState {
   receivedAtMs: number
 }
 
+export interface ControllerNetworkMetrics {
+  controller_id: string
+  inbound_bytes_per_sec: number
+  outbound_bytes_per_sec: number
+  total_inbound_bytes: number
+  total_outbound_bytes: number
+  total_bytes: number
+  steady_state_bytes: number
+  started_at: string
+  elapsed_sec: number
+  estimated_24h_bytes: number
+  warming_up: boolean
+  warmup_remaining_sec: number
+}
+
 export interface PairingRequestItem {
   id: string
   device_id: string

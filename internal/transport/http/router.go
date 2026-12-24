@@ -45,16 +45,17 @@ type RouterConfig struct {
 	OperationHandler  *operation.Handler
 	AutomationHandler *automation.Handler
 	SceneHandler      *automation.SceneHandler
-	ActivityLogHandler   *activitylog.Handler
-	AuditLogHandler      *auditlog.Handler
-	AuditService         *auditlog.Service
-	SystemMetricsHandler *metrics.Handler
-	CloudConfigHandler   *cloud.Handler
-	BackupHandler        *backup.Handler
-	SystemUpdateHandler  *sysupdate.Handler
-	OverviewHandler      *overview.Handler
-	WSHandler            http.Handler
-	CloudTokenVerifier   middleware.CloudTokenVerifier
+	ActivityLogHandler       *activitylog.Handler
+	AuditLogHandler          *auditlog.Handler
+	AuditService             *auditlog.Service
+	SystemMetricsHandler     *metrics.Handler
+	CloudConfigHandler       *cloud.Handler
+	BackupHandler            *backup.Handler
+	SystemUpdateHandler      *sysupdate.Handler
+	OverviewHandler          *overview.Handler
+	WSHandler                http.Handler
+	CloudTokenVerifier       middleware.CloudTokenVerifier
+	ControllerNetworkMetrics *controller.NetworkMetricsStore
 }
 
 func NewRouter(cfg RouterConfig) http.Handler {
@@ -168,6 +169,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 
 		// Public controller pairings handshake (ESP32)
 		api.Route("/public/controller-pairings", func(pubRouter chi.Router) {
+			pubRouter.Get("/verify-status", cfg.ControllerHandler.PublicVerifyPairingStatus)
 			pubRouter.Post("/", cfg.ControllerHandler.PublicCreatePairing)
 			pubRouter.Post("/{id}/wait", cfg.ControllerHandler.PublicWaitPairing)
 			pubRouter.Post("/{id}/issue", cfg.ControllerHandler.PublicIssuePairing)
@@ -185,6 +187,11 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Post("/pairings/{id}/approve", cfg.ControllerHandler.ApprovePairing)
 
 			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/", cfg.ControllerHandler.ListControllers)
+			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/network-metrics", cfg.ControllerHandler.GetAggregateNetworkMetrics)
+			ctrlRouter.With(middleware.RequireAnyPermission(
+				middleware.Perm("controller", "manage"),
+				middleware.Perm("system", "manage"),
+			)).Post("/network-metrics/reset", cfg.ControllerHandler.ResetAllNetworkMetrics)
 			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/order", cfg.ControllerHandler.ListControllerOrder)
 			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Put("/order", cfg.ControllerHandler.UpdateControllerOrder)
 			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/next-code", cfg.ControllerHandler.GetNextCode)
@@ -198,6 +205,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Patch("/{id}", cfg.ControllerHandler.UpdateController)
 			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Delete("/{id}", cfg.ControllerHandler.DeleteController)
 			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Post("/{id}/disconnect", cfg.ControllerHandler.DisconnectController)
+			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/{id}/network-metrics", cfg.ControllerHandler.GetNetworkMetrics)
+			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Post("/{id}/network-metrics/reset", cfg.ControllerHandler.ResetNetworkMetrics)
 
 			// Controller Config
 			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/{id}/config", cfg.ControllerHandler.GetConfig)
@@ -205,13 +214,15 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Post("/{id}/config/apply", cfg.ControllerHandler.ApplyConfig)
 
 			// Controller Runtime Config (ESP32)
-			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Post("/{id}/runtime-config/sync", cfg.ControllerHandler.SyncRuntimeConfig)
-			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/{id}/runtime-config/current", cfg.ControllerHandler.GetRuntimeConfigCurrent)
-			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Post("/{id}/runtime-config/apply-result", cfg.ControllerHandler.ReportRuntimeConfigApplyResult)
+			steadyTraffic := middleware.ControllerTrafficMeter(cfg.ControllerNetworkMetrics, true)
+			otaTraffic := middleware.ControllerTrafficMeter(cfg.ControllerNetworkMetrics, false)
+			ctrlRouter.With(middleware.RequirePermission("controller", "read"), steadyTraffic).Post("/{id}/runtime-config/sync", cfg.ControllerHandler.SyncRuntimeConfig)
+			ctrlRouter.With(middleware.RequirePermission("controller", "read"), steadyTraffic).Get("/{id}/runtime-config/current", cfg.ControllerHandler.GetRuntimeConfigCurrent)
+			ctrlRouter.With(middleware.RequirePermission("controller", "manage"), steadyTraffic).Post("/{id}/runtime-config/apply-result", cfg.ControllerHandler.ReportRuntimeConfigApplyResult)
 
 			// Controller Firmware Update (Ephemeral Push OTA)
 			ctrlRouter.With(middleware.RequirePermission("controller", "manage")).Post("/{id}/firmware", cfg.ControllerHandler.UploadFirmware)
-			ctrlRouter.With(middleware.RequirePermission("controller", "read")).Get("/{id}/firmware/binary", cfg.ControllerHandler.DownloadFirmwareBinary)
+			ctrlRouter.With(middleware.RequirePermission("controller", "read"), otaTraffic).Get("/{id}/firmware/binary", cfg.ControllerHandler.DownloadFirmwareBinary)
 
 			// Controller IO Points
 			if cfg.IOPointHandler != nil {

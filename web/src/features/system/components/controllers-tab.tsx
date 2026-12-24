@@ -8,10 +8,9 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core"
 import { arrayMove } from "@dnd-kit/sortable"
-import { ArrowUpDown, Check, Cpu, Network, Plus, Radio, Search, X } from "lucide-react"
+import { ArrowUpDown, Check, Cpu, Network, Plus, Search, X } from "lucide-react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -324,20 +323,6 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
 
   return (
     <div className="@container flex flex-col gap-4">
-      {pairings.length > 0 && (
-        <Alert>
-          <Radio />
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {t.system.pairing.lanBanner.replace("{{count}}", String(pairings.length))}
-            </span>
-            <Button type="button" size="sm" onClick={() => setLanDialogOpen(true)}>
-              {t.system.pairing.lanOpenDialog}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-2">
         {isReordering ? (
           <p className="text-sm text-muted-foreground">{t.operations.manage.reorderHint}</p>
@@ -349,7 +334,7 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
             <InputGroupInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.system.controllers.searchPlaceholder}
+              placeholder={t.common.search}
             />
           </InputGroup>
         )}
@@ -405,8 +390,8 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
                 <Network data-icon="inline-start" className="max-@md:m-0" />
                 <span className="hidden @md:inline">{t.system.pairing.lanConnectShort}</span>
                 {pairings.length > 0 && (
-                  <Badge variant="secondary" className="ml-1">
-                    {pairings.length}
+                  <Badge className="ml-1 h-5 min-w-5 rounded-full bg-destructive px-1.5 text-[11px] font-semibold text-white tabular-nums">
+                    {pairings.length > 99 ? "99+" : pairings.length}
                   </Badge>
                 )}
               </Button>

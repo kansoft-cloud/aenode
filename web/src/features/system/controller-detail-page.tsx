@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeft, MoreVertical, Trash2, Unplug, Upload } from "lucide-react"
+import { ArrowLeft, MoreVertical, RotateCcw, Trash2, Unplug, Upload } from "lucide-react"
 import { useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
@@ -37,10 +37,12 @@ import {
   getController,
   listControllerTypeOptions,
   listZoneOptions,
+  resetControllerNetworkMetrics,
   updateController,
 } from "./system-api"
 import type {
   ControllerItem,
+  ControllerNetworkMetrics,
   ControllerTelemetryState,
   RefItem,
 } from "./types"
@@ -70,6 +72,8 @@ export function ControllerDetailPage() {
   const [selectedZoneItem, setSelectedZoneItem] = React.useState<RefItem | null>(null)
   const [selectedTypeItem, setSelectedTypeItem] = React.useState<RefItem | null>(null)
   const [telemetry, setTelemetry] = React.useState<ControllerTelemetryState | null>(null)
+  const [networkMetrics, setNetworkMetrics] = React.useState<ControllerNetworkMetrics | null>(null)
+  const [resettingNetwork, setResettingNetwork] = React.useState(false)
 
   const wasOnlineRef = React.useRef<boolean | null>(null)
   const firmwareWaitingRef = React.useRef(false)
@@ -154,6 +158,20 @@ export function ControllerDetailPage() {
     }
     return wsClient.subscribe(`controller.telemetry.${controllerId}`, handleTelemetry)
   }, [controllerId])
+
+  React.useEffect(() => {
+    if (!controllerId || simulationMode) {
+      setNetworkMetrics(null)
+      return
+    }
+    const handleNetwork = (msg: WsMessage) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const payload = msg.payload as ControllerNetworkMetrics | undefined
+      if (!payload || payload.controller_id !== controllerId) return
+      setNetworkMetrics(payload)
+    }
+    return wsClient.subscribe(`controller.network.${controllerId}`, handleNetwork)
+  }, [controllerId, simulationMode])
 
   useWsTopic(
     "controller.status",
@@ -374,6 +392,27 @@ export function ControllerDetailPage() {
                         variant="ghost"
                         size="sm"
                         className="w-full justify-start"
+                        disabled={Boolean(controller.simulation_mode) || resettingNetwork}
+                        onClick={() => {
+                          setMenuOpen(false)
+                          setResettingNetwork(true)
+                          void resetControllerNetworkMetrics(controller.id)
+                            .then((snap) => {
+                              setNetworkMetrics(snap)
+                              toast.success(t.system.controllers.network.resetSuccess)
+                            })
+                            .catch((err) => toast.error(tError(err)))
+                            .finally(() => setResettingNetwork(false))
+                        }}
+                      >
+                        <RotateCcw data-icon="inline-start" />
+                        <span>{t.system.controllers.network.resetAction}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="w-full justify-start"
                         onClick={() => {
                           setMenuOpen(false)
                           setConfirmAction("disconnect")
@@ -514,6 +553,7 @@ export function ControllerDetailPage() {
                       controller={controller}
                       edge={edge}
                       telemetry={telemetry}
+                      networkMetrics={networkMetrics}
                       online={online}
                       cpuText={cpuText}
                       ramText={ramText}

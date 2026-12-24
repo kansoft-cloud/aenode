@@ -244,7 +244,14 @@
       "online": "online",
       "running": "running",
       "ready": "ready",
-      "emptyScenes": "empty"
+      "emptyScenes": "empty",
+      "networkTotal": "Total used",
+      "networkSampling": "Sampling for 24h estimate...",
+      "allOnline": "All online",
+      "offlineCount": "{{count}} offline",
+      "runs24h": "{{count}} runs / 24h",
+      "disabledCount": "{{count}} off",
+      "none": "None"
     },
     "chart": {
       "title": "24h Operations",
@@ -293,6 +300,14 @@
       "controllerTypes": "Categorize ESP32 and relay boards...",
       "cloud": "Configure Cloud Server tunnel connection",
       "backup": "Export or restore SQLite database snapshots"
+    },
+    "systemNetwork": {
+      "title": "Controller Data Counters",
+      "description": "Reset the in-memory network data counters for all controllers to start a fresh measurement window (e.g., after swapping NB-IoT SIMs).",
+      "resetButton": "Reset all data counters",
+      "confirmTitle": "Reset all controller data counters?",
+      "confirmDescription": "Total usage and sampling duration for all controllers will be reset to 0.",
+      "resetSuccess": "Reset data counters for all controllers"
     },
     "app": {
       "statusInstalled": "Installed",
@@ -395,7 +410,7 @@
     "create": "Create",
     "delete": "Delete",
     "edit": "Edit",
-    "search": "Search...",
+    "search": "Search",
     "noSearchResults": "No matching results",
     "loading": "Loading...",
     "retry": "Retry",
@@ -654,7 +669,6 @@
       "manage": "Devices & Zones"
     },
     "control": {
-      "searchPlaceholder": "Search devices...",
       "zonePlaceholder": "All zones",
       "zoneEmpty": "No zones found",
       "empty": "No controllable devices",
@@ -704,8 +718,6 @@
       "emptyDevicesHint": "Add a device to group IO points and control them by zone.",
       "emptyZones": "No zones yet",
       "emptyZonesHint": "Create zones to organize devices and controllers.",
-      "searchZonesPlaceholder": "Search zones...",
-      "searchIOPlaceholder": "Search IO points by name or code...",
       "primaryIO": "Primary IO Points",
       "controlBadge": "Control",
       "stateBadge": "State",
@@ -743,8 +755,6 @@
       "title": "Pending Pairing Requests",
       "lanConnect": "Connect LAN Device",
       "lanConnectShort": "Connect LAN",
-      "lanBanner": "{{count}} LAN device(s) waiting to connect",
-      "lanOpenDialog": "Open list",
       "lanHint": "Plug in an Ethernet cable or connect the ESP32 to the same Wi-Fi (via AE-Controller-Setup). Devices will appear automatically below.",
       "waitingTitle": "Listening for LAN devices...",
       "waitingDesc": "When an ESP32 sends a pairing request to this Node, it will appear here in real time.",
@@ -754,7 +764,7 @@
       "modeCreate": "Create New",
       "modeExisting": "Use Existing",
       "selectExisting": "Existing Controller",
-      "selectExistingPlaceholder": "Search and select controller...",
+      "selectExistingPlaceholder": "Search and select controller",
       "existingEmpty": "No controllers found",
       "selectedExpired": "Device disconnected or pairing request expired. Please go back and select another device.",
       "existingDisabledWarning": "This controller is currently disabled — turn its switch back on after connecting to control it.",
@@ -778,7 +788,6 @@
       "add": "Add Controller",
       "empty": "No controllers found",
       "emptyHint": "Add a controller manually or wait for an ESP32 pairing request.",
-      "searchPlaceholder": "Search by name or code...",
       "detail": "Controller Details",
       "infoTab": "Info",
       "ioTab": "IO Points",
@@ -796,6 +805,15 @@
       "simulationMode": "Simulation Mode",
       "simulationModeHint": "Run a virtual controller on the node over MQTT without real hardware.",
       "simulationBadge": "Simulated",
+      "network": {
+        "speed": "Speed",
+        "totalUsed": "Total used",
+        "estimate24h": "24h estimate",
+        "sampling": "Sampling ({sec}s/60s)",
+        "estimateHint": "Estimated L3 carrier usage (including TLS + IP/TCP headers & ACKs) extrapolated to 24h, excluding OTA firmware downloads.",
+        "resetAction": "Reset data counter",
+        "resetSuccess": "Data counter reset"
+      },
       "firmwareUpdate": {
         "button": "Update Firmware",
         "title": "Update Firmware",
@@ -1214,8 +1232,6 @@
       "resetFilters": "Reset",
       "applyFilters": "Apply",
       "refresh": "Refresh",
-      "searchRulePlaceholder": "Search by rule name...",
-      "searchActivityPlaceholder": "Search source or target...",
       "allStatuses": "All statuses",
       "allResources": "All resources",
       "allSources": "All sources",

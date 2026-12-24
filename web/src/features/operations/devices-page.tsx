@@ -338,7 +338,7 @@ export function DevicesPage() {
               <InputGroupInput
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.operations.control.searchPlaceholder}
+                placeholder={t.common.search}
               />
             </InputGroup>
 

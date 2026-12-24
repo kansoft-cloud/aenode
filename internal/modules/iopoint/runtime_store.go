@@ -299,12 +299,18 @@ func (s *RuntimeStore) IngestData(
 	}
 
 	for code, val := range pointsData {
+		if val == nil {
+			continue
+		}
 		p, err := s.getPointMeta(ctx, controllerID, code)
 		if err != nil || p == nil {
 			continue
 		}
 
 		processedVal := ProcessIngestValue(val, p.DataType, p.Config)
+		if processedVal == nil {
+			continue
+		}
 		valStr := fmt.Sprintf("%v", processedVal)
 		changed := s.setWithControllerChanged(p.ID, controllerID, processedVal, valStr, p.LastValue, reportedAt)
 

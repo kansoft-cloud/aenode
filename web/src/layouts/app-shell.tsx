@@ -332,8 +332,8 @@ export function AppShell() {
                             </NavLink>
                           </SidebarMenuButton>
                           {item.badge !== undefined && item.badge > 0 && (
-                            <SidebarMenuBadge className="tabular-nums">
-                              {item.badge}
+                            <SidebarMenuBadge className="right-1.5 h-5 min-w-5 rounded-full bg-destructive px-1.5 text-[11px] font-semibold text-white tabular-nums peer-hover/menu-button:text-white peer-data-active/menu-button:text-white">
+                              {item.badge > 99 ? "99+" : item.badge}
                             </SidebarMenuBadge>
                           )}
                         </SidebarMenuItem>
@@ -493,8 +493,8 @@ export function AppShell() {
                   <div className="relative">
                     <Icon className="size-5" />
                     {item.badge !== undefined && item.badge > 0 && (
-                      <span className="absolute -top-1 -right-2 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">
-                        {item.badge}
+                      <span className="absolute -top-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white tabular-nums">
+                        {item.badge > 99 ? "99+" : item.badge}
                       </span>
                     )}
                   </div>

@@ -244,7 +244,14 @@
       "online": "trực tuyến",
       "running": "đang chạy",
       "ready": "sẵn sàng",
-      "emptyScenes": "trống"
+      "emptyScenes": "trống",
+      "networkTotal": "Tổng đã dùng",
+      "networkSampling": "Đang lấy mẫu để dự báo 24h...",
+      "allOnline": "Tất cả trực tuyến",
+      "offlineCount": "{{count}} ngoại tuyến",
+      "runs24h": "{{count}} lượt / 24h",
+      "disabledCount": "{{count}} tắt",
+      "none": "Chưa có"
     },
     "chart": {
       "title": "Vận hành 24h gần nhất",
@@ -293,6 +300,14 @@
       "controllerTypes": "Phân loại bo mạch ESP32, Relay...",
       "cloud": "Cấu hình tunnel kết nối Cloud Server",
       "backup": "Xuất hoặc khôi phục cơ sở dữ liệu SQLite"
+    },
+    "systemNetwork": {
+      "title": "Bộ đếm dung lượng bộ điều khiển",
+      "description": "Đặt lại bộ đếm dung lượng mạng trên RAM của tất cả bộ điều khiển để bắt đầu chu kỳ đo mới (ví dụ sau khi đổi SIM NB-IoT).",
+      "resetButton": "Đặt lại toàn bộ bộ đếm",
+      "confirmTitle": "Đặt lại toàn bộ bộ đếm dung lượng?",
+      "confirmDescription": "Toàn bộ số liệu tổng đã dùng và thời gian lấy mẫu của tất cả bộ điều khiển sẽ về 0.",
+      "resetSuccess": "Đã đặt lại bộ đếm dung lượng của tất cả bộ điều khiển"
     },
     "app": {
       "statusInstalled": "Đã cài đặt",
@@ -395,7 +410,7 @@
     "create": "Tạo",
     "delete": "Xóa",
     "edit": "Sửa",
-    "search": "Tìm kiếm...",
+    "search": "Tìm kiếm",
     "noSearchResults": "Không tìm thấy kết quả phù hợp",
     "loading": "Đang tải...",
     "retry": "Thử lại",
@@ -654,7 +669,6 @@
       "manage": "Thiết bị & Khu vực"
     },
     "control": {
-      "searchPlaceholder": "Tìm thiết bị...",
       "zonePlaceholder": "Tất cả khu vực",
       "zoneEmpty": "Không tìm thấy khu vực",
       "empty": "Chưa có thiết bị nào để điều khiển",
@@ -704,8 +718,6 @@
       "emptyDevicesHint": "Thêm thiết bị để gom nhóm điểm IO và điều khiển theo khu vực.",
       "emptyZones": "Chưa có khu vực nào",
       "emptyZonesHint": "Tạo khu vực để sắp xếp thiết bị và bộ điều khiển.",
-      "searchZonesPlaceholder": "Tìm khu vực...",
-      "searchIOPlaceholder": "Tìm điểm IO theo tên hoặc mã...",
       "primaryIO": "Điểm IO chính",
       "controlBadge": "Điều khiển",
       "stateBadge": "Trạng thái",
@@ -743,8 +755,6 @@
       "title": "Yêu cầu Pairing chờ duyệt",
       "lanConnect": "Kết nối thiết bị LAN",
       "lanConnectShort": "Kết nối LAN",
-      "lanBanner": "Có {{count}} thiết bị LAN đang chờ kết nối",
-      "lanOpenDialog": "Mở danh sách",
       "lanHint": "Cắm dây mạng LAN hoặc kết nối thiết bị vào cùng mạng Wi-Fi (qua Wi-Fi AE-Controller-Setup). Thiết bị sẽ tự động hiển thị bên dưới.",
       "waitingTitle": "Đang lắng nghe thiết bị trong mạng LAN...",
       "waitingDesc": "Khi ESP32 gửi yêu cầu kết nối tới Node, thiết bị sẽ xuất hiện tại đây theo thời gian thực.",
@@ -754,7 +764,7 @@
       "modeCreate": "Tạo BĐK mới",
       "modeExisting": "Chọn BĐK có sẵn",
       "selectExisting": "Bộ điều khiển hiện có",
-      "selectExistingPlaceholder": "Tìm và chọn bộ điều khiển...",
+      "selectExistingPlaceholder": "Tìm và chọn bộ điều khiển",
       "existingEmpty": "Không tìm thấy bộ điều khiển nào",
       "selectedExpired": "Thiết bị đã mất kết nối hoặc hết hạn chờ. Vui lòng quay lại để chọn thiết bị khác.",
       "existingDisabledWarning": "Bộ điều khiển này đang tắt — hãy bật lại công tắc sau khi kết nối để có thể điều khiển.",
@@ -778,7 +788,6 @@
       "add": "Thêm BĐK",
       "empty": "Chưa có bộ điều khiển nào",
       "emptyHint": "Thêm bộ điều khiển thủ công hoặc chờ ESP32 gửi yêu cầu pairing.",
-      "searchPlaceholder": "Tìm theo tên hoặc mã...",
       "detail": "Chi tiết bộ điều khiển",
       "infoTab": "Thông tin",
       "ioTab": "Điểm IO",
@@ -796,6 +805,15 @@
       "simulationMode": "Chế độ giả lập",
       "simulationModeHint": "Chạy bộ điều khiển ảo trên node qua MQTT, không cần phần cứng thật.",
       "simulationBadge": "Giả lập",
+      "network": {
+        "speed": "Tốc độ",
+        "totalUsed": "Tổng dung lượng",
+        "estimate24h": "Dự báo 24h",
+        "sampling": "Đang lấy mẫu ({sec}s/60s)",
+        "estimateHint": "Ước lượng dung lượng L3 (gồm TLS + IP/TCP header & ACK) ngoại suy cho 24h, loại trừ gói tải firmware OTA.",
+        "resetAction": "Đặt lại bộ đếm dung lượng",
+        "resetSuccess": "Đã đặt lại bộ đếm dung lượng"
+      },
       "firmwareUpdate": {
         "button": "Cập nhật Firmware",
         "title": "Cập nhật Firmware",
@@ -1214,8 +1232,6 @@
       "resetFilters": "Đặt lại",
       "applyFilters": "Áp dụng",
       "refresh": "Làm mới",
-      "searchRulePlaceholder": "Tìm theo tên quy tắc...",
-      "searchActivityPlaceholder": "Tìm nguồn hoặc đối tượng...",
       "allStatuses": "Tất cả trạng thái",
       "allResources": "Tất cả đối tượng",
       "allSources": "Tất cả nguồn",

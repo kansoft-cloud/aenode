@@ -1,5 +1,7 @@
 package overview
 
+import "github.com/kansoft-cloud/aenode/internal/modules/controller"
+
 // OverviewHealth chứa các chỉ số sức khoẻ và tài nguyên phần cứng của Edge Node.
 type OverviewHealth struct {
 	Score                int     `json:"score"`
@@ -75,9 +77,10 @@ type OverviewCloud struct {
 
 // OverviewData toàn bộ dữ liệu trả về cho màn hình Tổng quan.
 type OverviewData struct {
-	Health           OverviewHealth           `json:"health"`
-	Cloud            OverviewCloud            `json:"cloud"`
-	KPIs             OverviewKPIs             `json:"kpis"`
-	Chart24h         []OverviewChartPoint     `json:"chart_24h"`
-	RecentActivities []OverviewRecentActivity `json:"recent_activities"`
+	Health            OverviewHealth                       `json:"health"`
+	Cloud             OverviewCloud                        `json:"cloud"`
+	KPIs              OverviewKPIs                         `json:"kpis"`
+	ControllerNetwork *controller.AggregateNetworkSnapshot `json:"controller_network,omitempty"`
+	Chart24h          []OverviewChartPoint                 `json:"chart_24h"`
+	RecentActivities  []OverviewRecentActivity             `json:"recent_activities"`
 }

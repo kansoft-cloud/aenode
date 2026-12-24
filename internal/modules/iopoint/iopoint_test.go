@@ -366,6 +366,58 @@ func TestRuntimeStore_BatchFlushAndReportByException(t *testing.T) {
 	}
 }
 
+func TestIngestDataIgnoresNil(t *testing.T) {
+	db, ctrlID := setupTestDB(t)
+	defer db.Close()
+
+	repo := iopoint.NewRepository(db)
+	store := iopoint.NewRuntimeStore(repo, nil)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	p := &iopoint.IOPoint{
+		ID:           "pt-nil",
+		ControllerID: ctrlID,
+		Code:         "IO-NIL",
+		Name:         "Nil Switch",
+		Role:         iopoint.RoleSwitchControl,
+		DataType:     iopoint.DataTypeBoolean,
+		AccessMode:   iopoint.AccessModeReadWrite,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
+	if err := repo.Create(ctx, p); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	// 1. Nil on unset point stays unset in RAM and DB
+	store.IngestData(ctx, ctrlID, map[string]any{"IO-NIL": nil}, "2026-03-31T12:00:00Z")
+	if _, ok := store.Get("pt-nil"); ok {
+		t.Fatalf("expected no runtime value after nil ingest")
+	}
+	got, err := repo.GetByID(ctx, "pt-nil")
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if got.LastValue != nil {
+		t.Fatalf("expected nil last_value, got %q", *got.LastValue)
+	}
+
+	// 2. Valid value then nil preserves previous value
+	store.IngestData(ctx, ctrlID, map[string]any{"IO-NIL": true}, "2026-03-31T12:00:01Z")
+	store.IngestData(ctx, ctrlID, map[string]any{"IO-NIL": nil}, "2026-03-31T12:00:02Z")
+	if val, ok := store.Get("pt-nil"); !ok || val != true {
+		t.Fatalf("expected preserved runtime value true, got %v (ok=%v)", val, ok)
+	}
+	got, err = repo.GetByID(ctx, "pt-nil")
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if got.LastValue == nil || *got.LastValue != "true" {
+		t.Fatalf("expected persisted last_value true, got %v", got.LastValue)
+	}
+}
+
 func TestIOPointRepository_SearchAndOrderByController(t *testing.T) {
 	db, ctrlID := setupTestDB(t)
 	defer db.Close()

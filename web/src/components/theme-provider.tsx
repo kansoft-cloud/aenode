@@ -16,8 +16,8 @@ type ThemeProviderState = {
 
 const THEME_VALUES: Theme[] = ["dark", "light"]
 const THEME_COLORS: Record<Theme, string> = {
-  light: "#ffffff",
-  dark: "#0a0a0a",
+  light: "#fafafa",
+  dark: "#171717",
 }
 
 const ThemeProviderContext = React.createContext<

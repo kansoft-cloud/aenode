@@ -77,7 +77,6 @@ func TestMQTTBroker_DataAndLifecycle(t *testing.T) {
 	}
 
 	broker := NewBroker(Config{
-		Enabled:  true,
 		ServerID: "test-node",
 		TCPPort:  0, // no open ports in unit test
 		TLSPort:  0,
@@ -136,7 +135,6 @@ func TestMQTTBroker_AuthAndACL(t *testing.T) {
 	}
 
 	broker := NewBroker(Config{
-		Enabled:       true,
 		ServerID:      "test-node",
 		AdminUsername: "admin",
 		AdminPassword: "admin_secret_password",
@@ -224,7 +222,7 @@ func TestMQTTBroker_DisconnectRemoteMismatch(t *testing.T) {
 		updatedOnline: true,
 	}
 
-	broker := NewBroker(Config{Enabled: true}, mockRepo, nil, nil, nil, nil)
+	broker := NewBroker(Config{}, mockRepo, nil, nil, nil, nil)
 	hook := &brokerHook{b: broker}
 
 	broker.sessions.Store("ctrl-client-1", clientSession{
@@ -280,7 +278,6 @@ func TestMQTTBroker_DispatchPointWriteAndSetTestMode(t *testing.T) {
 	}
 
 	broker := NewBroker(Config{
-		Enabled:  true,
 		ServerID: "test-node",
 		TCPPort:  0,
 		TLSPort:  0,

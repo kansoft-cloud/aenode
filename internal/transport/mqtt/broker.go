@@ -34,7 +34,6 @@ type clientSession struct {
 }
 
 type Config struct {
-	Enabled       bool
 	ServerID      string
 	TCPPort       int // default 1883
 	TLSPort       int // default 8883
@@ -86,11 +85,6 @@ func (b *Broker) SetTelemetryStore(store *controller.TelemetryStore) {
 }
 
 func (b *Broker) Start() error {
-	if !b.cfg.Enabled {
-		b.log.Info("mqtt broker is disabled")
-		return nil
-	}
-
 	server := mochi.New(&mochi.Options{
 		Logger:       b.log,
 		InlineClient: true,

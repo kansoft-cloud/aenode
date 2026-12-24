@@ -68,11 +68,8 @@ func (s *Service) SyncRuntimeConfig(ctx context.Context, controllerID string, re
 		_ = s.repo.UpdateController(ctx, ctrl)
 	}
 
-	brokerURL := s.mqttBrokerURL
-	if brokerURL == "" {
-		advertisedIP := discovery.SelectAdvertisedIP(remoteIP)
-		brokerURL = fmt.Sprintf("tcp://%s:1883", advertisedIP)
-	}
+	advertisedIP := discovery.SelectAdvertisedIP(remoteIP)
+	brokerURL := fmt.Sprintf("tcp://%s:1883", advertisedIP)
 
 	resp := &RuntimeSyncResponse{
 		ServerTimeUnix: time.Now().UTC().Unix(),

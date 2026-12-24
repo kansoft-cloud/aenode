@@ -28,16 +28,18 @@ func TestParseMDNSHost(t *testing.T) {
 	}
 }
 
-func TestParseCSVEnv(t *testing.T) {
+func TestParseMDNSIfaces(t *testing.T) {
 	t.Setenv("MDNS_IFACES", " en0 , , eth0 ")
 	want := []string{"en0", "eth0"}
-	if got := parseCSVEnv("MDNS_IFACES"); !reflect.DeepEqual(got, want) {
+	if got := parseMDNSIfaces(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("expected %v, got %v", want, got)
 	}
 
-	t.Setenv("MDNS_IFACES", "   ")
-	if got := parseCSVEnv("MDNS_IFACES"); got != nil {
-		t.Fatalf("expected nil, got %v", got)
+	for _, val := range []string{"", "   ", "auto", "AUTO"} {
+		t.Setenv("MDNS_IFACES", val)
+		if got := parseMDNSIfaces(); got != nil {
+			t.Fatalf("expected nil for MDNS_IFACES=%q, got %v", val, got)
+		}
 	}
 }
 
@@ -65,17 +67,19 @@ func TestLoadCloudDisabled(t *testing.T) {
 	}
 }
 
-func TestLoadServerID(t *testing.T) {
-	t.Setenv("SERVER_ID", "")
+func TestLoadServerIDAndDefaults(t *testing.T) {
+	t.Setenv("SERVER_ID", "srv-custom-01")
+	t.Setenv("NODE_NAME", "Custom Node")
+	t.Setenv("MQTT_ADMIN_PASSWORD", "")
 	cfg := Load()
 	if cfg.ServerID != "" {
-		t.Fatalf("expected empty ServerID when SERVER_ID env is unset, got %q", cfg.ServerID)
+		t.Fatalf("expected empty ServerID when SERVER_ID env is set (always auto-generated), got %q", cfg.ServerID)
 	}
-
-	t.Setenv("SERVER_ID", "srv-custom-01")
-	cfg = Load()
-	if cfg.ServerID != "srv-custom-01" {
-		t.Fatalf("expected ServerID=srv-custom-01, got %q", cfg.ServerID)
+	if cfg.NodeName != "Automation Engine" {
+		t.Fatalf("expected fixed NodeName=%q, got %q", "Automation Engine", cfg.NodeName)
+	}
+	if cfg.MQTTAdminPassword != "Admin@123" {
+		t.Fatalf("expected default MQTTAdminPassword=%q, got %q", "Admin@123", cfg.MQTTAdminPassword)
 	}
 }
 

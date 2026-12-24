@@ -449,7 +449,7 @@ export function AppShell() {
           </header>
 
           <main className="min-h-0 flex-1 overflow-y-auto pt-[calc(3.5rem+env(safe-area-inset-top))] has-[[data-page-fixed]]:overflow-hidden md:pt-0">
-            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6rem+var(--mobile-nav-safe-bottom))] has-[[data-page-fixed]]:flex has-[[data-page-fixed]]:h-full has-[[data-page-fixed]]:flex-col max-md:has-[[data-page-fixed]]:pb-[calc(4rem+var(--mobile-nav-safe-bottom))] md:px-6 md:py-6">
+            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(5.25rem+var(--mobile-nav-safe-bottom))] has-[[data-page-fixed]]:flex has-[[data-page-fixed]]:h-full has-[[data-page-fixed]]:flex-col max-md:has-[[data-page-fixed]]:pb-[calc(3.25rem+var(--mobile-nav-safe-bottom))] md:px-6 md:py-6">
               <RouteErrorBoundary>
                 <React.Suspense
                   fallback={
@@ -468,7 +468,7 @@ export function AppShell() {
         {/* Mobile Bottom Tab Bar */}
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+var(--mobile-nav-safe-bottom))] items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[var(--mobile-nav-safe-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(3.25rem+var(--mobile-nav-safe-bottom))] items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[var(--mobile-nav-safe-bottom)] md:hidden"
         >
           {mobilePrimary.map((item) => {
             const Icon = item.icon

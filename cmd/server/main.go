@@ -136,15 +136,13 @@ func runServer() serverExitAction {
 	log.Info("database initialized and initial admin verified", "component", "database")
 
 	// 4. Resolve persistent server_id
-	if cfg.ServerID == "" {
-		generatedID, _ := uuid.NewV7()
-		serverID, err := database.GetOrSetSetting(db, "server_id", generatedID.String())
-		if err != nil {
-			log.Warn("failed to persist server_id in db, using generated id", "component", "main", "error", err)
-			cfg.ServerID = generatedID.String()
-		} else {
-			cfg.ServerID = serverID
-		}
+	generatedID, _ := uuid.NewV7()
+	serverID, err := database.GetOrSetSetting(db, "server_id", generatedID.String())
+	if err != nil {
+		log.Warn("failed to persist server_id in db, using generated id", "component", "main", "error", err)
+		cfg.ServerID = generatedID.String()
+	} else {
+		cfg.ServerID = serverID
 	}
 	log.Info("node identity configured", "component", "main", "name", cfg.NodeName, "server_id", cfg.ServerID)
 
@@ -362,7 +360,6 @@ func runServer() serverExitAction {
 	defer presenceWorker.Stop()
 
 	mqttBroker := transportmqtt.NewBroker(transportmqtt.Config{
-		Enabled:       cfg.MQTTEnabled,
 		ServerID:      cfg.ServerID,
 		TCPPort:       cfg.MQTTPort,
 		TLSPort:       cfg.MQTTTLSPort,
@@ -382,7 +379,6 @@ func runServer() serverExitAction {
 	controllerSvc.SetSimulationManager(mqttBroker)
 	controllerSvc.SetPresenceWorker(presenceWorker)
 	controllerSvc.SetBus(bus)
-	controllerSvc.SetMQTTBrokerURL(cfg.MQTTBrokerURL)
 	mqttBroker.SetPointIngester(pointStore)
 	pointSvc.SetCommandDispatcher(mqttBroker)
 	pointSvc.SetSimulationInjector(mqttBroker)

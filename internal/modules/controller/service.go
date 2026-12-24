@@ -60,7 +60,6 @@ type Service struct {
 	simManager            SimulationManager
 	presence              *PresenceWorker
 	bus                   *eventbus.Bus
-	mqttBrokerURL         string
 	boardProfilesDir      string
 	watchdogsMu           sync.Mutex
 	applyWatchdogs        map[string]*time.Timer
@@ -112,10 +111,6 @@ func (s *Service) overlayLiveLastSeen(c *Controller) {
 	if ts, ok := s.presence.LastSeenAt(c.ID); ok {
 		c.LastSeenAt = &ts
 	}
-}
-
-func (s *Service) SetMQTTBrokerURL(url string) {
-	s.mqttBrokerURL = url
 }
 
 // --- Controllers ---

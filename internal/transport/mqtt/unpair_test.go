@@ -30,7 +30,6 @@ func TestBroker_UnpairLifecycleAndQuarantine(t *testing.T) {
 	}
 
 	broker := NewBroker(Config{
-		Enabled:  true,
 		ServerID: "test-node",
 	}, mockRepo, bus, nil, nil, nil)
 
@@ -131,7 +130,7 @@ func TestBroker_UnpairLifecycleAndQuarantine(t *testing.T) {
 }
 
 func TestBroker_UnpairSweeperExpiration(t *testing.T) {
-	broker := NewBroker(Config{Enabled: true}, nil, nil, nil, nil, nil)
+	broker := NewBroker(Config{}, nil, nil, nil, nil, nil)
 	// Mark unpairing with negative TTL (already expired)
 	broker.MarkUnpairing("ctrl-expired", "CTL-EXPIRED", -1*time.Minute)
 

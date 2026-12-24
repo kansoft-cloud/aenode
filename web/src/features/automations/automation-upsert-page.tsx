@@ -28,9 +28,6 @@ import {
   deleteAutomation,
   getAutomation,
   getServerTime,
-  listAllIOPoints,
-  listAvailableScenes,
-  searchAutomationDevices,
   stopAutomation,
   triggerAutomation,
   updateAutomation,
@@ -65,6 +62,10 @@ function serializeAutomationForm(data: {
   return JSON.stringify(data)
 }
 
+const EMPTY_IO_POINTS: SimpleIOPoint[] = []
+const EMPTY_DEVICES: AutomationDeviceOption[] = []
+const EMPTY_SCENES: SceneItem[] = []
+
 export function AutomationUpsertPage() {
   const { t, tError } = useI18n()
   const navigate = useNavigate()
@@ -77,10 +78,6 @@ export function AutomationUpsertPage() {
   const [triggerOpen, setTriggerOpen] = React.useState(false)
   const [stopOpen, setStopOpen] = React.useState(false)
   const [saveAndRunOpen, setSaveAndRunOpen] = React.useState(false)
-  const [ioPoints, setIoPoints] = React.useState<SimpleIOPoint[]>([])
-  const [conditionDevices, setConditionDevices] = React.useState<AutomationDeviceOption[]>([])
-  const [actionDevices, setActionDevices] = React.useState<AutomationDeviceOption[]>([])
-  const [scenes, setScenes] = React.useState<SceneItem[]>([])
 
   const [name, setName] = React.useState("")
   const [isEnabled, setIsEnabled] = React.useState(true)
@@ -96,29 +93,7 @@ export function AutomationUpsertPage() {
 
   useDeferredEffect(async (signal) => {
     try {
-      const [pts, condDevs, actDevs, availScenes, auto, srvTime] = await Promise.all([
-        listAllIOPoints(signal).catch((err) => {
-          if (isAbortError(err)) throw err
-          return []
-        }),
-        searchAutomationDevices("condition", "", undefined, undefined, signal)
-          .then((r) => r.items)
-          .catch((err) => {
-            if (isAbortError(err)) throw err
-            return []
-          }),
-        searchAutomationDevices("action", "", undefined, undefined, signal)
-          .then((r) => r.items)
-          .catch((err) => {
-            if (isAbortError(err)) throw err
-            return []
-          }),
-        listAvailableScenes({ automationId, signal })
-          .then((r) => r.items)
-          .catch((err) => {
-            if (isAbortError(err)) throw err
-            return []
-          }),
+      const [auto, srvTime] = await Promise.all([
         isEdit && automationId
           ? getAutomation(automationId, signal).catch((err) => {
               if (isAbortError(err)) throw err
@@ -137,10 +112,6 @@ export function AutomationUpsertPage() {
         return
       }
 
-      setIoPoints(pts)
-      setConditionDevices(condDevs)
-      setActionDevices(actDevs)
-      setScenes(availScenes)
       setServerTime(srvTime)
 
       if (auto) {
@@ -224,7 +195,7 @@ export function AutomationUpsertPage() {
     }
   }, [validationFocus])
 
-  const { getAutomationLive } = useAutomationLiveStates(isEdit ? automationId : undefined)
+  const { getAutomationLive } = useAutomationLiveStates(isEdit ? automationId : undefined, isEdit)
   const resolvedLive =
     isEdit && automationId ? getAutomationLive(automationId, initialLiveState) : null
   const showLive = isEdit && !isDirty && isEnabled
@@ -431,8 +402,8 @@ export function AutomationUpsertPage() {
               <WorkflowTriggerSection
                 triggers={triggers}
                 serverTime={serverTime}
-                ioPoints={ioPoints}
-                devices={conditionDevices}
+                ioPoints={EMPTY_IO_POINTS}
+                devices={EMPTY_DEVICES}
                 highlightedTargetKey={highlightedTargetKey}
                 onChange={setTriggers}
               />
@@ -442,10 +413,10 @@ export function AutomationUpsertPage() {
                 depth={0}
                 automationId={automationId}
                 triggers={triggers}
-                ioPoints={ioPoints}
-                devices={actionDevices}
-                conditionDevices={conditionDevices}
-                scenes={scenes}
+                ioPoints={EMPTY_IO_POINTS}
+                devices={EMPTY_DEVICES}
+                conditionDevices={EMPTY_DEVICES}
+                scenes={EMPTY_SCENES}
                 activeStepId={showLive ? resolvedLive?.liveState?.active_step_id : undefined}
                 remainingSec={showLive ? resolvedLive?.liveState?.remaining_sec : undefined}
                 stepStates={showLive ? resolvedLive?.liveState?.step_states : undefined}

@@ -115,7 +115,7 @@ export function DeviceTargetPicker({
 
   useDeferredEffect((signal) => {
     if (!deviceId || knownSelected) return
-    void getAutomationDevice(deviceId, purpose)
+    void getAutomationDevice(deviceId, purpose, signal)
       .then((dev) => {
         if (signal.aborted) return
         setFetchedSelected(dev)

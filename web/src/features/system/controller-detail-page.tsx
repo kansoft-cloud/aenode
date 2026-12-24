@@ -25,10 +25,7 @@ import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isAbortError } from "@/shared/lib/api-client"
 import { hasPermission } from "@/shared/lib/permissions"
 import { useWsTopic, wsClient, type WsMessage } from "@/shared/lib/ws-client"
-import {
-  formatControllerUptime,
-  parseTelemetryPayload,
-} from "./components/controller-card"
+import { parseTelemetryPayload } from "./components/controller-card"
 import { ControllerConfigCard } from "./components/controller-config-card"
 import { ControllerDetailDialogs } from "./components/controller-detail-dialogs"
 import { ControllerIOCard } from "./components/controller-io-card"
@@ -73,7 +70,12 @@ export function ControllerDetailPage() {
   const [selectedZoneItem, setSelectedZoneItem] = React.useState<RefItem | null>(null)
   const [selectedTypeItem, setSelectedTypeItem] = React.useState<RefItem | null>(null)
   const [telemetry, setTelemetry] = React.useState<ControllerTelemetryState | null>(null)
-  const [nowMs, setNowMs] = React.useState(() => Date.now())
+
+  const wasOnlineRef = React.useRef<boolean | null>(null)
+  const firmwareWaitingRef = React.useRef(false)
+  React.useEffect(() => {
+    firmwareWaitingRef.current = firmwareWaiting
+  }, [firmwareWaiting])
 
   const [name, setName] = React.useState("")
   const [zoneId, setZoneId] = React.useState("")
@@ -86,6 +88,7 @@ export function ControllerDetailPage() {
     const z = item.zone_id ?? ""
     const tp = item.type_id ?? ""
     const sim = Boolean(item.simulation_mode)
+    wasOnlineRef.current = item.is_online
     setController(item)
     setName(item.name)
     setZoneId(z)
@@ -152,57 +155,68 @@ export function ControllerDetailPage() {
     return wsClient.subscribe(`controller.telemetry.${controllerId}`, handleTelemetry)
   }, [controllerId])
 
-  useWsTopic("controller.status", (msg) => {
-    if (msg.type !== "event" && msg.type !== "snapshot") return
-    const p = msg.payload as {
-      controller_id?: string
-      is_online?: boolean
-      is_enabled?: boolean
-      simulation_mode?: boolean
-      last_seen_at?: string
-    } | null
-    if (!p?.controller_id || p.controller_id !== controllerId || typeof p.is_online !== "boolean") {
-      return
-    }
-    setController((prev) =>
-      prev
-        ? {
-            ...prev,
-            is_online: p.is_online!,
-            is_enabled: typeof p.is_enabled === "boolean" ? p.is_enabled : prev.is_enabled,
-            simulation_mode: typeof p.simulation_mode === "boolean" ? p.simulation_mode : prev.simulation_mode,
-            last_seen_at: p.last_seen_at ?? prev.last_seen_at,
-          }
-        : prev
-    )
-    if (typeof p.is_enabled === "boolean") {
-      setIsEnabled(p.is_enabled)
-    }
-    if (typeof p.simulation_mode === "boolean") {
-      setSimulationMode(p.simulation_mode)
-    }
-    if (!p.is_online) {
-      setTelemetry(null)
-    } else if (msg.type === "event" && controllerId) {
-      setFirmwareWaiting(false)
-      void getController(controllerId)
-        .then((item) => {
-          applyLoadedController(item)
-        })
-        .catch(() => {})
-    }
-  })
-
-  const shouldTickUptime = Boolean(controller?.is_online && telemetry?.uptimeSec != null)
-  React.useEffect(() => {
-    if (!shouldTickUptime) return
-    const kick = setTimeout(() => setNowMs(Date.now()), 0)
-    const id = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => {
-      clearTimeout(kick)
-      clearInterval(id)
-    }
-  }, [shouldTickUptime])
+  useWsTopic(
+    "controller.status",
+    (msg) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const p = msg.payload as {
+        controller_id?: string
+        is_online?: boolean
+        is_enabled?: boolean
+        simulation_mode?: boolean
+        last_seen_at?: string
+      } | null
+      if (!p?.controller_id || p.controller_id !== controllerId || typeof p.is_online !== "boolean") {
+        return
+      }
+      const prevOnline = wasOnlineRef.current
+      wasOnlineRef.current = p.is_online
+      setController((prev) =>
+        prev
+          ? {
+              ...prev,
+              is_online: p.is_online!,
+              is_enabled: typeof p.is_enabled === "boolean" ? p.is_enabled : prev.is_enabled,
+              simulation_mode: typeof p.simulation_mode === "boolean" ? p.simulation_mode : prev.simulation_mode,
+              last_seen_at: p.last_seen_at ?? prev.last_seen_at,
+            }
+          : prev
+      )
+      if (typeof p.is_enabled === "boolean") {
+        setIsEnabled(p.is_enabled)
+      }
+      if (typeof p.simulation_mode === "boolean") {
+        setSimulationMode(p.simulation_mode)
+      }
+      if (!p.is_online) {
+        setTelemetry(null)
+      } else if (
+        msg.type === "event" &&
+        controllerId &&
+        (prevOnline === false || firmwareWaitingRef.current)
+      ) {
+        setFirmwareWaiting(false)
+        void getController(controllerId)
+          .then((item) => {
+            setController((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    is_online: item.is_online,
+                    is_enabled: item.is_enabled,
+                    simulation_mode: item.simulation_mode,
+                    last_seen_at: item.last_seen_at,
+                    updated_at: item.updated_at,
+                    runtime: item.runtime,
+                  }
+                : item
+            )
+          })
+          .catch(() => {})
+      }
+    },
+    { skipSnapshot: true }
+  )
 
   const currentSnapshot = React.useMemo(
     () =>
@@ -260,11 +274,6 @@ export function ControllerDetailPage() {
   const online = controller?.is_online ?? false
   const cpuText = online && telemetry?.cpu != null ? `${telemetry.cpu.toFixed(2)}%` : "-"
   const ramText = online && telemetry?.ramPercent != null ? `${telemetry.ramPercent.toFixed(2)}%` : "-"
-  const uptimeText = React.useMemo(() => {
-    if (!online || telemetry?.uptimeSec == null) return "-"
-    const elapsedSec = Math.max(0, Math.floor((nowMs - telemetry.receivedAtMs) / 1000))
-    return formatControllerUptime(telemetry.uptimeSec + elapsedSec)
-  }, [nowMs, online, telemetry])
 
   const edge = controller?.runtime?.edge
   const desktopRightTab = activeTab === "info" ? "io" : activeTab
@@ -479,7 +488,7 @@ export function ControllerDetailPage() {
                             setSelectedZoneItem(z)
                             setZoneId(z?.id ?? "")
                           }}
-                          fetchPage={(q, cursor) => listZoneOptions(q, cursor)}
+                          fetchPage={(q, cursor, signal) => listZoneOptions(q, cursor, undefined, signal)}
                           placeholder={t.system.pairing.noZone}
                           emptyText={t.operations.control.zoneEmpty}
                         />
@@ -492,7 +501,7 @@ export function ControllerDetailPage() {
                           onChange={setTypeId}
                           selectedItem={selectedTypeItem}
                           onSelectItem={setSelectedTypeItem}
-                          fetchPage={(q, cursor) => listControllerTypeOptions(q, cursor)}
+                          fetchPage={(q, cursor, signal) => listControllerTypeOptions(q, cursor, undefined, signal)}
                           defaultLabel={t.system.pairing.noType}
                           onCreate={(typeName) => createControllerType(typeName)}
                         />
@@ -508,7 +517,6 @@ export function ControllerDetailPage() {
                       online={online}
                       cpuText={cpuText}
                       ramText={ramText}
-                      uptimeText={uptimeText}
                       firmwareWaiting={firmwareWaiting}
                     />
                   </div>
@@ -526,6 +534,7 @@ export function ControllerDetailPage() {
               <div className={desktopRightTab === "io" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
                 <ControllerIOCard
                   controllerId={controller.id}
+                  active={desktopRightTab === "io"}
                   simulationMode={Boolean(controller.simulation_mode && controller.is_enabled && controller.is_online)}
                   headerTabs={desktopRightTabs}
                 />
@@ -535,6 +544,7 @@ export function ControllerDetailPage() {
                 <div className={desktopRightTab === "config" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
                   <ControllerConfigCard
                     controllerId={controller.id}
+                    active={desktopRightTab === "config"}
                     isOnline={controller.is_online && controller.is_enabled}
                     headerTabs={desktopRightTabs}
                   />

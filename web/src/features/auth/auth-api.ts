@@ -24,8 +24,8 @@ export async function loginRequest(
   return data
 }
 
-export async function fetchMeRequest(): Promise<AuthUser> {
-  return apiRequest<AuthUser>("/api/v1/auth/me")
+export async function fetchMeRequest(signal?: AbortSignal): Promise<AuthUser> {
+  return apiRequest<AuthUser>("/api/v1/auth/me", { signal })
 }
 
 export async function updateProfileRequest(

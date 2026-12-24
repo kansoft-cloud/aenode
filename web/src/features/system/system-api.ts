@@ -165,13 +165,15 @@ export function listControllerIOPoints(
   controllerId: string,
   cursor?: string,
   search?: string,
-  limit = DEFAULT_PAGE_LIMIT
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
 ): Promise<CursorPage<IOPointItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (cursor) params.set("cursor", cursor)
   if (search?.trim()) params.set("q", search.trim())
   return apiCursorRequest<IOPointItem>(
-    `/api/v1/controllers/${controllerId}/io-points?${params.toString()}`
+    `/api/v1/controllers/${controllerId}/io-points?${params.toString()}`,
+    { signal }
   )
 }
 
@@ -249,12 +251,24 @@ export function simulateIOPoint(pointId: string, value: unknown) {
   })
 }
 
-export function listBoardProfiles() {
-  return apiRequest<BoardProfileTemplate[]>("/api/v1/controllers/board-profiles")
+let cachedBoardProfiles: BoardProfileTemplate[] | null = null
+
+export function listBoardProfiles(signal?: AbortSignal) {
+  if (cachedBoardProfiles) {
+    return Promise.resolve(cachedBoardProfiles)
+  }
+  return apiRequest<BoardProfileTemplate[]>("/api/v1/controllers/board-profiles", {
+    signal,
+  }).then((profs) => {
+    cachedBoardProfiles = profs
+    return profs
+  })
 }
 
-export function getControllerConfig(controllerId: string) {
-  return apiRequest<ControllerConfig>(`/api/v1/controllers/${controllerId}/config`)
+export function getControllerConfig(controllerId: string, signal?: AbortSignal) {
+  return apiRequest<ControllerConfig>(`/api/v1/controllers/${controllerId}/config`, {
+    signal,
+  })
 }
 
 export function saveControllerConfig(
@@ -278,23 +292,29 @@ export function applyControllerConfig(controllerId: string) {
 export function listZoneOptions(
   search = "",
   cursor?: string,
-  limit = DEFAULT_PAGE_LIMIT
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
 ): Promise<CursorPage<RefItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (search.trim()) params.set("search", search.trim())
   if (cursor) params.set("cursor", cursor)
-  return apiCursorRequest<RefItem>(`/api/v1/controllers/options/zones?${params.toString()}`)
+  return apiCursorRequest<RefItem>(`/api/v1/controllers/options/zones?${params.toString()}`, {
+    signal,
+  })
 }
 
 export function listControllerTypeOptions(
   search = "",
   cursor?: string,
-  limit = DEFAULT_PAGE_LIMIT
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
 ): Promise<CursorPage<RefItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (search.trim()) params.set("search", search.trim())
   if (cursor) params.set("cursor", cursor)
-  return apiCursorRequest<RefItem>(`/api/v1/controller-types?${params.toString()}`)
+  return apiCursorRequest<RefItem>(`/api/v1/controller-types?${params.toString()}`, {
+    signal,
+  })
 }
 
 export function createControllerType(name: string) {
@@ -335,7 +355,8 @@ export interface ActivityLogFilter {
 export function listActivityLogs(
   cursor?: string,
   limit = DEFAULT_PAGE_LIMIT,
-  filter?: ActivityLogFilter
+  filter?: ActivityLogFilter,
+  signal?: AbortSignal
 ): Promise<CursorPage<ActivityLogItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (cursor) params.set("cursor", cursor)
@@ -343,7 +364,9 @@ export function listActivityLogs(
   if (filter?.status) params.set("status", filter.status)
   if (filter?.search) params.set("search", filter.search)
   if (filter?.fromDate) params.set("from_date", filter.fromDate)
-  return apiCursorRequest<ActivityLogItem>(`/api/v1/activity-logs?${params.toString()}`)
+  return apiCursorRequest<ActivityLogItem>(`/api/v1/activity-logs?${params.toString()}`, {
+    signal,
+  })
 }
 
 export interface AuditLogFilter {
@@ -355,14 +378,17 @@ export interface AuditLogFilter {
 export function listAuditLogs(
   cursor?: string,
   limit = DEFAULT_PAGE_LIMIT,
-  filter?: AuditLogFilter
+  filter?: AuditLogFilter,
+  signal?: AbortSignal
 ): Promise<CursorPage<AuditLogItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (cursor) params.set("cursor", cursor)
   if (filter?.status) params.set("status", filter.status)
   if (filter?.resourceType) params.set("resource_type", filter.resourceType)
   if (filter?.fromDate) params.set("from_date", filter.fromDate)
-  return apiCursorRequest<AuditLogItem>(`/api/v1/system/audit-logs?${params.toString()}`)
+  return apiCursorRequest<AuditLogItem>(`/api/v1/system/audit-logs?${params.toString()}`, {
+    signal,
+  })
 }
 
 export async function downloadBackupArchive(): Promise<void> {

@@ -101,11 +101,16 @@ export function LogsTab({ headerTabs }: { headerTabs?: React.ReactNode }) {
 
   useDeferredEffect(async (signal) => {
     try {
-      const res = await listAuditLogs(currentCursor, undefined, {
-        status: statusFilter === "all" ? undefined : statusFilter,
-        resourceType: resourceFilter === "all" ? undefined : resourceFilter,
-        fromDate: computeFromDate(timeRange),
-      })
+      const res = await listAuditLogs(
+        currentCursor,
+        undefined,
+        {
+          status: statusFilter === "all" ? undefined : statusFilter,
+          resourceType: resourceFilter === "all" ? undefined : resourceFilter,
+          fromDate: computeFromDate(timeRange),
+        },
+        signal
+      )
       if (signal.aborted) return
       setItems(res.items)
       setNextCursor(res.next_cursor)

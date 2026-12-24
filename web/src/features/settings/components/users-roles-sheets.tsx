@@ -128,8 +128,8 @@ export function UserFormSheet({
                 <AsyncCombobox
                   value={userRole}
                   onChange={setUserRole}
-                  fetchPage={(search, cursor) =>
-                    listRoles(cursor, undefined, undefined, search)
+                  fetchPage={(search, cursor, signal) =>
+                    listRoles(cursor, undefined, signal, search)
                   }
                   enabled={open}
                   placeholder={t.session.role}

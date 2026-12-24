@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
+import { useWsStatus, useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
 import {
   CloudLatencyBadge,
   useTunnelCountdown,
@@ -35,7 +36,6 @@ import { FormFieldsSkeleton } from "@/shared/components/skeletons"
 import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
 import { copyText } from "@/shared/lib/clipboard"
 import { hasPermission } from "@/shared/lib/permissions"
-import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
 import {
   getCloudConfig,
   saveCloudConfig,
@@ -85,7 +85,7 @@ export function CloudPanel() {
   }, [])
 
   useDeferredEffect((signal) => {
-    void getCloudConfig()
+    void getCloudConfig(signal)
       .then((c) => {
         if (!signal.aborted) setCloud(c)
       })
@@ -97,28 +97,44 @@ export function CloudPanel() {
       })
   }, [])
 
+  const wsStatus = useWsStatus()
+
   React.useEffect(() => {
-    if (cloud?.status !== "configured") return
+    if (cloud?.status !== "configured" || wsStatus === "connected") return
     let active = true
+    let inFlight = false
+    let controller: AbortController | null = null
     const timer = window.setInterval(() => {
-      void getCloudConfig()
+      if (document.hidden || inFlight) return
+      inFlight = true
+      controller = new AbortController()
+      void getCloudConfig(controller.signal)
         .then((next) => {
           if (active) setCloud(next)
         })
         .catch(() => {})
+        .finally(() => {
+          inFlight = false
+          controller = null
+        })
     }, 3000)
     return () => {
       active = false
       window.clearInterval(timer)
+      controller?.abort()
     }
-  }, [cloud?.status])
+  }, [cloud?.status, wsStatus])
 
-  useWsTopic("system.cloud", (msg: WsMessage) => {
-    if (msg.type !== "event" && msg.type !== "snapshot") return
-    const payload = msg.payload as Partial<CloudConfig> | undefined
-    if (!payload) return
-    setCloud((prev) => (prev ? { ...prev, ...payload } : prev))
-  })
+  useWsTopic(
+    "system.cloud",
+    (msg: WsMessage) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const payload = msg.payload as Partial<CloudConfig> | undefined
+      if (!payload) return
+      setCloud((prev) => (prev ? { ...prev, ...payload } : prev))
+    },
+    { skipSnapshot: true }
+  )
 
   const handleSaveCloud = async (e: React.FormEvent) => {
     e.preventDefault()

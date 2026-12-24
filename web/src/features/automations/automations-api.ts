@@ -19,12 +19,25 @@ import type {
   StartupStatusSnapshot,
 } from "./types"
 
-export function getStartupStatus(): Promise<StartupStatusSnapshot> {
-  return apiRequest<StartupStatusSnapshot>("/api/v1/automation/startup-status")
+export function getStartupStatus(signal?: AbortSignal): Promise<StartupStatusSnapshot> {
+  return apiRequest<StartupStatusSnapshot>("/api/v1/automation/startup-status", { signal })
 }
 
+const SERVER_TIME_TTL_MS = 5 * 60_000
+let cachedServerTime: ServerTimeInfo | null = null
+let cachedServerTimeAt = 0
+
 export function getServerTime(signal?: AbortSignal): Promise<ServerTimeInfo> {
-  return apiRequest<ServerTimeInfo>("/api/v1/automation/server-time", { signal })
+  if (cachedServerTime && Date.now() - cachedServerTimeAt < SERVER_TIME_TTL_MS) {
+    return Promise.resolve(cachedServerTime)
+  }
+  return apiRequest<ServerTimeInfo>("/api/v1/automation/server-time", { signal }).then(
+    (info) => {
+      cachedServerTime = info
+      cachedServerTimeAt = Date.now()
+      return info
+    }
+  )
 }
 
 export function listAutomations(
@@ -217,13 +230,16 @@ export interface AutomationLogFilter {
 export function listAutomationLogs(
   cursor?: string,
   limit = DEFAULT_PAGE_LIMIT,
-  filter?: AutomationLogFilter
+  filter?: AutomationLogFilter,
+  signal?: AbortSignal
 ): Promise<CursorPage<ExecutionLogItem>> {
   const qs = new URLSearchParams({ limit: String(limit) })
   if (cursor) qs.set("cursor", cursor)
   if (filter?.status) qs.set("status", filter.status)
   if (filter?.search) qs.set("search", filter.search)
-  return apiCursorRequest<ExecutionLogItem>(`/api/v1/automation/logs?${qs.toString()}`)
+  return apiCursorRequest<ExecutionLogItem>(`/api/v1/automation/logs?${qs.toString()}`, {
+    signal,
+  })
 }
 
 export function clearAutomationLogs() {
@@ -247,8 +263,8 @@ export function searchIOPoints(
   )
 }
 
-export function getIOPoint(id: string): Promise<SimpleIOPoint> {
-  return apiRequest<SimpleIOPoint>(`/api/v1/automation/options/io-points/${id}`)
+export function getIOPoint(id: string, signal?: AbortSignal): Promise<SimpleIOPoint> {
+  return apiRequest<SimpleIOPoint>(`/api/v1/automation/options/io-points/${id}`, { signal })
 }
 
 export function listAllIOPoints(signal?: AbortSignal): Promise<SimpleIOPoint[]> {
@@ -273,10 +289,12 @@ export function searchAutomationDevices(
 
 export function getAutomationDevice(
   id: string,
-  purpose: "condition" | "action"
+  purpose: "condition" | "action",
+  signal?: AbortSignal
 ): Promise<AutomationDeviceOption> {
   const qs = new URLSearchParams({ purpose })
   return apiRequest<AutomationDeviceOption>(
-    `/api/v1/automation/options/devices/${id}?${qs.toString()}`
+    `/api/v1/automation/options/devices/${id}?${qs.toString()}`,
+    { signal }
   )
 }

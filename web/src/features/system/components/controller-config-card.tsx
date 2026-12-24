@@ -51,6 +51,7 @@ import { type PointRequestTarget } from "./config-io-sections"
 
 interface ControllerConfigCardProps {
   controllerId: string
+  active?: boolean
   isOnline?: boolean
   headerTabs?: React.ReactNode
 }
@@ -78,6 +79,7 @@ function getApplyBadgeMeta(
 
 export function ControllerConfigCard({
   controllerId,
+  active = true,
   isOnline = false,
   headerTabs,
 }: ControllerConfigCardProps) {
@@ -106,8 +108,8 @@ export function ControllerConfigCard({
 
   useDeferredEffect((signal) => {
     void Promise.all([
-      getControllerConfig(controllerId).catch(() => null),
-      listBoardProfiles().catch(() => [] as BoardProfileTemplate[]),
+      getControllerConfig(controllerId, signal).catch(() => null),
+      listBoardProfiles(signal).catch(() => [] as BoardProfileTemplate[]),
     ]).then(([cfg, profs]) => {
       if (signal.aborted) return
       setProfiles(profs)
@@ -136,7 +138,7 @@ export function ControllerConfigCard({
   }, [controllerId])
 
   useWsTopic(
-    "controller.config",
+    active ? "controller.config" : "",
     React.useCallback(
       (msg: WsMessage) => {
         if (msg.type !== "event" && msg.type !== "snapshot") return
@@ -154,7 +156,8 @@ export function ControllerConfigCard({
         setApplyError(payload.apply_error || null)
       },
       [controllerId]
-    )
+    ),
+    { skipSnapshot: true }
   )
 
   const handleSaveConfig = async (

@@ -165,8 +165,8 @@ export function updateCatalogTypeOrder(kind: CatalogKind, ids: string[]) {
   })
 }
 
-export function getCloudConfig() {
-  return apiRequest<CloudConfig>("/api/v1/system/cloud-config")
+export function getCloudConfig(signal?: AbortSignal) {
+  return apiRequest<CloudConfig>("/api/v1/system/cloud-config", { signal })
 }
 
 export function saveCloudConfig(input: { node_token: string }) {
@@ -183,9 +183,9 @@ export function unlinkCloudConfig() {
   })
 }
 
-export function getCloudBackupStatus(refresh = false) {
+export function getCloudBackupStatus(refresh = false, signal?: AbortSignal) {
   const qs = refresh ? "?refresh=true" : ""
-  return apiRequest<CloudBackupStatus>(`/api/v1/system/backup/cloud/status${qs}`)
+  return apiRequest<CloudBackupStatus>(`/api/v1/system/backup/cloud/status${qs}`, { signal })
 }
 
 export function updateCloudBackupSettings(autoEnabled: boolean) {
@@ -258,8 +258,8 @@ export async function fetchHealthStartedAt(): Promise<string | null> {
   return data.started_at ?? null
 }
 
-export function getSystemUpdateStatus() {
-  return apiRequest<SystemUpdateStatus>("/api/v1/system/update/status")
+export function getSystemUpdateStatus(signal?: AbortSignal) {
+  return apiRequest<SystemUpdateStatus>("/api/v1/system/update/status", { signal })
 }
 
 export function checkSystemUpdate() {

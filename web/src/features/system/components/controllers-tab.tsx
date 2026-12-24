@@ -118,31 +118,41 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
     false
   )
 
-  useWsTopic("controller.status", (msg) => {
-    if (msg.type !== "event" && msg.type !== "snapshot") return
-    const p = msg.payload as {
-      controller_id?: string
-      is_online?: boolean
-      last_seen_at?: string
-    } | null
-    if (!p?.controller_id || typeof p.is_online !== "boolean") return
+  useWsTopic(
+    "controller.status",
+    (msg) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const p = msg.payload as {
+        controller_id?: string
+        is_online?: boolean
+        last_seen_at?: string
+      } | null
+      if (!p?.controller_id || typeof p.is_online !== "boolean") return
 
-    setControllers((prev) =>
-      prev.map((c) =>
-        c.id === p.controller_id
-          ? {
-              ...c,
-              is_online: p.is_online!,
-              last_seen_at: p.last_seen_at ?? c.last_seen_at,
-            }
-          : c
-      )
-    )
+      setControllers((prev) => {
+        let changed = false
+        const next = prev.map((c) => {
+          if (c.id !== p.controller_id) return c
+          const nextLastSeen = p.last_seen_at ?? c.last_seen_at
+          if (c.is_online === p.is_online && c.last_seen_at === nextLastSeen) {
+            return c
+          }
+          changed = true
+          return {
+            ...c,
+            is_online: p.is_online!,
+            last_seen_at: nextLastSeen,
+          }
+        })
+        return changed ? next : prev
+      })
 
-    if (!p.is_online) {
-      realtimeStore.clearTelemetry(p.controller_id)
-    }
-  })
+      if (!p.is_online) {
+        realtimeStore.clearTelemetry(p.controller_id)
+      }
+    },
+    { skipSnapshot: true }
+  )
 
   useWsTopic(
     "controller.pairing",
@@ -289,7 +299,7 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
         is_enabled: true,
       })
       setCreateOpen(false)
-      void loadAll()
+      void reloadControllers({ silent: true })
     } finally {
       setSubmitting(false)
     }

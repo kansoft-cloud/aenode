@@ -94,7 +94,7 @@ export function IOPointCombobox({
 
   useDeferredEffect((signal) => {
     if (!value || knownSelected) return
-    void getIOPoint(value)
+    void getIOPoint(value, signal)
       .then((pt) => {
         if (signal.aborted) return
         setFetchedSelected(pt)

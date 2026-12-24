@@ -73,7 +73,6 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
     loadingMore: loadingMoreRoles,
     hasMore: hasMoreRoles,
     loadMore: loadMoreRoles,
-    reload: reloadRoles,
   } = useCursorList(
     (cursor, signal) => listRoles(cursor, undefined, signal, debouncedRoleSearch),
     [debouncedRoleSearch],
@@ -81,13 +80,6 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
   )
 
   const loading = (showUsers && loadingUsers) || (showRoles && loadingRoles)
-
-  const loadAll = React.useCallback(async () => {
-    const tasks: Promise<void>[] = []
-    if (showUsers) tasks.push(reloadUsers({ silent: true }))
-    if (showRoles) tasks.push(reloadRoles({ silent: true }))
-    await Promise.all(tasks)
-  }, [reloadRoles, reloadUsers, showRoles, showUsers])
 
   const openUserSheet = (u?: UserItem) => {
     setUserSheetOpen(true)
@@ -127,23 +119,24 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
     setSavingUser(true)
     try {
       if (editingUser) {
-        await updateUser(editingUser.id, {
+        const updated = await updateUser(editingUser.id, {
           username: normalizedUsername,
           display_name: displayName.trim(),
           role_id: userRole.id,
           status: userStatus,
         })
+        setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)))
       } else {
-        await createUser({
+        const created = await createUser({
           username: normalizedUsername,
           password,
           display_name: displayName.trim(),
           role_id: userRole.id,
           status: userStatus,
         })
+        setUsers((prev) => [created, ...prev])
       }
       setUserSheetOpen(false)
-      void loadAll()
     } catch (err) {
       toast.error(tError(err))
     } finally {
@@ -190,12 +183,16 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
         permissions: cleanPerms,
       }
       if (editingRole) {
-        await updateRole(editingRole.id, payload)
+        const updated = await updateRole(editingRole.id, payload)
+        setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+        setUsers((prev) =>
+          prev.map((u) => (u.role_id === updated.id ? { ...u, role: updated } : u))
+        )
       } else {
-        await createRole(payload)
+        const created = await createRole(payload)
+        setRoles((prev) => [created, ...prev])
       }
       setRoleSheetOpen(false)
-      void loadAll()
     } catch (err) {
       toast.error(tError(err))
     } finally {

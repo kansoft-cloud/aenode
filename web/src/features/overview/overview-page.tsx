@@ -22,6 +22,10 @@ import { RecentActivities } from "./components/recent-activities"
 import { fetchOverview } from "./overview-api"
 import type { OverviewCloud, OverviewData, OverviewHealth } from "./types"
 
+const MemoKpiGrid = React.memo(KpiGrid)
+const MemoChart24h = React.memo(Chart24h)
+const MemoRecentActivities = React.memo(RecentActivities)
+
 const FALLBACK_POLL_MS = 30_000
 const EVENT_DEBOUNCE_MS = 1_500
 
@@ -177,10 +181,15 @@ export function OverviewPage() {
 
   React.useEffect(() => {
     if (wsStatus === "connected") return
+    let inFlight = false
+    let controller: AbortController | null = null
     const timer = window.setInterval(() => {
-      if (document.hidden) return
-      void fetchOverview()
+      if (document.hidden || inFlight) return
+      inFlight = true
+      controller = new AbortController()
+      void fetchOverview(controller.signal)
         .then((next) => {
+          lastLoadedAtRef.current = Date.now()
           setData(next)
           setHasLoaded(true)
           setLoadError(null)
@@ -188,32 +197,45 @@ export function OverviewPage() {
         .catch(() => {
           // Keep current view; WS status badge shows connection state
         })
+        .finally(() => {
+          inFlight = false
+          controller = null
+        })
     }, FALLBACK_POLL_MS)
 
     return () => {
       window.clearInterval(timer)
+      controller?.abort()
     }
   }, [wsStatus])
 
-  useWsTopic("system.metrics", (msg: WsMessage) => {
-    if (msg.type !== "event" && msg.type !== "snapshot") return
-    const payload = msg.payload as MetricsSnapshotPayload | undefined
-    if (!payload) return
-    setData((prev) => ({
-      ...prev,
-      health: mapSnapshotToHealth(payload, prev.health),
-    }))
-  })
+  useWsTopic(
+    "system.metrics",
+    (msg: WsMessage) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const payload = msg.payload as MetricsSnapshotPayload | undefined
+      if (!payload) return
+      setData((prev) => ({
+        ...prev,
+        health: mapSnapshotToHealth(payload, prev.health),
+      }))
+    },
+    { skipSnapshot: true }
+  )
 
-  useWsTopic("system.cloud", (msg: WsMessage) => {
-    if (msg.type !== "event" && msg.type !== "snapshot") return
-    const payload = msg.payload as OverviewCloud | undefined
-    if (!payload) return
-    setData((prev) => ({
-      ...prev,
-      cloud: payload,
-    }))
-  })
+  useWsTopic(
+    "system.cloud",
+    (msg: WsMessage) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const payload = msg.payload as OverviewCloud | undefined
+      if (!payload) return
+      setData((prev) => ({
+        ...prev,
+        cloud: payload,
+      }))
+    },
+    { skipSnapshot: true }
+  )
 
   const handleDomainEvent = React.useCallback(
     (msg: WsMessage) => {
@@ -225,7 +247,6 @@ export function OverviewPage() {
   )
 
   useWsTopic("controller.status", handleDomainEvent, { skipSnapshot: true })
-  useWsTopic("iopoint.state", handleDomainEvent, { skipSnapshot: true })
 
   const displayName = user?.display_name || user?.username || ""
   const canManageSystem = hasPermission(user?.role?.permissions, "system", "manage")
@@ -311,15 +332,15 @@ export function OverviewPage() {
           </div>
 
           {/* Row 2: 4 KPI Cards (2x2 mobile, 4-across desktop) */}
-          <KpiGrid kpis={data.kpis} />
+          <MemoKpiGrid kpis={data.kpis} />
 
           {/* Row 3: 24h Chart + Recent Activities (stacked mobile, 2-col desktop) */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
             <div className="lg:col-span-7">
-              <Chart24h points={data.chart_24h} />
+              <MemoChart24h points={data.chart_24h} />
             </div>
             <div className="lg:col-span-5">
-              <RecentActivities activities={data.recent_activities} />
+              <MemoRecentActivities activities={data.recent_activities} />
             </div>
           </div>
 

@@ -92,11 +92,16 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
 
   useDeferredEffect(async (signal) => {
     try {
-      const res = await listActivityLogs(currentCursor, undefined, {
-        sourceType: sourceFilter === "all" ? undefined : sourceFilter,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        fromDate: computeFromDate(timeRange),
-      })
+      const res = await listActivityLogs(
+        currentCursor,
+        undefined,
+        {
+          sourceType: sourceFilter === "all" ? undefined : sourceFilter,
+          status: statusFilter === "all" ? undefined : statusFilter,
+          fromDate: computeFromDate(timeRange),
+        },
+        signal
+      )
       if (signal.aborted) return
       setItems(res.items)
       setNextCursor(res.next_cursor)

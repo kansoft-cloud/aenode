@@ -14,17 +14,14 @@ import { ConfirmSheet } from "@/shared/components/confirm-sheet"
 import { FormDetailSkeleton } from "@/shared/components/skeletons"
 import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isAbortError } from "@/shared/lib/api-client"
-import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
+import { useWsTopic, wsClient, type WsMessage } from "@/shared/lib/ws-client"
 import {
   createScene,
   deleteScene,
   getScene,
-  listAllIOPoints,
-  listAvailableScenes,
   pauseScene,
   resetScene,
   resumeScene,
-  searchAutomationDevices,
   skipSceneStep,
   stopScene,
   triggerScene,
@@ -47,6 +44,10 @@ function serializeSceneForm(data: {
   return JSON.stringify(data)
 }
 
+const EMPTY_IO_POINTS: SimpleIOPoint[] = []
+const EMPTY_DEVICES: AutomationDeviceOption[] = []
+const EMPTY_SCENES: SceneItem[] = []
+
 export function SceneUpsertPage() {
   const { t, tError } = useI18n()
   const navigate = useNavigate()
@@ -65,9 +66,6 @@ export function SceneUpsertPage() {
   const [skipOpen, setSkipOpen] = React.useState(false)
   const [resetting, setResetting] = React.useState(false)
   const [hideRunOverlay, setHideRunOverlay] = React.useState(false)
-  const [ioPoints, setIoPoints] = React.useState<SimpleIOPoint[]>([])
-  const [actionDevices, setActionDevices] = React.useState<AutomationDeviceOption[]>([])
-  const [availScenes, setAvailScenes] = React.useState<SceneItem[]>([])
   const [sceneMeta, setSceneMeta] = React.useState<SceneItem | null>(null)
 
   const [name, setName] = React.useState("")
@@ -77,13 +75,13 @@ export function SceneUpsertPage() {
   const [initialSnapshot, setInitialSnapshot] = React.useState<string | null>(null)
 
   const refreshSceneMeta = React.useCallback(async () => {
-    if (!sceneId) return
+    if (!sceneId || wsClient.getStatus() === "connected") return
     const found = await getScene(sceneId).catch(() => null)
     if (found) setSceneMeta(found)
   }, [sceneId])
 
   useWsTopic(
-    "scene.status",
+    isEdit ? "scene.status" : "",
     React.useCallback(
       (msg: WsMessage) => {
         if (!isEdit || !sceneId || (msg.type !== "event" && msg.type !== "snapshot")) return
@@ -95,35 +93,19 @@ export function SceneUpsertPage() {
         setSceneMeta((prev) => (prev ? applySceneStatusEvent(prev, payload) : prev))
       },
       [isEdit, sceneId]
-    )
+    ),
+    { skipSnapshot: true }
   )
 
   useDeferredEffect(async (signal) => {
     try {
-      const [pts, actDevs, avail, scene] = await Promise.all([
-        listAllIOPoints(signal).catch((err) => {
-          if (isAbortError(err)) throw err
-          return []
-        }),
-        searchAutomationDevices("action", "", undefined, undefined, signal)
-          .then((r) => r.items)
-          .catch((err) => {
-            if (isAbortError(err)) throw err
-            return []
-          }),
-        listAvailableScenes({ sceneId, signal })
-          .then((r) => r.items)
-          .catch((err) => {
-            if (isAbortError(err)) throw err
-            return []
-          }),
+      const scene =
         isEdit && sceneId
-          ? getScene(sceneId, signal).catch((err) => {
+          ? await getScene(sceneId, signal).catch((err) => {
               if (isAbortError(err)) throw err
               return null
             })
-          : Promise.resolve(null),
-      ])
+          : null
       if (signal.aborted) return
 
       if (isEdit && !scene) {
@@ -131,9 +113,6 @@ export function SceneUpsertPage() {
         return
       }
 
-      setIoPoints(pts)
-      setActionDevices(actDevs)
-      setAvailScenes(avail)
       setSceneMeta(scene)
       setHideRunOverlay(false)
 
@@ -353,9 +332,9 @@ export function SceneUpsertPage() {
             <div className="flex flex-col pb-6">
               <RuleActionsCard
                 actions={actions}
-                ioPoints={ioPoints}
-                devices={actionDevices}
-                scenes={availScenes}
+                ioPoints={EMPTY_IO_POINTS}
+                devices={EMPTY_DEVICES}
+                scenes={EMPTY_SCENES}
                 sceneId={sceneId}
                 disabled={isSceneActive}
                 stepStates={visibleStepStates}

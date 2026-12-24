@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Clock, History } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
@@ -5,6 +6,7 @@ import { useI18n } from "@/i18n"
 import { MetricTile } from "@/shared/components/metric-tile"
 import { formatDateTimeFull } from "@/shared/lib/format"
 import type { ControllerItem, ControllerTelemetryState } from "../types"
+import { formatControllerUptime } from "./controller-card"
 
 interface ControllerTelemetryPanelProps {
   controller: ControllerItem
@@ -13,7 +15,6 @@ interface ControllerTelemetryPanelProps {
   online: boolean
   cpuText: string
   ramText: string
-  uptimeText: string
   firmwareWaiting: boolean
 }
 
@@ -24,10 +25,27 @@ export function ControllerTelemetryPanel({
   online,
   cpuText,
   ramText,
-  uptimeText,
   firmwareWaiting,
 }: ControllerTelemetryPanelProps) {
   const { t, locale } = useI18n()
+  const [nowMs, setNowMs] = React.useState(() => Date.now())
+  const shouldTickUptime = Boolean(online && telemetry?.uptimeSec != null)
+
+  React.useEffect(() => {
+    if (!shouldTickUptime) return
+    const kick = window.setTimeout(() => setNowMs(Date.now()), 0)
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => {
+      window.clearTimeout(kick)
+      window.clearInterval(id)
+    }
+  }, [shouldTickUptime])
+
+  const uptimeText = React.useMemo(() => {
+    if (!online || telemetry?.uptimeSec == null) return "-"
+    const elapsedSec = Math.max(0, Math.floor((nowMs - telemetry.receivedAtMs) / 1000))
+    return formatControllerUptime(telemetry.uptimeSec + elapsedSec)
+  }, [nowMs, online, telemetry])
   return (
     <div className="flex flex-col gap-2.5">
       <div className="grid grid-cols-2 gap-2">

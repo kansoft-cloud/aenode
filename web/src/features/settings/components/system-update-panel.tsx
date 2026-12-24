@@ -74,7 +74,7 @@ export function SystemUpdatePanel() {
 
   useDeferredEffect((signal) => {
     setLoading(true)
-    getSystemUpdateStatus()
+    getSystemUpdateStatus(signal)
       .then((res) => {
         if (!signal.aborted) setStatus(res)
       })
@@ -138,22 +138,26 @@ export function SystemUpdatePanel() {
     }
   }, [status?.progress.stage, startRestartPolling])
 
-  useWsTopic("system.update", (msg: WsMessage) => {
-    if (msg.type !== "event" && msg.type !== "snapshot") return
-    const payload = msg.payload as Partial<SystemUpdateProgress> | undefined
-    if (!payload || !payload.stage) return
-    setStatus((prev) =>
-      prev
-        ? {
-            ...prev,
-            progress: {
-              ...prev.progress,
-              ...payload,
-            } as SystemUpdateProgress,
-          }
-        : prev
-    )
-  })
+  useWsTopic(
+    "system.update",
+    (msg: WsMessage) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const payload = msg.payload as Partial<SystemUpdateProgress> | undefined
+      if (!payload || !payload.stage) return
+      setStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              progress: {
+                ...prev.progress,
+                ...payload,
+              } as SystemUpdateProgress,
+            }
+          : prev
+      )
+    },
+    { skipSnapshot: true }
+  )
 
   const handleCheck = async () => {
     setChecking(true)

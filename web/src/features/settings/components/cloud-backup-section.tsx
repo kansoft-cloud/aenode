@@ -68,7 +68,7 @@ export function CloudBackupSection({ disabled }: { disabled?: boolean }) {
   )
 
   useDeferredEffect((signal) => {
-    getCloudBackupStatus(false)
+    getCloudBackupStatus(false, signal)
       .then((data) => {
         if (!signal.aborted) setStatus(data)
       })

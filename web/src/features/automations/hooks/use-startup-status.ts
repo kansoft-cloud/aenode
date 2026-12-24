@@ -4,18 +4,84 @@ import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
 import { getStartupStatus } from "../automations-api"
 import type { StartupErrorStatus, StartupStatusSnapshot } from "../types"
 
+type Listener = () => void
+
+class StartupStatusStore {
+  private status: StartupStatusSnapshot | null = null
+  private loaded = false
+  private inFlight: Promise<StartupStatusSnapshot | null> | null = null
+  private listeners = new Set<Listener>()
+
+  getStatus = (): StartupStatusSnapshot | null => this.status
+
+  subscribe = (listener: Listener): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  private emit() {
+    for (const fn of this.listeners) fn()
+  }
+
+  ensureLoaded(signal?: AbortSignal): Promise<StartupStatusSnapshot | null> {
+    if (this.loaded) return Promise.resolve(this.status)
+    if (this.inFlight) return this.inFlight
+    const promise = getStartupStatus(signal)
+      .then((res) => {
+        this.status = res
+        this.loaded = true
+        this.emit()
+        return res
+      })
+      .catch(() => this.status)
+      .finally(() => {
+        if (this.inFlight === promise) {
+          this.inFlight = null
+        }
+      })
+    this.inFlight = promise
+    return promise
+  }
+
+  applyWsSnapshot(payload: StartupStatusSnapshot) {
+    this.status = payload
+    this.loaded = true
+    this.emit()
+  }
+
+  reset() {
+    if (!this.status && !this.loaded && !this.inFlight) return
+    this.status = null
+    this.loaded = false
+    this.inFlight = null
+    this.emit()
+  }
+}
+
+const startupStatusStore = new StartupStatusStore()
+
+export function resetStartupStatusStore() {
+  startupStatusStore.reset()
+}
+
 export function useStartupStatus() {
-  const [status, setStatus] = React.useState<StartupStatusSnapshot | null>(null)
-  const [remainingSec, setRemainingSec] = React.useState(0)
+  const status = React.useSyncExternalStore(
+    startupStatusStore.subscribe,
+    startupStatusStore.getStatus,
+    startupStatusStore.getStatus
+  )
+  const [remainingSec, setRemainingSec] = React.useState(
+    () => startupStatusStore.getStatus()?.remaining_sec ?? 0
+  )
 
   useDeferredEffect((signal) => {
-    getStartupStatus()
-      .then((res) => {
-        if (signal.aborted) return
-        setStatus(res)
+    void startupStatusStore.ensureLoaded(signal).then((res) => {
+      if (!signal.aborted && res) {
         setRemainingSec(res.remaining_sec ?? 0)
-      })
-      .catch(() => {})
+      }
+    })
   }, [])
 
   useWsTopic(
@@ -24,9 +90,10 @@ export function useStartupStatus() {
       if (msg.type !== "event" && msg.type !== "snapshot") return
       const payload = msg.payload as StartupStatusSnapshot | null | undefined
       if (!payload || typeof payload.active !== "boolean") return
-      setStatus(payload)
+      startupStatusStore.applyWsSnapshot(payload)
       setRemainingSec(payload.remaining_sec ?? 0)
-    }, [])
+    }, []),
+    { skipSnapshot: true }
   )
 
   React.useEffect(() => {

@@ -127,70 +127,81 @@ export function ControlTab() {
     realtimeStore.updatePoint(p.point_id, p.value, p.reported_at)
   }, [])
 
-  useWsTopic("controller.status", (msg) => {
-    if (msg.type !== "event" && msg.type !== "snapshot") return
-    const p = msg.payload as {
-      controller_id?: string
-      is_online?: boolean
-      is_enabled?: boolean
-    } | null
-    if (!p?.controller_id) return
-    const hasOnline = typeof p.is_online === "boolean"
-    const hasEnabled = typeof p.is_enabled === "boolean"
-    if (!hasOnline && !hasEnabled) return
-    setDevices((prev) => {
-      let changed = false
-      const next = prev.map((d) => {
-        if (!d.controller || d.controller.id !== p.controller_id) return d
-        const nextCtrlOnline = hasOnline ? Boolean(p.is_online) : d.controller.is_online
-        const nextCtrlEnabled = hasEnabled
-          ? Boolean(p.is_enabled)
-          : d.controller.is_enabled !== false
-        const nextOnline = Boolean(d.is_enabled && nextCtrlEnabled && nextCtrlOnline)
-        if (
-          d.is_online === nextOnline &&
-          d.controller.is_online === nextCtrlOnline &&
-          d.controller.is_enabled === nextCtrlEnabled
-        ) {
-          return d
-        }
-        changed = true
-        return {
-          ...d,
-          is_online: nextOnline,
-          controller: {
-            ...d.controller,
-            is_online: nextCtrlOnline,
-            is_enabled: nextCtrlEnabled,
-          },
-        }
+  useWsTopic(
+    "controller.status",
+    (msg) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const p = msg.payload as {
+        controller_id?: string
+        is_online?: boolean
+        is_enabled?: boolean
+      } | null
+      if (!p?.controller_id) return
+      const hasOnline = typeof p.is_online === "boolean"
+      const hasEnabled = typeof p.is_enabled === "boolean"
+      if (!hasOnline && !hasEnabled) return
+      setDevices((prev) => {
+        let changed = false
+        const next = prev.map((d) => {
+          if (!d.controller || d.controller.id !== p.controller_id) return d
+          const nextCtrlOnline = hasOnline ? Boolean(p.is_online) : d.controller.is_online
+          const nextCtrlEnabled = hasEnabled
+            ? Boolean(p.is_enabled)
+            : d.controller.is_enabled !== false
+          const nextOnline = Boolean(d.is_enabled && nextCtrlEnabled && nextCtrlOnline)
+          if (
+            d.is_online === nextOnline &&
+            d.controller.is_online === nextCtrlOnline &&
+            d.controller.is_enabled === nextCtrlEnabled
+          ) {
+            return d
+          }
+          changed = true
+          return {
+            ...d,
+            is_online: nextOnline,
+            controller: {
+              ...d.controller,
+              is_online: nextCtrlOnline,
+              is_enabled: nextCtrlEnabled,
+            },
+          }
+        })
+        return changed ? next : prev
       })
-      return changed ? next : prev
-    })
-  })
+    },
+    { skipSnapshot: true }
+  )
 
   const bindDeviceCardRef = useVisibleWsTopics(
     "iopoint.state.",
     handlePointMessage,
     !loading,
-    false
+    true
   )
 
-  React.useEffect(() => {
-    if (!detailDevice) return
+  const detailPointIdsKey = React.useMemo(() => {
+    if (!detailDevice) return ""
     const pts = [
       detailDevice.primary_control,
       detailDevice.primary_state,
       ...detailDevice.other_points,
     ].filter((p): p is PointRef => Boolean(p))
-    const uniqueIds = Array.from(new Set(pts.map((p) => p.id)))
+    return Array.from(new Set(pts.map((p) => p.id)))
+      .sort()
+      .join(",")
+  }, [detailDevice])
+
+  React.useEffect(() => {
+    if (!detailPointIdsKey) return
+    const uniqueIds = detailPointIdsKey.split(",").filter(Boolean)
     const unsubs = uniqueIds.map((id) =>
-      wsClient.subscribe(`iopoint.state.${id}`, handlePointMessage, { skipSnapshot: false })
+      wsClient.subscribe(`iopoint.state.${id}`, handlePointMessage, { skipSnapshot: true })
     )
     return () => {
       for (const unsub of unsubs) unsub()
     }
-  }, [detailDevice, handlePointMessage])
+  }, [detailPointIdsKey, handlePointMessage])
 
   const handleWrite = React.useCallback(async (point: PointRef, nextValue: unknown): Promise<boolean> => {
     if (!canOperate) {

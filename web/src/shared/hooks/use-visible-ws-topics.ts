@@ -21,10 +21,13 @@ export function useVisibleWsTopics(
   skipSnapshot = false
 ) {
   const [activeIds, setActiveIds] = React.useState<string[]>([])
-  const [pageHidden, setPageHidden] = React.useState(false)
+  const [pageHidden, setPageHidden] = React.useState(
+    () => typeof document !== "undefined" && document.visibilityState === "hidden"
+  )
 
   const observerRef = React.useRef<IntersectionObserver | null>(null)
   const nodesRef = React.useRef<Map<string, HTMLElement>>(new Map())
+  const callbackRefsRef = React.useRef<Map<string, (el: HTMLElement | null) => void>>(new Map())
   const visibleSetRef = React.useRef<Set<string>>(new Set())
   const graceTimersRef = React.useRef<Map<string, number>>(new Map())
   const enterTimerRef = React.useRef<number | null>(null)
@@ -40,7 +43,13 @@ export function useVisibleWsTopics(
     for (const id of graceTimersRef.current.keys()) {
       ids.add(id)
     }
-    setActiveIds(Array.from(ids))
+    const sorted = Array.from(ids).sort()
+    setActiveIds((prev) => {
+      if (prev.length === sorted.length && prev.every((v, i) => v === sorted[i])) {
+        return prev
+      }
+      return sorted
+    })
   }, [])
 
   const scheduleEnterFlush = React.useCallback(() => {
@@ -139,26 +148,35 @@ export function useVisibleWsTopics(
   }, [cancelGraceRemove, scheduleEnterFlush, scheduleGraceRemove])
 
   const bindElementRef = React.useCallback(
-    (idOrIds: string | string[]) => (el: HTMLElement | null) => {
+    (idOrIds: string | string[]) => {
       const ids = Array.isArray(idOrIds) ? idOrIds.filter(Boolean) : idOrIds ? [idOrIds] : []
       const key = ids.join(",")
-      if (!key) return
+      if (!key) return undefined
 
-      const prev = nodesRef.current.get(key)
-      if (prev && prev !== el) {
-        observerRef.current?.unobserve(prev)
-        nodesRef.current.delete(key)
-        for (const id of ids) {
-          if (visibleSetRef.current.delete(id)) {
-            scheduleGraceRemove(id)
+      let cb = callbackRefsRef.current.get(key)
+      if (!cb) {
+        cb = (el: HTMLElement | null) => {
+          const prev = nodesRef.current.get(key)
+          if (prev && prev !== el) {
+            observerRef.current?.unobserve(prev)
+            nodesRef.current.delete(key)
+            for (const id of ids) {
+              if (visibleSetRef.current.delete(id)) {
+                scheduleGraceRemove(id)
+              }
+            }
+          }
+          if (el) {
+            el.dataset.wsId = key
+            nodesRef.current.set(key, el)
+            observerRef.current?.observe(el)
+          } else {
+            callbackRefsRef.current.delete(key)
           }
         }
+        callbackRefsRef.current.set(key, cb)
       }
-      if (el) {
-        el.dataset.wsId = key
-        nodesRef.current.set(key, el)
-        observerRef.current?.observe(el)
-      }
+      return cb
     },
     [scheduleGraceRemove]
   )

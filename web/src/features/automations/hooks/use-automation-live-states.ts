@@ -11,7 +11,7 @@ export interface ResolvedAutomationLive {
 
 const FLASH_DURATION_MS = 1500
 
-export function useAutomationLiveStates(filterAutomationId?: string) {
+export function useAutomationLiveStates(filterAutomationId?: string, enabled = true) {
   const [liveById, setLiveById] = React.useState<Record<string, AutomationLiveState>>({})
   const [flashById, setFlashById] = React.useState<Record<string, AutomationFlashStatus>>({})
   const flashTimersRef = React.useRef<Map<string, number>>(new Map())
@@ -91,7 +91,7 @@ export function useAutomationLiveStates(filterAutomationId?: string) {
     [filterAutomationId]
   )
 
-  useWsTopic("automation.status", handleMessage)
+  useWsTopic(enabled ? "automation.status" : "", handleMessage, { skipSnapshot: true })
 
   const getAutomationLive = React.useCallback(
     (id: string, fallback?: AutomationLiveState | null): ResolvedAutomationLive => ({

@@ -79,12 +79,14 @@ function SortableIOPointCard({ pt }: { pt: IOPointOrderItem }) {
 
 interface ControllerIOCardProps {
   controllerId: string
+  active?: boolean
   simulationMode?: boolean
   headerTabs?: React.ReactNode
 }
 
 export function ControllerIOCard({
   controllerId,
+  active = true,
   simulationMode = false,
   headerTabs,
 }: ControllerIOCardProps) {
@@ -228,7 +230,7 @@ export function ControllerIOCard({
   }
 
   useDeferredEffect((signal) => {
-    void listControllerIOPoints(controllerId, undefined, debouncedSearch)
+    void listControllerIOPoints(controllerId, undefined, debouncedSearch, undefined, signal)
       .then((page) => {
         if (signal.aborted) return
         syncPoints(page.items)
@@ -257,7 +259,7 @@ export function ControllerIOCard({
   }, [])
 
   useWsTopic(
-    controllerId ? `iopoint.controller.${controllerId}` : "",
+    active && controllerId ? `iopoint.controller.${controllerId}` : "",
     handlePointState,
     { skipSnapshot: true }
   )

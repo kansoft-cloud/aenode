@@ -32,7 +32,7 @@ import { InfiniteScrollSentinel } from "@/shared/components/infinite-scroll-sent
 import { CardGridSkeleton } from "@/shared/components/skeletons"
 import { useCursorList } from "@/shared/hooks/use-cursor-list"
 import { hasPermission } from "@/shared/lib/permissions"
-import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
+import { useWsTopic, wsClient, type WsMessage } from "@/shared/lib/ws-client"
 import {
   deleteScene,
   getScene,
@@ -176,16 +176,19 @@ export function ScenesTab() {
         })
       },
       [setItems]
-    )
+    ),
+    { skipSnapshot: true }
   )
 
   const runAction = React.useCallback(
     async (sceneId: string, action: () => Promise<unknown>) => {
       try {
         await action()
-        const updated = await getScene(sceneId).catch(() => null)
-        if (updated) {
-          setItems((prev) => prev.map((sc) => (sc.id === sceneId ? updated : sc)))
+        if (wsClient.getStatus() !== "connected") {
+          const updated = await getScene(sceneId).catch(() => null)
+          if (updated) {
+            setItems((prev) => prev.map((sc) => (sc.id === sceneId ? updated : sc)))
+          }
         }
       } catch (err) {
         toast.error(tError(err))

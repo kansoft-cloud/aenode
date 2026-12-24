@@ -73,10 +73,15 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
 
   useDeferredEffect(async (signal) => {
     try {
-      const page = await listAutomationLogs(currentCursor, undefined, {
-        search: debouncedSearch || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-      })
+      const page = await listAutomationLogs(
+        currentCursor,
+        undefined,
+        {
+          search: debouncedSearch || undefined,
+          status: statusFilter === "all" ? undefined : statusFilter,
+        },
+        signal
+      )
       if (signal.aborted) return
       setLogs(page.items)
       setNextCursor(page.next_cursor)

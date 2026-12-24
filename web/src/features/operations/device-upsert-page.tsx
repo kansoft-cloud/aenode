@@ -169,7 +169,7 @@ export function DeviceUpsertPage() {
     setSaving(true)
     try {
       if (isEdit && deviceId) {
-        const updated = await updateDevice(deviceId, {
+        const full = await updateDevice(deviceId, {
           name: name.trim(),
           is_enabled: isEnabled,
           zone_id: zoneId || null,
@@ -181,7 +181,6 @@ export function DeviceUpsertPage() {
           primary_feedback_io_point_id: fbId || null,
           clear_primary_feedback: !fbId,
         })
-        const full = await getDevice(updated.id)
         setDevice(full)
         setName(full.name)
         setIsEnabled(full.is_enabled)
@@ -366,7 +365,7 @@ export function DeviceUpsertPage() {
                       onChange={setTypeId}
                       selectedItem={selectedTypeItem}
                       onSelectItem={setSelectedTypeItem}
-                      fetchPage={(q, cursor) => listDeviceTypes(q, cursor)}
+                      fetchPage={(q, cursor, signal) => listDeviceTypes(q, cursor, undefined, signal)}
                       defaultLabel={t.operations.manage.noType}
                       onCreate={(typeName) => createDeviceType(typeName)}
                     />

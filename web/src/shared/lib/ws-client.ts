@@ -32,6 +32,7 @@ type MessageListener = (msg: WsMessage) => void
 type StatusListener = () => void
 
 const PING_INTERVAL_MS = 25_000
+const PONG_TIMEOUT_MS = 10_000
 const MAX_BACKOFF_MS = 15_000
 const BATCH_FLUSH_MS = 80
 
@@ -42,12 +43,36 @@ class WsClient {
   private reconnectAttempt = 0
   private reconnectTimer: number | null = null
   private pingTimer: number | null = null
+  private pongTimer: number | null = null
   private flushTimer: number | null = null
   private topicListeners = new Map<string, Map<MessageListener, boolean>>()
   private statusListeners = new Set<StatusListener>()
   // topic -> skipSnapshot (false wins if any active subscriber wants snapshot)
   private pendingSub = new Map<string, boolean>()
   private pendingUnsub = new Set<string>()
+  private onlineListenerRegistered = false
+
+  private handleOnline = () => {
+    if (!this.shouldConnect || this.ws) return
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    this.reconnectAttempt = 0
+    this.openSocket()
+  }
+
+  private ensureOnlineListener() {
+    if (this.onlineListenerRegistered || typeof window === "undefined") return
+    window.addEventListener("online", this.handleOnline)
+    this.onlineListenerRegistered = true
+  }
+
+  private removeOnlineListener() {
+    if (!this.onlineListenerRegistered || typeof window === "undefined") return
+    window.removeEventListener("online", this.handleOnline)
+    this.onlineListenerRegistered = false
+  }
 
   getStatus = (): WsStatus => this.status
 
@@ -68,6 +93,7 @@ class WsClient {
 
   connect() {
     this.shouldConnect = true
+    this.ensureOnlineListener()
     if (this.ws || this.reconnectTimer !== null) return
     this.openSocket()
   }
@@ -78,6 +104,7 @@ class WsClient {
     this.pendingSub.clear()
     this.pendingUnsub.clear()
     this.clearTimers()
+    this.removeOnlineListener()
     if (this.ws) {
       this.ws.onclose = null
       this.ws.close()
@@ -94,20 +121,33 @@ class WsClient {
     const skipSnapshot = opts?.skipSnapshot ?? false
     let map = this.topicListeners.get(topic)
     const isNewTopic = !map || map.size === 0
-    if (!map) {
+    let hadSnapshotSubscriber = false
+    if (map) {
+      for (const skip of map.values()) {
+        if (!skip) {
+          hadSnapshotSubscriber = true
+          break
+        }
+      }
+    } else {
       map = new Map()
       this.topicListeners.set(topic, map)
     }
     map.set(listener, skipSnapshot)
 
-    if (isNewTopic && this.ws?.readyState === WebSocket.OPEN) {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      const needsSnapshotUpgrade = !isNewTopic && !skipSnapshot && !hadSnapshotSubscriber
       if (this.pendingUnsub.has(topic)) {
         this.pendingUnsub.delete(topic)
-      } else {
+        if (!skipSnapshot) {
+          this.pendingSub.set(topic, false)
+          this.scheduleFlush()
+        }
+      } else if (isNewTopic || needsSnapshotUpgrade) {
         const prev = this.pendingSub.get(topic)
         this.pendingSub.set(topic, prev === undefined ? skipSnapshot : prev && skipSnapshot)
+        this.scheduleFlush()
       }
-      this.scheduleFlush()
     }
 
     return () => {
@@ -186,6 +226,11 @@ class WsClient {
       return
     }
 
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      this.setStatus("reconnecting")
+      return
+    }
+
     this.setStatus(this.reconnectAttempt > 0 ? "reconnecting" : "connecting")
     const url = wsUrl("/api/v1/ws")
     const socket = new WebSocket(url, [`access_token.${token}`])
@@ -224,10 +269,23 @@ class WsClient {
 
       this.pingTimer = window.setInterval(() => {
         this.send({ op: "ping" })
+        if (this.pongTimer !== null) {
+          window.clearTimeout(this.pongTimer)
+        }
+        this.pongTimer = window.setTimeout(() => {
+          this.pongTimer = null
+          if (this.ws === socket) {
+            socket.close()
+          }
+        }, PONG_TIMEOUT_MS)
       }, PING_INTERVAL_MS)
     }
 
     socket.onmessage = (event) => {
+      if (this.pongTimer !== null) {
+        window.clearTimeout(this.pongTimer)
+        this.pongTimer = null
+      }
       try {
         const msg = JSON.parse(String(event.data)) as WsMessage
         if (msg.type === "event_batch" && Array.isArray(msg.items)) {
@@ -270,6 +328,11 @@ class WsClient {
         return
       }
 
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        this.setStatus("reconnecting")
+        return
+      }
+
       const delay = Math.min(
         1000 * 2 ** this.reconnectAttempt,
         MAX_BACKOFF_MS
@@ -297,6 +360,10 @@ class WsClient {
     if (this.pingTimer !== null) {
       window.clearInterval(this.pingTimer)
       this.pingTimer = null
+    }
+    if (this.pongTimer !== null) {
+      window.clearTimeout(this.pongTimer)
+      this.pongTimer = null
     }
     if (this.flushTimer !== null) {
       window.clearTimeout(this.flushTimer)

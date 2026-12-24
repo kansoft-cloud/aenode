@@ -30,12 +30,21 @@ func setupTestDB(t *testing.T) *sql.DB {
 	schema := `
 	CREATE TABLE controllers (
 		id TEXT PRIMARY KEY,
+		is_enabled INTEGER NOT NULL DEFAULT 1,
 		is_online INTEGER NOT NULL DEFAULT 0
 	);
 
 	CREATE TABLE devices (
 		id TEXT PRIMARY KEY,
-		is_enabled INTEGER NOT NULL DEFAULT 1
+		is_enabled INTEGER NOT NULL DEFAULT 1,
+		primary_command_io_point_id TEXT,
+		primary_feedback_io_point_id TEXT
+	);
+
+	CREATE TABLE io_points (
+		id TEXT PRIMARY KEY,
+		controller_id TEXT NOT NULL,
+		device_id TEXT
 	);
 
 	CREATE TABLE automations (
@@ -79,11 +88,24 @@ func TestOverviewService_GetOverview(t *testing.T) {
 	now := time.Now().UTC()
 	nowRFC := now.Format(time.RFC3339)
 
-	// Seed controllers: 2 total, 1 online
-	_, _ = db.Exec(`INSERT INTO controllers (id, is_online) VALUES ('c1', 1), ('c2', 0);`)
+	// Seed controllers: 3 total, 1 online+enabled ('c1'), 1 offline ('c2'), 1 disabled+online ('c3')
+	_, _ = db.Exec(`INSERT INTO controllers (id, is_enabled, is_online) VALUES ('c1', 1, 1), ('c2', 1, 0), ('c3', 0, 1);`)
 
-	// Seed devices: 3 total, 2 enabled
-	_, _ = db.Exec(`INSERT INTO devices (id, is_enabled) VALUES ('d1', 1), ('d2', 1), ('d3', 0);`)
+	// Seed io_points + devices:
+	// d1: enabled, primary_command -> c1 (online+enabled) => active
+	// d2: enabled, fallback device_id -> c1 (online+enabled) => active
+	// d3: enabled, primary_feedback -> c2 (offline) => not active
+	// d4: disabled, primary_command -> c1 (online+enabled) => not active
+	// d5: enabled, no io_points => not active
+	_, _ = db.Exec(`INSERT INTO io_points (id, controller_id, device_id) VALUES ('p1', 'c1', NULL), ('p2', 'c1', 'd2'), ('p3', 'c2', NULL);`)
+	_, _ = db.Exec(`
+		INSERT INTO devices (id, is_enabled, primary_command_io_point_id, primary_feedback_io_point_id) VALUES
+		('d1', 1, 'p1', NULL),
+		('d2', 1, NULL, NULL),
+		('d3', 1, NULL, 'p3'),
+		('d4', 0, 'p1', NULL),
+		('d5', 1, NULL, NULL);
+	`)
 
 	// Seed automations: 2 total, 1 enabled
 	_, _ = db.Exec(`INSERT INTO automations (id, is_enabled) VALUES ('r1', 1), ('r2', 0);`)
@@ -91,13 +113,14 @@ func TestOverviewService_GetOverview(t *testing.T) {
 	// Seed scenes: 2 total, 1 active
 	_, _ = db.Exec(`INSERT INTO scenes (id, is_running) VALUES ('s1', 1), ('s2', 0);`)
 
-	// Seed activity logs: 1 failure within 24h, 1 rule fire, 1 io write
+	// Seed activity logs: 1 failure within 24h, 1 rule fire, 1 scene execute
 	_, _ = db.Exec(`
 		INSERT INTO activity_logs (id, source_type, source_name, action_type, target_type, target_name, details, status, duration_ms, created_at)
 		VALUES
 		('a1', 'rule', 'Quạt hút Auto', 'rule_fire', 'device', 'Quạt hút', '{}', 'success', 10, ?),
-		('a2', 'manual', 'Khoa Admin', 'iopoint_write', 'io_point', 'Relay 1', '{}', 'failure', 5, ?);
-	`, nowRFC, nowRFC)
+		('a2', 'manual', 'Khoa Admin', 'iopoint_write', 'io_point', 'Relay 1', '{}', 'failure', 5, ?),
+		('a3', 'scene', 'Tưới sáng', 'scene_execute', 'scene', 'Tưới sáng', '{}', 'success', 20, ?);
+	`, nowRFC, nowRFC, nowRFC)
 
 	mockMetrics := &mockMetricsProvider{
 		snapshot: sysmetrics.Snapshot{
@@ -147,16 +170,16 @@ func TestOverviewService_GetOverview(t *testing.T) {
 	}
 
 	// Verify KPIs
-	if data.KPIs.Controllers.Total != 2 || data.KPIs.Controllers.Active != 1 {
+	if data.KPIs.Controllers.Total != 3 || data.KPIs.Controllers.Active != 1 {
 		t.Errorf("unexpected controller KPIs: %+v", data.KPIs.Controllers)
 	}
-	if data.KPIs.Devices.Total != 3 || data.KPIs.Devices.Active != 2 {
+	if data.KPIs.Devices.Total != 5 || data.KPIs.Devices.Active != 2 {
 		t.Errorf("unexpected device KPIs: %+v", data.KPIs.Devices)
 	}
-	if data.KPIs.Rules.Total != 2 || data.KPIs.Rules.Active != 1 {
+	if data.KPIs.Rules.Total != 2 || data.KPIs.Rules.Active != 1 || data.KPIs.Rules.Runs24h != 1 {
 		t.Errorf("unexpected rule KPIs: %+v", data.KPIs.Rules)
 	}
-	if data.KPIs.Scenes.Total != 2 || data.KPIs.Scenes.Active != 1 {
+	if data.KPIs.Scenes.Total != 2 || data.KPIs.Scenes.Active != 1 || data.KPIs.Scenes.Runs24h != 1 {
 		t.Errorf("unexpected scene KPIs: %+v", data.KPIs.Scenes)
 	}
 	if data.KPIs.Alerts.Active != 1 || data.KPIs.Alerts.Total != 1 {
@@ -169,8 +192,8 @@ func TestOverviewService_GetOverview(t *testing.T) {
 	}
 
 	// Verify Recent Activities
-	if len(data.RecentActivities) != 2 {
-		t.Errorf("expected 2 recent activities, got %d", len(data.RecentActivities))
+	if len(data.RecentActivities) != 3 {
+		t.Errorf("expected 3 recent activities, got %d", len(data.RecentActivities))
 	}
 }
 

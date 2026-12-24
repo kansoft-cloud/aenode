@@ -1,7 +1,6 @@
 package config
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -23,12 +22,10 @@ type Config struct {
 	DiscoveryUDPPort     int
 	MDNSHost             string
 	MDNSIfaces           []string
-	MQTTEnabled          bool
 	MQTTPort             int
 	MQTTTLSPort          int
 	MQTTAdminUsername    string
 	MQTTAdminPassword    string
-	MQTTBrokerURL        string
 	ActivityStorageMode  string
 	ActivityFlushIntervalSec int
 	ActivityBatchSize    int
@@ -68,9 +65,8 @@ func Load() *Config {
 
 	discoveryEnabled := getEnv("DISCOVERY_ENABLED", "true") != "false"
 	mdnsHost := parseMDNSHost()
-	mdnsIfaces := parseCSVEnv("MDNS_IFACES")
+	mdnsIfaces := parseMDNSIfaces()
 
-	mqttEnabled := getEnv("MQTT_ENABLED", "true") != "false"
 	mqttPort, err := strconv.Atoi(getEnv("MQTT_PORT", "1883"))
 	if err != nil || mqttPort <= 0 {
 		mqttPort = 1883
@@ -81,20 +77,9 @@ func Load() *Config {
 	}
 
 	mqttAdminUser := getEnv("MQTT_ADMIN_USERNAME", "admin")
-	mqttAdminPass := getEnv("MQTT_ADMIN_PASSWORD", "admin123")
-	mqttBrokerURL := strings.TrimSpace(os.Getenv("MQTT_BROKER_URL"))
+	mqttAdminPass := getEnv("MQTT_ADMIN_PASSWORD", "Admin@123")
 
-	nodeName := strings.TrimSpace(os.Getenv("NODE_NAME"))
-	if nodeName == "" {
-		host, _ := os.Hostname()
-		if host != "" {
-			nodeName = fmt.Sprintf("Automation Engine (%s)", host)
-		} else {
-			nodeName = "Automation Engine"
-		}
-	}
-
-	serverID := strings.TrimSpace(os.Getenv("SERVER_ID"))
+	nodeName := "Automation Engine"
 
 	activityMode := strings.ToLower(strings.TrimSpace(getEnv("ACTIVITY_STORAGE_MODE", "buffered")))
 	if activityMode != "direct" {
@@ -151,17 +136,14 @@ func Load() *Config {
 		AdminDefaultPassword: adminPass,
 		LogRetentionDays:     retentionDays,
 		NodeName:             nodeName,
-		ServerID:             serverID,
 		DiscoveryEnabled:     discoveryEnabled,
 		DiscoveryUDPPort:     udpPort,
 		MDNSHost:             mdnsHost,
 		MDNSIfaces:           mdnsIfaces,
-		MQTTEnabled:          mqttEnabled,
 		MQTTPort:             mqttPort,
 		MQTTTLSPort:          mqttTLSPort,
 		MQTTAdminUsername:    mqttAdminUser,
 		MQTTAdminPassword:    mqttAdminPass,
-		MQTTBrokerURL:        mqttBrokerURL,
 		ActivityStorageMode:  activityMode,
 		ActivityFlushIntervalSec: activityFlushSec,
 		ActivityBatchSize:    activityBatchSize,
@@ -250,6 +232,14 @@ func resolveDataDir(baseDir, raw string) string {
 		return raw
 	}
 	return filepath.Join(baseDir, raw)
+}
+
+func parseMDNSIfaces() []string {
+	raw := strings.TrimSpace(os.Getenv("MDNS_IFACES"))
+	if raw == "" || strings.EqualFold(raw, "auto") {
+		return nil
+	}
+	return parseCSVEnv("MDNS_IFACES")
 }
 
 func parseCSVEnv(key string) []string {

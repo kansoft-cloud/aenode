@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeft, Trash2 } from "lucide-react"
+import { ArrowLeft, MoreVertical, Trash2 } from "lucide-react"
 import { useLocation, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
@@ -59,6 +60,7 @@ export function SceneUpsertPage() {
 
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
+  const [menuOpen, setMenuOpen] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [triggerOpen, setTriggerOpen] = React.useState(false)
   const [stopOpen, setStopOpen] = React.useState(false)
@@ -206,7 +208,7 @@ export function SceneUpsertPage() {
 
   return (
     <div data-page-fixed className="@container flex min-h-0 w-full flex-1 flex-col gap-4">
-      <div className="flex shrink-0 flex-col gap-2 @xl:flex-row @xl:items-center @xl:justify-between">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Button
             type="button"
@@ -222,18 +224,7 @@ export function SceneUpsertPage() {
           </h1>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isEdit && (
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isSceneActive}
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 data-icon="inline-start" />
-              <span>{t.common.delete}</span>
-            </Button>
-          )}
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             type="submit"
             form="scene-upsert-form"
@@ -242,6 +233,36 @@ export function SceneUpsertPage() {
             {saving && <Spinner data-icon="inline-start" />}
             <span>{isEdit ? t.common.save : t.common.create}</span>
           </Button>
+          {isEdit && (
+            <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="More actions"
+                >
+                  <MoreVertical />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-44 p-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSceneActive}
+                  className="w-full justify-start text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    setDeleteOpen(true)
+                  }}
+                >
+                  <Trash2 data-icon="inline-start" />
+                  <span>{t.common.delete}</span>
+                </Button>
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
       </div>
 
@@ -251,7 +272,7 @@ export function SceneUpsertPage() {
         <form
           id="scene-upsert-form"
           onSubmit={(e) => void handleSave(e)}
-          className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-0.5 @2xl:flex-row @2xl:gap-4 @2xl:overflow-visible @2xl:p-0"
+          className="-mx-4 -mt-1 flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-y-contain px-4 pt-1 pb-4 @2xl:mx-0 @2xl:mt-0 @2xl:w-full @2xl:flex-row @2xl:gap-4 @2xl:overflow-visible @2xl:px-0 @2xl:pt-0 @2xl:pb-0"
         >
           <div className="flex shrink-0 flex-col gap-3 @2xl:h-full @2xl:min-h-0 @2xl:w-72 @2xl:flex-none">
             <Card size="sm" className="order-2 flex flex-col @2xl:order-1 @2xl:max-h-full @2xl:min-h-0">

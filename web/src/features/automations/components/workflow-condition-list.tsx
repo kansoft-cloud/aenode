@@ -16,14 +16,8 @@ import {
 import { CSS } from "@dnd-kit/utilities"
 import { Activity, Clock, Clock2Icon, Cpu, Plus, Trash2, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Field, FieldGroup } from "@/components/ui/field"
+import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import {
   Select,
@@ -632,47 +626,33 @@ export function ConditionEditDialog({
     t.automations.workflows.triggerDefaultName.replace("{{n}}", String(idx + 1))
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="sm:max-w-md"
-        onKeyDown={(e) => {
-          if (isDialogEnterSafe(e) && !isConditionIncomplete(draft, triggers)) {
-            e.preventDefault()
-            onSave()
-          }
-        }}
-        onPointerDownOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-        onInteractOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-        onFocusOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? t.common.edit : t.automations.rules.addCondition}
-          </DialogTitle>
-        </DialogHeader>
-
-        <FieldGroup>
+    <ResponsiveSheet
+      open={open}
+      onClose={() => onOpenChange(false)}
+      title={isEdit ? t.common.edit : t.automations.rules.addCondition}
+      size="sm"
+      onKeyDown={(e) => {
+        if (isDialogEnterSafe(e) && !isConditionIncomplete(draft, triggers)) {
+          e.preventDefault()
+          onSave()
+        }
+      }}
+      footer={
+        <div className="flex w-full justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button
+            type="button"
+            disabled={isConditionIncomplete(draft, triggers)}
+            onClick={onSave}
+          >
+            {t.common.save}
+          </Button>
+        </div>
+      }
+    >
+      <FieldGroup>
           <Field>
             <FormFieldLabel required>
               {t.automations.rules.selectConditionType}
@@ -920,20 +900,6 @@ export function ConditionEditDialog({
               </>
             ))}
         </FieldGroup>
-
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t.common.cancel}
-          </Button>
-          <Button
-            type="button"
-            disabled={isConditionIncomplete(draft, triggers)}
-            onClick={onSave}
-          >
-            {t.common.save}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </ResponsiveSheet>
   )
 }

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useI18n } from "@/i18n"
+import { cn } from "@/lib/utils"
 import type {
   AutomationDeviceOption,
   ConditionItem,
@@ -254,7 +255,12 @@ export function RuleConditionsCard({
 
         return (
           <>
-            <div className="relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground @md:size-11">
+            <div
+              className={cn(
+                "relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors @md:size-11",
+                condHighlight ? "bg-primary/15 text-primary" : "bg-muted text-foreground"
+              )}
+            >
               {condHighlight && (
                 <span aria-hidden className="step-icon-ring" />
               )}

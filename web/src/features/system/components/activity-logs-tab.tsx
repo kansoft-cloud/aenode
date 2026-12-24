@@ -351,7 +351,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
         <>
           {/* Mobile List */}
           <div className="flex min-h-0 flex-1 flex-col gap-2.5 md:hidden">
-            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-0.5">
+            <div className="-mx-4 -mt-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-y-contain px-4 pt-1 pb-1">
               {items.map((item) => (
                 <Card
                   key={item.id}
@@ -385,7 +385,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
               ))}
             </div>
 
-            <div className="flex shrink-0 items-center justify-center pt-1">
+            <div className="flex shrink-0 items-center justify-center pt-1 pb-2">
               {paginationControls}
             </div>
           </div>

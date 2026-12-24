@@ -304,8 +304,10 @@ export function ZonesPage() {
     : null
 
   return (
-    <div className="@container flex flex-col gap-4">
-      <h1 className="text-xl font-bold tracking-tight">{t.nav.zones}</h1>
+    <div className="@container flex min-h-0 flex-1 flex-col gap-4 md:flex-none">
+      <h1 className="shrink-0 text-xl font-bold tracking-tight">{t.nav.zones}</h1>
+
+      <div className="-mx-4 -mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-y-contain px-4 pt-1 pb-4 md:mx-0 md:mt-0 md:overflow-visible md:px-0 md:pt-0 md:pb-0">
 
       <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between">
         {!reorderMode ? (
@@ -493,6 +495,7 @@ export function ZonesPage() {
           />
         </>
       )}
+      </div>
 
       <ResponsiveSheet
         open={zoneSheetOpen}

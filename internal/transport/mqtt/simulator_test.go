@@ -66,7 +66,6 @@ func newTestBroker(t *testing.T, ctrl *controller.Controller) (*Broker, *mockCon
 	ingester := &mockPointIngester{}
 
 	broker := NewBroker(Config{
-		Enabled:  true,
 		ServerID: "test-node",
 		TCPPort:  0,
 		TLSPort:  0,

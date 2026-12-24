@@ -98,7 +98,7 @@ export function SettingsProfilePage() {
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold tracking-tight">
+          <h2 className="hidden truncate text-lg font-semibold tracking-tight md:block">
             {user?.display_name || user?.username || t.settings.tabs.account}
           </h2>
           <p className="truncate text-sm text-muted-foreground">

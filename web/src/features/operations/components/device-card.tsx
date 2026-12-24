@@ -1,7 +1,6 @@
 import * as React from "react"
-import { Cable, GripVertical, Trash2 } from "lucide-react"
+import { Cable, GripVertical } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
   Card,
   CardAction,
@@ -23,7 +22,6 @@ interface DeviceCardProps {
   className?: string
   onEdit?: (device: DeviceItem) => void
   onToggle?: (device: DeviceItem, isEnabled: boolean) => void
-  onDelete?: (device: DeviceItem) => void
 }
 
 export function DeviceCard({
@@ -34,7 +32,6 @@ export function DeviceCard({
   className,
   onEdit,
   onToggle,
-  onDelete,
 }: DeviceCardProps) {
   const { t } = useI18n()
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
@@ -53,9 +50,9 @@ export function DeviceCard({
         className
       )}
     >
-      <CardHeader>
-        <CardTitle className="truncate">{device.name}</CardTitle>
-        <CardDescription className="truncate">
+      <CardHeader className="gap-1">
+        <CardTitle className="truncate text-sm">{device.name}</CardTitle>
+        <CardDescription className="truncate text-xs">
           {device.zone?.name ?? t.operations.manage.noZone}
           {device.type?.name ? ` · ${device.type.name}` : ""}
         </CardDescription>
@@ -78,18 +75,6 @@ export function DeviceCard({
           <Cable className="size-3 shrink-0 text-muted-foreground" />
           <span>{device.io_point_count} IO</span>
         </Badge>
-
-        {!reorderMode && onDelete && (
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="destructive"
-            aria-label={t.common.delete}
-            onClick={() => onDelete(device as DeviceItem)}
-          >
-            <Trash2 />
-          </Button>
-        )}
       </CardContent>
     </Card>
   )

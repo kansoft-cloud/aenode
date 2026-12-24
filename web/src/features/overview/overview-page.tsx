@@ -247,13 +247,15 @@ export function OverviewPage() {
   )
 
   useWsTopic("controller.status", handleDomainEvent, { skipSnapshot: true })
+  useWsTopic("scene.status", handleDomainEvent, { skipSnapshot: true })
+  useWsTopic("automation.status", handleDomainEvent, { skipSnapshot: true })
 
   const displayName = user?.display_name || user?.username || ""
   const canManageSystem = hasPermission(user?.role?.permissions, "system", "manage")
 
   return (
-    <div className="flex flex-col gap-4 lg:gap-5">
-      <div className="flex items-center justify-between gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-none lg:gap-5">
+      <div className="flex shrink-0 items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-bold tracking-tight">
             {t.overview.title}
@@ -268,20 +270,23 @@ export function OverviewPage() {
           type="button"
           variant="outline"
           size="sm"
+          aria-label={t.controls.refresh}
           disabled={isLoading || isRefreshing}
+          className="max-sm:size-7 max-sm:gap-0 max-sm:px-0!"
           onClick={() => {
             void handleManualRefresh()
           }}
         >
           {isRefreshing ? (
-            <Spinner data-icon="inline-start" />
+            <Spinner data-icon="inline-start" className="max-sm:m-0" />
           ) : (
-            <RefreshCw data-icon="inline-start" />
+            <RefreshCw data-icon="inline-start" className="max-sm:m-0" />
           )}
           <span className="hidden sm:inline">{t.controls.refresh}</span>
         </Button>
       </div>
 
+      <div className="-mx-4 -mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-y-contain px-4 pt-1 pb-4 md:mx-0 md:mt-0 md:overflow-visible md:px-0 md:pt-0 md:pb-0 lg:gap-5">
       {isLoading || isRefreshing ? (
         <OverviewSkeleton />
       ) : !hasLoaded && loadError ? (
@@ -351,6 +356,7 @@ export function OverviewPage() {
           />
         </>
       )}
+      </div>
     </div>
   )
 }

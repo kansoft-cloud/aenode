@@ -4,14 +4,17 @@ import {
   Cpu,
   FileText,
   History,
+  Languages,
   Layers,
   LayoutGrid,
   LogOut,
   MapPin,
   Menu,
+  Moon,
   Router,
   Settings,
   SlidersHorizontal,
+  Sun,
   User,
   Zap,
 } from "lucide-react"
@@ -50,6 +53,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useTheme } from "@/components/theme-provider"
 import { useAuth } from "@/features/auth/auth-context"
 import {
   getSettingsNavGroups,
@@ -82,7 +86,9 @@ function isRouteActive(pathname: string, to: string, end?: boolean): boolean {
 }
 
 export function AppShell() {
-  const { t } = useI18n()
+  const { locale, setLocale, t } = useI18n()
+  const { theme, setTheme } = useTheme()
+  const isDark = theme === "dark"
   const { user, signOut } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -254,7 +260,7 @@ export function AppShell() {
 
   return (
     <TooltipProvider>
-      <SidebarProvider className="h-dvh overflow-hidden">
+      <SidebarProvider className="fixed inset-0 h-dvh min-h-0 overflow-hidden md:static">
         {/* Desktop shadcn Sidebar (fixed height, no scroll) */}
         <Sidebar collapsible="icon">
           <SidebarHeader className="h-14 justify-center border-b">
@@ -415,9 +421,9 @@ export function AppShell() {
           <SidebarRail />
         </Sidebar>
 
-        {/* Main Content Area: only <main> scrolls */}
+        {/* Main Content Area: 3-band flex on mobile (header / main / nav), only <main> scrolls on desktop */}
         <SidebarInset className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <header className="fixed inset-x-0 top-0 z-40 shrink-0 border-b border-sidebar-border bg-sidebar pt-[env(safe-area-inset-top)] md:static md:inset-x-auto md:top-auto md:z-auto md:pt-0">
+          <header className="z-40 shrink-0 border-b border-sidebar-border bg-sidebar pt-[env(safe-area-inset-top)] md:z-auto md:pt-0">
             <div className="flex h-14 items-center justify-between px-4 md:px-6">
               <div className="flex items-center gap-2">
                 <SidebarTrigger className="hidden md:inline-flex" />
@@ -429,7 +435,7 @@ export function AppShell() {
                   aria-label="Menu"
                   className={`md:hidden ${
                     drawerOpen || isDrawerRouteActive
-                      ? "text-foreground"
+                      ? "text-primary"
                       : "text-muted-foreground"
                   }`}
                 >
@@ -443,13 +449,15 @@ export function AppShell() {
 
               <div className="flex items-center gap-1.5">
                 <WsStatusBadge />
-                <TopControls />
+                <div className="hidden md:flex">
+                  <TopControls />
+                </div>
               </div>
             </div>
           </header>
 
-          <main className="min-h-0 flex-1 overflow-y-auto pt-[calc(3.5rem+env(safe-area-inset-top))] has-[[data-page-fixed]]:overflow-hidden md:pt-0">
-            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6rem+var(--mobile-nav-safe-bottom))] has-[[data-page-fixed]]:flex has-[[data-page-fixed]]:h-full has-[[data-page-fixed]]:flex-col max-md:has-[[data-page-fixed]]:pb-[calc(4rem+var(--mobile-nav-safe-bottom))] md:px-6 md:py-6">
+          <main className="flex min-h-0 flex-1 flex-col overflow-hidden md:block md:overflow-y-auto md:has-[[data-page-fixed]]:overflow-hidden">
+            <div className="mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-1 flex-col px-4 pt-4 pb-0 md:block md:h-auto md:px-6 md:py-6 md:has-[[data-page-fixed]]:flex md:has-[[data-page-fixed]]:h-full md:has-[[data-page-fixed]]:flex-col">
               <RouteErrorBoundary>
                 <React.Suspense
                   fallback={
@@ -463,39 +471,39 @@ export function AppShell() {
               </RouteErrorBoundary>
             </div>
           </main>
-        </SidebarInset>
 
-        {/* Mobile Bottom Tab Bar */}
-        <nav
-          aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+var(--mobile-nav-safe-bottom))] items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[var(--mobile-nav-safe-bottom)] md:hidden"
-        >
-          {mobilePrimary.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-1 text-[10px] leading-tight font-medium transition-colors ${
-                    isActive ? "text-foreground" : "text-muted-foreground"
-                  }`
-                }
-              >
-                <div className="relative">
-                  <Icon className="size-5" />
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="absolute -top-1 -right-2 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-                <span className="max-w-full truncate">{item.label}</span>
-              </NavLink>
-            )
-          })}
-        </nav>
+          {/* Mobile Bottom Tab Bar */}
+          <nav
+            aria-label="Primary"
+            className="z-40 flex h-[calc(3.25rem+var(--mobile-nav-safe-bottom))] shrink-0 items-center justify-around border-t border-sidebar-border bg-sidebar px-1 pb-[var(--mobile-nav-safe-bottom)] md:hidden"
+          >
+            {mobilePrimary.map((item) => {
+              const Icon = item.icon
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-1 text-[10px] leading-tight font-medium transition-colors ${
+                      isActive ? "text-primary" : "text-muted-foreground"
+                    }`
+                  }
+                >
+                  <div className="relative">
+                    <Icon className="size-5" />
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span className="absolute -top-1 -right-2 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className="max-w-full truncate">{item.label}</span>
+                </NavLink>
+              )
+            })}
+          </nav>
+        </SidebarInset>
 
         {/* Mobile Left Drawer */}
         <Drawer
@@ -504,7 +512,7 @@ export function AppShell() {
           repositionInputs={false}
           onOpenChange={setDrawerOpen}
         >
-          <DrawerContent className="gap-0 bg-sidebar p-0 text-sidebar-foreground data-[vaul-drawer-direction=left]:w-[82vw] data-[vaul-drawer-direction=left]:max-w-xs data-[vaul-drawer-direction=left]:rounded-none data-[vaul-drawer-direction=left]:sm:max-w-xs">
+          <DrawerContent className="h-dvh gap-0 overflow-hidden bg-sidebar p-0 text-sidebar-foreground data-[vaul-drawer-direction=left]:w-[82vw] data-[vaul-drawer-direction=left]:max-w-xs data-[vaul-drawer-direction=left]:rounded-none data-[vaul-drawer-direction=left]:sm:max-w-xs">
             <DrawerTitle className="sr-only">{t.appName}</DrawerTitle>
             <DrawerDescription className="sr-only">{t.nav.groups.system}</DrawerDescription>
 
@@ -514,6 +522,11 @@ export function AppShell() {
                   <SidebarMenuButton
                     size="lg"
                     isActive={isProfileActive}
+                    className={
+                      isProfileActive
+                        ? "bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary"
+                        : undefined
+                    }
                     onClick={() => {
                       setDrawerOpen(false)
                       navigate("/settings/profile")
@@ -537,7 +550,7 @@ export function AppShell() {
               </SidebarMenu>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
               {drawerGroups.map((group) => (
                 <SidebarGroup key={group.key}>
                   <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
@@ -554,7 +567,11 @@ export function AppShell() {
                                 setDrawerOpen(false)
                                 navigate(item.to)
                               }}
-                              className="h-9"
+                              className={`h-9 ${
+                                active
+                                  ? "bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary"
+                                  : ""
+                              }`}
                             >
                               <Icon />
                               <span>{item.label}</span>
@@ -566,16 +583,30 @@ export function AppShell() {
                   </SidebarGroupContent>
                 </SidebarGroup>
               ))}
-
-              {nodeVersion && (
-                <p className="px-4 py-2 text-xs text-muted-foreground tabular-nums">
-                  {t.appName} {nodeVersion.version}
-                  {nodeVersion.commit ? ` (${nodeVersion.commit})` : ""}
-                </p>
-              )}
             </div>
 
             <div className="shrink-0 border-t border-sidebar-border p-2 pb-[calc(0.5rem+var(--mobile-nav-safe-bottom))]">
+              <div className="mb-2 grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label={t.controls.switchLanguage}
+                  onClick={() => setLocale(locale === "vi" ? "en" : "vi")}
+                >
+                  <Languages data-icon="inline-start" />
+                  <span className="font-mono text-xs uppercase">
+                    {locale === "vi" ? "VI" : "EN"}
+                  </span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label={t.controls.toggleTheme}
+                  onClick={() => setTheme(isDark ? "light" : "dark")}
+                >
+                  {isDark ? <Sun /> : <Moon />}
+                </Button>
+              </div>
               <Button
                 type="button"
                 variant="destructive"
@@ -588,6 +619,11 @@ export function AppShell() {
                 <LogOut />
                 <span>{t.session.logout}</span>
               </Button>
+              {nodeVersion && (
+                <p className="mt-2 text-center text-xs text-muted-foreground tabular-nums">
+                  {t.appName} {nodeVersion.version}
+                </p>
+              )}
             </div>
           </DrawerContent>
         </Drawer>

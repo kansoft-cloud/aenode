@@ -233,11 +233,17 @@ export function CloudPanel() {
   return (
     <div className="flex flex-col gap-5">
       {!loading && !isConnected && (
-        <Card size="sm">
+        <Card
+          size="sm"
+          className="border-primary/20 bg-gradient-to-b from-primary/12 via-primary/[0.04] to-card dark:from-primary/15 dark:via-primary/5 dark:to-card"
+        >
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-4 @xl:flex-row @xl:items-start @xl:justify-between">
               <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                <Badge variant="secondary" className="w-fit gap-1.5">
+                <Badge
+                  variant="secondary"
+                  className="w-fit gap-1.5 border-primary/20 bg-primary/10 text-primary"
+                >
                   <Sparkles className="size-3" />
                   <span>{t.system.cloud.promo.badge}</span>
                 </Badge>

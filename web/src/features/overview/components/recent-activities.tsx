@@ -63,7 +63,7 @@ export function RecentActivities({ activities }: RecentActivitiesProps) {
             {t.overview.activities.empty}
           </div>
         ) : (
-          <div className="max-h-[300px] overflow-y-auto pr-1">
+          <div className="md:max-h-[300px] md:overflow-y-auto md:pr-1">
             <ul className="divide-y">
               {activities.map((act) => {
                 const isFailure = act.status === "failure" || act.status === "error" || act.status === "failed"

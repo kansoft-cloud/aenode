@@ -30,28 +30,36 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { hasPermission } from "@/shared/lib/permissions"
-import { ConfirmSheet } from "@/shared/components/confirm-sheet"
+import { AsyncCombobox } from "@/shared/components/async-combobox"
 import { EmptyState } from "@/shared/components/empty-state"
+import { FormFieldLabel } from "@/shared/components/form-field"
 import { InfiniteScrollSentinel } from "@/shared/components/infinite-scroll-sentinel"
+import { QuickTypeSelect } from "@/shared/components/quick-type-select"
+import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { CardGridSkeleton } from "@/shared/components/skeletons"
 import { isNearScrollBottom, useCursorList } from "@/shared/hooks/use-cursor-list"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
 import { DeviceCard } from "./components/device-card"
 import {
-  deleteDevice,
+  createDevice,
+  createDeviceType,
   listDeviceOrder,
   listDevices,
+  listDeviceTypes,
   listDeviceZoneOptions,
   updateDevice,
   updateDeviceOrder,
 } from "./operations-api"
-import type { DeviceItem, DeviceOrderItem, ZoneItem } from "./types"
+import type { DeviceItem, DeviceOrderItem, RefItem, ZoneItem } from "./types"
 
 function SortableDeviceCard({ device }: { device: DeviceOrderItem }) {
   const {
@@ -88,8 +96,16 @@ export function DevicesPage() {
   const debouncedSearch = useDebouncedValue(search, 300)
   const debouncedZoneQuery = useDebouncedValue(zoneQuery, 300)
 
-  const [deleteTarget, setDeleteTarget] = React.useState<DeviceItem | null>(null)
   const [togglingIds, setTogglingIds] = React.useState<Set<string>>(() => new Set())
+
+  const [createOpen, setCreateOpen] = React.useState(false)
+  const [createName, setCreateName] = React.useState("")
+  const [createEnabled, setCreateEnabled] = React.useState(true)
+  const [createZoneId, setCreateZoneId] = React.useState("")
+  const [createSelectedZone, setCreateSelectedZone] = React.useState<RefItem | null>(null)
+  const [createTypeId, setCreateTypeId] = React.useState("")
+  const [createSelectedType, setCreateSelectedType] = React.useState<RefItem | null>(null)
+  const [creating, setCreating] = React.useState(false)
 
   const [isReordering, setIsReordering] = React.useState(false)
   const [loadingReorder, setLoadingReorder] = React.useState(false)
@@ -219,6 +235,36 @@ export function DevicesPage() {
     ? reorderItems.find((d) => d.id === activeDragId) ?? null
     : null
 
+  const openCreate = () => {
+    setCreateName("")
+    setCreateEnabled(true)
+    setCreateZoneId("")
+    setCreateSelectedZone(null)
+    setCreateTypeId("")
+    setCreateSelectedType(null)
+    setCreateOpen(true)
+  }
+
+  const handleCreateDevice = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!createName.trim() || creating) return
+    setCreating(true)
+    try {
+      const created = await createDevice({
+        name: createName.trim(),
+        zone_id: createZoneId || undefined,
+        type_id: createTypeId || undefined,
+        is_enabled: createEnabled,
+      })
+      setCreateOpen(false)
+      navigate(`/devices/${created.id}`)
+    } catch (err) {
+      toast.error(tError(err))
+    } finally {
+      setCreating(false)
+    }
+  }
+
   const renderActions = (compactMobile: boolean) => (
     <div className="flex items-center gap-2">
       {isReordering ? (
@@ -262,7 +308,7 @@ export function DevicesPage() {
             )}
             {!compactMobile && <span>{t.operations.manage.reorder}</span>}
           </Button>
-          <Button type="button" onClick={() => navigate("/devices/new")}>
+          <Button type="button" onClick={openCreate}>
             <Plus data-icon="inline-start" />
             <span>{t.operations.manage.addDevice}</span>
           </Button>
@@ -272,11 +318,13 @@ export function DevicesPage() {
   )
 
   return (
-    <div className="@container flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
+    <div className="@container flex min-h-0 flex-1 flex-col gap-4 md:flex-none">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <h1 className="text-xl font-bold tracking-tight">{t.nav.devices}</h1>
         <div className="@lg:hidden">{renderActions(true)}</div>
       </div>
+
+      <div className="-mx-4 -mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-y-contain px-4 pt-1 pb-4 md:mx-0 md:mt-0 md:overflow-visible md:px-0 md:pt-0 md:pb-0">
 
       <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between">
         {isReordering ? (
@@ -376,7 +424,7 @@ export function DevicesPage() {
               items={reorderItems.map((d) => d.id)}
               strategy={rectSortingStrategy}
             >
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] sm:gap-3">
                 {reorderItems.map((d) => (
                   <SortableDeviceCard key={d.id} device={d} />
                 ))}
@@ -418,7 +466,7 @@ export function DevicesPage() {
         )
       ) : (
         <>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] sm:gap-3">
             {devices.map((d) => (
               <DeviceCard
                 key={d.id}
@@ -431,7 +479,6 @@ export function DevicesPage() {
                     : undefined
                 }
                 onToggle={canManage ? (item, next) => void handleToggle(item, next) : undefined}
-                onDelete={canManage ? setDeleteTarget : undefined}
               />
             ))}
           </div>
@@ -443,25 +490,89 @@ export function DevicesPage() {
           />
         </>
       )}
+      </div>
 
-      <ConfirmSheet
-        open={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (!deleteTarget) return
-          const target = deleteTarget
-          void deleteDevice(target.id)
-            .then(() => {
-              setDeleteTarget(null)
-              setItems((prev) => prev.filter((d) => d.id !== target.id))
-            })
-            .catch((err) => {
-              toast.error(tError(err))
-            })
-        }}
-        title={t.common.delete}
-        description={t.operations.manage.deleteDeviceConfirm}
-      />
+      <ResponsiveSheet
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t.operations.manage.addDevice}
+        size="sm"
+        footer={
+          <div className="flex w-full justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={creating}
+              onClick={() => setCreateOpen(false)}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              form="device-create-form"
+              disabled={creating || !createName.trim()}
+            >
+              {creating && <Spinner data-icon="inline-start" />}
+              <span>{t.common.create}</span>
+            </Button>
+          </div>
+        }
+      >
+        <form
+          id="device-create-form"
+          onSubmit={(e) => void handleCreateDevice(e)}
+        >
+          <FieldGroup>
+            <Field>
+              <FormFieldLabel required>{t.operations.manage.deviceName}</FormFieldLabel>
+              <Input
+                autoFocus
+                value={createName}
+                onChange={(e) => setCreateName(e.target.value)}
+                required
+              />
+            </Field>
+
+            <Field>
+              <div className="flex items-center justify-between gap-3">
+                <FieldLabel>{t.operations.manage.enabled}</FieldLabel>
+                <Switch
+                  checked={createEnabled}
+                  onCheckedChange={setCreateEnabled}
+                  aria-label={t.operations.manage.enabled}
+                />
+              </div>
+            </Field>
+
+            <Field>
+              <FieldLabel>{t.operations.manage.zones}</FieldLabel>
+              <AsyncCombobox
+                value={createSelectedZone}
+                onChange={(z) => {
+                  setCreateSelectedZone(z)
+                  setCreateZoneId(z?.id ?? "")
+                }}
+                fetchPage={(q, cursor) => listDeviceZoneOptions(q, cursor)}
+                placeholder={t.operations.manage.noZone}
+                emptyText={t.operations.control.zoneEmpty}
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel>{t.operations.manage.deviceType}</FieldLabel>
+              <QuickTypeSelect
+                value={createTypeId}
+                onChange={setCreateTypeId}
+                selectedItem={createSelectedType}
+                onSelectItem={setCreateSelectedType}
+                fetchPage={(q, cursor, signal) => listDeviceTypes(q, cursor, undefined, signal)}
+                defaultLabel={t.operations.manage.noType}
+                onCreate={(typeName) => createDeviceType(typeName)}
+              />
+            </Field>
+          </FieldGroup>
+        </form>
+      </ResponsiveSheet>
     </div>
   )
 }

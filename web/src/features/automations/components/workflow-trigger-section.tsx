@@ -18,14 +18,8 @@ import { Activity, CalendarClock, ChevronDown, ChevronUp, Cpu, Plus, Trash2 } fr
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -610,47 +604,29 @@ function TriggerEditDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="sm:max-w-md"
-        onKeyDown={(e) => {
-          if (isDialogEnterSafe(e) && !isTriggerIncomplete(draft)) {
-            e.preventDefault()
-            onSave()
-          }
-        }}
-        onPointerDownOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-        onInteractOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-        onFocusOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? t.common.edit : t.automations.workflows.addTrigger}
-          </DialogTitle>
-        </DialogHeader>
-
-        <FieldGroup>
+    <ResponsiveSheet
+      open={open}
+      onClose={() => onOpenChange(false)}
+      title={isEdit ? t.common.edit : t.automations.workflows.addTrigger}
+      size="sm"
+      onKeyDown={(e) => {
+        if (isDialogEnterSafe(e) && !isTriggerIncomplete(draft)) {
+          e.preventDefault()
+          onSave()
+        }
+      }}
+      footer={
+        <div className="flex w-full justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button type="button" disabled={isTriggerIncomplete(draft)} onClick={onSave}>
+            {t.common.save}
+          </Button>
+        </div>
+      }
+    >
+      <FieldGroup>
           <Field>
             <FieldLabel>{t.automations.workflows.triggerNamePlaceholder}</FieldLabel>
             <Input
@@ -843,16 +819,6 @@ function TriggerEditDialog({
               </>
             ))}
         </FieldGroup>
-
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t.common.cancel}
-          </Button>
-          <Button type="button" disabled={isTriggerIncomplete(draft)} onClick={onSave}>
-            {t.common.save}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </ResponsiveSheet>
   )
 }

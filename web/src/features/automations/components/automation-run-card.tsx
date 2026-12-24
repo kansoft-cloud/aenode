@@ -29,16 +29,13 @@ export function AutomationRunCard({
 }: AutomationRunCardProps) {
   const { t } = useI18n()
   const isRunning = isEnabled && liveState?.status === "running"
+  const runningTotalSteps =
+    liveState?.total_steps && liveState.total_steps > 0 ? liveState.total_steps : totalSteps
   const completed = liveState?.completed_steps ?? 0
-  const progressPct =
-    isRunning && totalSteps > 0
-      ? Math.min(100, Math.round(((completed + 1) / totalSteps) * 100))
-      : 0
   const canRun = isEnabled && !isRunning
+  const remainingSec = liveState?.remaining_sec
   const hasCountdown =
-    isRunning &&
-    typeof liveState?.remaining_sec === "number" &&
-    liveState.remaining_sec > 0
+    isRunning && typeof remainingSec === "number" && remainingSec > 0
 
   let tone: StatusTone = "neutral"
   let label = t.automations.scenes.idle
@@ -51,8 +48,8 @@ export function AutomationRunCard({
     tone = "success"
     pulse = true
     label =
-      totalSteps > 0
-        ? `${t.automations.scenes.running} · ${Math.min(completed + 1, totalSteps)}/${totalSteps}`
+      runningTotalSteps > 0
+        ? `${t.automations.scenes.running} · ${Math.min(completed + 1, runningTotalSteps)}/${runningTotalSteps}`
         : t.automations.scenes.running
   } else if (flashStatus === "success") {
     tone = "success"
@@ -76,58 +73,44 @@ export function AutomationRunCard({
         className
       )}
     >
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <StatusBadge
+            tone={tone}
+            label={label}
+            pulse={pulse}
+            className={isRunning ? "tabular-nums" : undefined}
+          />
+          {hasCountdown && typeof remainingSec === "number" && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground tabular-nums">
+              <Timer className="size-3.5 shrink-0" />
+              <span>{formatCountdownSec(remainingSec)}</span>
+            </span>
+          )}
+        </div>
         {isRunning ? (
-          <>
-            <div className="flex items-center justify-between gap-2">
-              <StatusBadge tone={tone} label={label} pulse={pulse} />
-            </div>
-
-            <div className="flex flex-col gap-1.5 rounded-lg bg-primary/8 px-2.5 py-2">
-              <div className="flex min-h-5 items-center">
-                {hasCountdown && typeof liveState?.remaining_sec === "number" && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground tabular-nums">
-                    <Timer className="size-3.5 shrink-0" />
-                    <span>
-                      {t.automations.rules.actionTypes.delay}{" "}
-                      {formatCountdownSec(liveState.remaining_sec)}
-                    </span>
-                  </span>
-                )}
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              className="w-full"
-              onClick={onStop}
-            >
-              <Square data-icon="inline-start" />
-              <span>{t.automations.workflows.stop}</span>
-            </Button>
-          </>
+          <Button
+            type="button"
+            size="sm"
+            variant="destructive"
+            className="shrink-0"
+            onClick={onStop}
+          >
+            <Square data-icon="inline-start" />
+            <span>{t.automations.workflows.stop}</span>
+          </Button>
         ) : (
-          <div className="flex items-center justify-between gap-2">
-            <StatusBadge tone={tone} label={label} pulse={pulse} />
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={!canRun}
-              onClick={onTrigger}
-            >
-              <Play data-icon="inline-start" />
-              <span>{t.automations.rules.trigger}</span>
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="shrink-0"
+            disabled={!canRun}
+            onClick={onTrigger}
+          >
+            <Play data-icon="inline-start" />
+            <span>{t.automations.rules.trigger}</span>
+          </Button>
         )}
       </CardContent>
     </Card>

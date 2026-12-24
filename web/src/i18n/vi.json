@@ -241,7 +241,10 @@
       "rules": "Tự động hóa",
       "scenes": "Kịch bản",
       "active": "đang bật",
-      "online": "trực tuyến"
+      "online": "trực tuyến",
+      "running": "đang chạy",
+      "ready": "sẵn sàng",
+      "emptyScenes": "trống"
     },
     "chart": {
       "title": "Vận hành 24h gần nhất",

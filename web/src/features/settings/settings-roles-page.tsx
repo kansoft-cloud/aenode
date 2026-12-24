@@ -6,7 +6,7 @@ export function SettingsRolesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold tracking-tight">
+      <h2 className="hidden text-lg font-semibold tracking-tight md:block">
         {t.settings.roles.title}
       </h2>
       <UsersRolesTab section="roles" />

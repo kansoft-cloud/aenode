@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Cpu,
   GripVertical,
+  Layers,
   Play,
   Square,
   Timer,
@@ -22,7 +23,6 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
-import { StatusBadge } from "@/shared/components/status-badge"
 import {
   formatConditionSummary,
   formatCountdownSec,
@@ -32,6 +32,8 @@ import type {
   AutomationItem,
   AutomationLiveState,
   AutomationTriggerItem,
+  FlowStepItem,
+  FlowStepType,
   StartupErrorStatus,
 } from "../types"
 import type { AutomationFlashStatus } from "../hooks/use-automation-live-states"
@@ -47,6 +49,38 @@ function TriggerIcon({
   if (type === "device") return <Cpu className={className} />
   if (type === "io_point") return <Activity className={className} />
   return <Zap className={className} />
+}
+
+function StepIcon({
+  type,
+  className,
+}: {
+  type?: FlowStepType | ""
+  className?: string
+}) {
+  const cls = cn("size-4 shrink-0", className)
+  if (type === "delay" || type === "wait_for_condition") return <Timer className={cls} />
+  if (type === "run_scene" || type === "stop_scene") return <Layers className={cls} />
+  if (type === "device_control") return <Cpu className={cls} />
+  if (type === "iopoint_write") return <Activity className={cls} />
+  return <Zap className={cls} />
+}
+
+function findStepById(steps: FlowStepItem[], id: string): FlowStepItem | undefined {
+  for (const step of steps) {
+    if (step.id === id) return step
+    if (step.branches) {
+      for (const branch of step.branches) {
+        const found = findStepById(branch.steps, id)
+        if (found) return found
+      }
+    }
+    if (step.else_steps) {
+      const found = findStepById(step.else_steps, id)
+      if (found) return found
+    }
+  }
+  return undefined
 }
 
 interface AutomationCardProps {
@@ -115,12 +149,23 @@ export function AutomationCard({
   const totalSteps = automation.steps.length
   const stepsSummary = `${totalSteps} ${t.automations.scenes.step.toLowerCase()}`
   const subtitleText = [triggerSummary, stepsSummary].filter(Boolean).join(" · ")
+  const runningTotalSteps =
+    liveState?.total_steps && liveState.total_steps > 0 ? liveState.total_steps : totalSteps
   const completed = liveState?.completed_steps ?? 0
-  const progressPct =
-    isRunning && totalSteps > 0
-      ? Math.min(100, Math.round(((completed + 1) / totalSteps) * 100))
+  const currentStepNum =
+    runningTotalSteps > 0 ? Math.min(completed + 1, runningTotalSteps) : 0
+  const activeStep =
+    isRunning && liveState?.active_step_id
+      ? findStepById(automation.steps, liveState.active_step_id)
+      : undefined
+  const remainingSec = liveState?.remaining_sec
+  const hasCountdown =
+    isRunning && typeof remainingSec === "number" && remainingSec > 0
+  const failedStepsCount =
+    isRunning && liveState?.step_states
+      ? Object.values(liveState.step_states).filter((s) => s.status === "failed").length
       : 0
-  const hasContent = startupWaiting || Boolean(startupError) || isRunning
+  const activeStepLabel = liveState?.active_step_label || t.automations.scenes.running
 
   return (
     <Card
@@ -158,7 +203,7 @@ export function AutomationCard({
             {isRunning ? (
               <>
                 <span aria-hidden className="step-icon-ring" />
-                <Zap className="relative z-10 size-4" />
+                <StepIcon type={activeStep?.type} className="relative z-10 size-4" />
               </>
             ) : (
               <TriggerIcon type={firstTrigger?.type} className="relative z-10 size-4 shrink-0" />
@@ -168,45 +213,105 @@ export function AutomationCard({
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <CardTitle className="truncate">{automation.name}</CardTitle>
             <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="truncate" title={subtitleText}>
-                {subtitleText}
-              </span>
-              {automation.cooldown_sec > 0 && (
-                <span
-                  title={t.automations.rules.cooldown}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-0.5 transition-colors",
-                    activeFlash === "cooldown"
-                      ? "animate-pulse font-medium text-foreground"
-                      : "text-muted-foreground"
+              {isRunning ? (
+                <>
+                  {activeStep?.type === "delay" &&
+                  hasCountdown &&
+                  typeof remainingSec === "number" ? (
+                    <span
+                      title={activeStepLabel}
+                      className="inline-flex min-w-0 items-center gap-1 font-medium text-foreground/80 tabular-nums"
+                    >
+                      <Timer className="size-3 shrink-0" />
+                      <span className="truncate">
+                        {t.automations.rules.actionTypes.delay}{" "}
+                        {formatCountdownSec(remainingSec)}
+                      </span>
+                    </span>
+                  ) : (
+                    <>
+                      <span
+                        title={activeStepLabel}
+                        className="min-w-0 truncate font-medium text-foreground/80"
+                      >
+                        {activeStepLabel}
+                      </span>
+                      {hasCountdown && typeof remainingSec === "number" && (
+                        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground/80 tabular-nums">
+                          <Timer className="size-3 shrink-0" />
+                          <span>{formatCountdownSec(remainingSec)}</span>
+                        </span>
+                      )}
+                    </>
                   )}
-                >
-                  <Timer className="size-3" />
-                  <span>{formatDurationHuman(automation.cooldown_sec, t)}</span>
+                  {runningTotalSteps > 0 && (
+                    <span className="shrink-0 font-medium text-foreground/80 tabular-nums">
+                      · {currentStepNum}/{runningTotalSteps}
+                    </span>
+                  )}
+                  {failedStepsCount > 0 && (
+                    <span className="shrink-0 font-medium text-destructive tabular-nums">
+                      · {failedStepsCount} {t.automations.scenes.stepStatus.failed}
+                    </span>
+                  )}
+                </>
+              ) : !reorderMode && startupWaiting ? (
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
+                  <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-amber-500" />
+                  <span className="truncate">
+                    {t.automations.scenes.checkingControllers}
+                  </span>
                 </span>
-              )}
-              {automation.mode === "restart" && (
-                <Badge
-                  variant="outline"
-                  className="h-4 shrink-0 px-1 text-[10px] text-muted-foreground"
-                >
-                  Restart
-                </Badge>
-              )}
-              {activeFlash === "success" && (
-                <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">
-                  {t.automations.scenes.stepStatus.success}
-                </Badge>
-              )}
-              {activeFlash === "failed" && (
-                <Badge variant="destructive" className="h-4 shrink-0 px-1.5 text-[10px]">
-                  {t.automations.scenes.stepStatus.failed}
-                </Badge>
-              )}
-              {activeFlash === "stopped" && (
-                <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[10px]">
-                  {t.automations.scenes.stepStatus.stopped}
-                </Badge>
+              ) : !reorderMode && startupError ? (
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-destructive">
+                  <span className="size-1.5 shrink-0 rounded-full bg-destructive" />
+                  <span className="truncate">
+                    {t.automations.scenes.startupTimeoutError}
+                  </span>
+                </span>
+              ) : (
+                <>
+                  <span className="truncate" title={subtitleText}>
+                    {subtitleText}
+                  </span>
+                  {automation.cooldown_sec > 0 && (
+                    <span
+                      title={t.automations.rules.cooldown}
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-0.5 transition-colors",
+                        activeFlash === "cooldown"
+                          ? "animate-pulse font-medium text-foreground"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      <Timer className="size-3" />
+                      <span>{formatDurationHuman(automation.cooldown_sec, t)}</span>
+                    </span>
+                  )}
+                  {automation.mode === "restart" && (
+                    <Badge
+                      variant="outline"
+                      className="h-4 shrink-0 px-1 text-[10px] text-muted-foreground"
+                    >
+                      Restart
+                    </Badge>
+                  )}
+                  {activeFlash === "success" && (
+                    <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">
+                      {t.automations.scenes.stepStatus.success}
+                    </Badge>
+                  )}
+                  {activeFlash === "failed" && (
+                    <Badge variant="destructive" className="h-4 shrink-0 px-1.5 text-[10px]">
+                      {t.automations.scenes.stepStatus.failed}
+                    </Badge>
+                  )}
+                  {activeFlash === "stopped" && (
+                    <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[10px]">
+                      {t.automations.scenes.stepStatus.stopped}
+                    </Badge>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -224,55 +329,6 @@ export function AutomationCard({
           )}
         </CardAction>
       </CardHeader>
-
-      {hasContent && (
-        <CardContent className="flex flex-col gap-2">
-          {startupWaiting && (
-            <StatusBadge
-              tone="warning"
-              pulse
-              label={t.automations.scenes.checkingControllers}
-            />
-          )}
-          {!startupWaiting && startupError && (
-            <StatusBadge
-              tone="danger"
-              label={t.automations.scenes.startupTimeoutError}
-            />
-          )}
-          {isRunning && (
-            <div className="flex flex-col gap-1.5 rounded-lg bg-primary/8 px-2.5 py-2">
-              <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {liveState?.active_step_label || t.automations.scenes.running}
-                </span>
-
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {typeof liveState?.remaining_sec === "number" &&
-                    liveState.remaining_sec > 0 && (
-                      <Badge variant="outline" className="gap-1 bg-background tabular-nums">
-                        <Timer />
-                        <span>{formatCountdownSec(liveState.remaining_sec)}</span>
-                      </Badge>
-                    )}
-                  {totalSteps > 0 && (
-                    <span className="font-semibold text-foreground tabular-nums">
-                      {Math.min(completed + 1, totalSteps)}/{totalSteps}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </CardContent>
-      )}
 
       {!reorderMode && (onTrigger || onStop || onDelete) && (
         <CardContent

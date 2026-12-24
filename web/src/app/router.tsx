@@ -190,7 +190,6 @@ export function AppRouter() {
                 <Route path="devices" element={<DevicesPage />} />
               </Route>
               <Route element={<PermissionRoute checks={[["device", "manage"]]} fallback="/devices" />}>
-                <Route path="devices/new" element={<DeviceUpsertPage />} />
                 <Route path="devices/:deviceId" element={<DeviceUpsertPage />} />
               </Route>
               <Route element={<PermissionRoute checks={[["automation", "read"]]} />}>

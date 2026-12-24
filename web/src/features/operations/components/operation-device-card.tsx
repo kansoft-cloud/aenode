@@ -72,6 +72,9 @@ export function OperationDeviceCard({
 
   const primaryRole = device.primary_control?.role || device.primary_state?.role
   const isSensor = primaryRole === "sensor"
+  const isValueControl =
+    device.primary_control?.role === "select_control" ||
+    device.primary_control?.role === "level_control"
   const isStatus = device.primary_state?.role === "status" && Boolean(stateInfo?.hasValue)
   const alarmStyle = isAlarm ? getIOAlarmSeverityStyle(stateInfo?.alarmSeverity) : null
   const statusStyle =
@@ -86,23 +89,31 @@ export function OperationDeviceCard({
   }
   const showRunningBorder = !isAlarm && displayActive
   const showSensorBorder = Boolean(device.is_online && isSensor && !isAlarm && !showRunningBorder)
-  const [sensorPulsing, setSensorPulsing] = React.useState(false)
-  const prevSensorValRef = React.useRef(liveState.value)
+  const showControlBorder = Boolean(
+    device.is_online && isValueControl && !isAlarm && !showRunningBorder
+  )
+  const trackedValue = isSensor
+    ? liveState.value
+    : isValueControl
+      ? liveCtrl.value
+      : undefined
+  const [valuePulsing, setValuePulsing] = React.useState(false)
+  const prevTrackedValRef = React.useRef(trackedValue)
 
   React.useEffect(() => {
-    if (!isSensor || !device.is_online) {
-      prevSensorValRef.current = liveState.value
+    if ((!isSensor && !isValueControl) || !device.is_online) {
+      prevTrackedValRef.current = trackedValue
       return
     }
-    if (liveState.value === prevSensorValRef.current) return
-    prevSensorValRef.current = liveState.value
+    if (trackedValue === prevTrackedValRef.current) return
+    prevTrackedValRef.current = trackedValue
     let raf2 = 0
     let timer = 0
     const raf1 = window.requestAnimationFrame(() => {
-      setSensorPulsing(false)
+      setValuePulsing(false)
       raf2 = window.requestAnimationFrame(() => {
-        setSensorPulsing(true)
-        timer = window.setTimeout(() => setSensorPulsing(false), 950)
+        setValuePulsing(true)
+        timer = window.setTimeout(() => setValuePulsing(false), 950)
       })
     })
     return () => {
@@ -110,7 +121,7 @@ export function OperationDeviceCard({
       window.cancelAnimationFrame(raf2)
       window.clearTimeout(timer)
     }
-  }, [isSensor, device.is_online, liveState.value])
+  }, [isSensor, isValueControl, device.is_online, trackedValue])
 
   const RoleIcon = (primaryRole && IO_ROLE_ICON[primaryRole]) || SlidersHorizontal
   const isReadonlyPrimaryState = Boolean(
@@ -126,9 +137,11 @@ export function OperationDeviceCard({
         "min-h-[116px] cursor-pointer justify-between transition-colors hover:bg-muted/30",
         alarmStyle?.cardClass,
         showRunningBorder && "ring-2 ring-primary/70",
+        showControlBorder && "ring-2 ring-primary/60",
+        showControlBorder && valuePulsing && "control-pulse",
         showSensorBorder && "ring-2 ring-(--sensor)/60",
-        showSensorBorder && sensorPulsing && "sensor-pulse",
-        !isAlarm && !showRunningBorder && !showSensorBorder && statusStyle?.ring,
+        showSensorBorder && valuePulsing && "sensor-pulse",
+        !isAlarm && !showRunningBorder && !showSensorBorder && !showControlBorder && statusStyle?.ring,
         !device.is_online && "opacity-75"
       )}
     >
@@ -138,7 +151,7 @@ export function OperationDeviceCard({
             "relative flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
             alarmStyle
               ? alarmStyle.iconBg
-              : displayActive
+              : displayActive || showControlBorder
                 ? "bg-primary/15 text-primary"
                 : device.is_online && isSensor
                   ? "bg-(--sensor)/15 text-(--sensor)"

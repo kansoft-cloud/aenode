@@ -386,7 +386,7 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
                 aria-label={t.operations.manage.reorder}
                 disabled={loadingReorder || loading || controllers.length === 0}
                 onClick={() => void handleEnterReorder()}
-                className="max-@lg:size-8 max-@lg:px-0"
+                className="max-@lg:size-8 max-@lg:gap-0 max-@lg:px-0!"
               >
                 {loadingReorder ? (
                   <Spinner data-icon="inline-start" className="max-@lg:m-0" />
@@ -400,7 +400,7 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
                 variant="outline"
                 aria-label={t.system.pairing.lanConnect}
                 onClick={() => setLanDialogOpen(true)}
-                className={pairings.length > 0 ? "max-@md:px-2" : "max-@md:size-8 max-@md:px-0"}
+                className={pairings.length > 0 ? "max-@md:px-2!" : "max-@md:size-8 max-@md:gap-0 max-@md:px-0!"}
               >
                 <Network data-icon="inline-start" className="max-@md:m-0" />
                 <span className="hidden @md:inline">{t.system.pairing.lanConnectShort}</span>

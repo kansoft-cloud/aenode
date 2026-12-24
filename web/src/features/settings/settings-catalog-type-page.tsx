@@ -212,12 +212,12 @@ export function SettingsCatalogTypePage({ kind }: SettingsCatalogTypePageProps) 
   const presets = PRESETS[presetLocale][kind]
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold tracking-tight">
+    <div data-page-fixed className="flex min-h-0 flex-1 flex-col gap-4">
+      <h2 className="hidden shrink-0 text-lg font-semibold tracking-tight md:block">
         {t.settings.types[kind]}
       </h2>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         {!isReordering ? (
           <InputGroup className="min-w-[200px] flex-1 sm:max-w-xs">
             <InputGroupAddon>
@@ -264,10 +264,12 @@ export function SettingsCatalogTypePage({ kind }: SettingsCatalogTypePageProps) 
                 <Button
                   type="button"
                   variant="outline"
+                  aria-label={t.operations.manage.reorder}
                   onClick={handleStartReorder}
+                  className="max-sm:size-8 max-sm:gap-0 max-sm:px-0!"
                 >
-                  <ArrowUpDown data-icon="inline-start" />
-                  <span>{t.operations.manage.reorder}</span>
+                  <ArrowUpDown data-icon="inline-start" className="max-sm:m-0" />
+                  <span className="hidden sm:inline">{t.operations.manage.reorder}</span>
                 </Button>
               )}
               <Button type="button" onClick={() => openSheet()}>
@@ -279,6 +281,7 @@ export function SettingsCatalogTypePage({ kind }: SettingsCatalogTypePageProps) 
         </div>
       </div>
 
+      <div className="-mx-4 -mt-1 min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pt-1 pb-4 md:pb-1">
       {isReordering ? (
         <DndContext
           sensors={sensors}
@@ -367,6 +370,7 @@ export function SettingsCatalogTypePage({ kind }: SettingsCatalogTypePageProps) 
           />
         </>
       )}
+      </div>
 
       <ResponsiveSheet
         open={sheetOpen}

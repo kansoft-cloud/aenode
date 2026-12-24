@@ -20,8 +20,9 @@ type OverviewHealth struct {
 
 // KPIItem đếm số lượng active (hoặc online) trên tổng số.
 type KPIItem struct {
-	Active int `json:"active"`
-	Total  int `json:"total"`
+	Active  int `json:"active"`
+	Total   int `json:"total"`
+	Runs24h int `json:"runs_24h,omitempty"`
 }
 
 // OverviewKPIs gom nhóm các thẻ KPI chính ở tầng 2.

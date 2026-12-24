@@ -27,8 +27,8 @@ type webManifest struct {
 	Scope           string             `json:"scope"`
 	Display         string             `json:"display"`
 	Orientation     string             `json:"orientation"`
-	BackgroundColor string             `json:"background_color"`
-	ThemeColor      string             `json:"theme_color"`
+	BackgroundColor string             `json:"background_color,omitempty"`
+	ThemeColor      string             `json:"theme_color,omitempty"`
 	Icons           []webManifestIcon  `json:"icons"`
 }
 
@@ -227,8 +227,6 @@ func serveWebManifest(w http.ResponseWriter, r *http.Request, appName, shortName
 		Scope:           basePath,
 		Display:         "standalone",
 		Orientation:     "any",
-		BackgroundColor: "#ffffff",
-		ThemeColor:      "#ffffff",
 		Icons: []webManifestIcon{
 			{Src: basePath + "pwa-64x64.png", Sizes: "64x64", Type: "image/png"},
 			{Src: basePath + "pwa-192x192.png", Sizes: "192x192", Type: "image/png"},

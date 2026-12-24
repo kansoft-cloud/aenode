@@ -86,6 +86,22 @@ function isEditableTarget(target: EventTarget | null) {
   return false
 }
 
+function isIOSStandalonePWA(): boolean {
+  if (typeof window === "undefined") {
+    return false
+  }
+
+  const nav = window.navigator as Navigator & { standalone?: boolean }
+  const isStandalone =
+    nav.standalone === true ||
+    window.matchMedia?.("(display-mode: standalone)").matches === true
+  const isIOS =
+    /iPad|iPhone|iPod/.test(nav.userAgent) ||
+    (nav.platform === "MacIntel" && nav.maxTouchPoints > 1)
+
+  return isStandalone && isIOS
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "light",
@@ -106,8 +122,12 @@ export function ThemeProvider({
     (nextTheme: Theme) => {
       safeSetStorage(storageKey, nextTheme)
       setThemeState(nextTheme)
+
+      if (nextTheme !== theme && isIOSStandalonePWA()) {
+        window.location.reload()
+      }
     },
-    [storageKey]
+    [storageKey, theme]
   )
 
   const applyTheme = React.useCallback(

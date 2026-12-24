@@ -60,6 +60,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { FormFieldLabel } from "@/shared/components/form-field"
+import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
 import {
   formatActionSummary,
   formatConditionSummary,
@@ -104,18 +105,22 @@ import {
 import { WorkflowConditionList } from "./workflow-condition-list"
 import { AddActionButton, WorkflowTimeline } from "./workflow-timeline"
 
-const STEP_BADGE_STYLES: Record<string, string> = {
-  running: "bg-primary/15 text-foreground border-primary/40",
-  success: "bg-primary/15 text-foreground border-primary/40",
-  failed: "bg-destructive/15 text-destructive border-destructive/30",
-  stopped: "bg-secondary text-secondary-foreground border-border",
+function getWorkflowStepStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "running":
+    case "success":
+      return "success"
+    case "stopped":
+      return "warning"
+    case "failed":
+      return "danger"
+    default:
+      return "neutral"
+  }
 }
 
 function getStepIconToneClass(type: FlowStepType | ""): string {
   if (type === "if") return "bg-(--chart-auto)/12 text-(--chart-auto)"
-  if (type === "delay" || type === "wait_for_condition") {
-    return "bg-(--status-warning)/15 text-(--status-warning)"
-  }
   return "bg-primary/12 text-primary"
 }
 
@@ -1031,19 +1036,19 @@ export function WorkflowStepNode({
   )
 
   const stepStatusBadge = stepStatus ? (
-    <Badge
-      variant="outline"
-      className={cn("font-medium", STEP_BADGE_STYLES[stepStatus])}
-    >
-      <span>
-        {t.automations.scenes.stepStatus[
+    <StatusBadge
+      tone={getWorkflowStepStatusTone(stepStatus)}
+      pulse={stepStatus === "running"}
+      label={`${
+        t.automations.scenes.stepStatus[
           stepStatus as keyof typeof t.automations.scenes.stepStatus
-        ] ?? stepStatus}
-      </span>
-      {isStepRunning && typeof remainingSec === "number" && remainingSec > 0 && (
-        <span className="tabular-nums">· {formatCountdownSec(remainingSec)}</span>
-      )}
-    </Badge>
+        ] ?? stepStatus
+      }${
+        isStepRunning && typeof remainingSec === "number" && remainingSec > 0
+          ? ` · ${formatCountdownSec(remainingSec)}`
+          : ""
+      }`}
+    />
   ) : null
 
   const stepErrorBanner = stepError && (

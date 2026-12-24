@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import { hasPermission } from "@/shared/lib/permissions"
@@ -214,8 +213,7 @@ export function ControlTab() {
   }, [canOperate, t.errors.insufficient_permission, t.system.controllers.io.pressSuccess])
 
   return (
-    <TooltipProvider delayDuration={150}>
-      <div className="@container flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <InputGroup className="min-w-0 flex-1 sm:max-w-xs">
             <InputGroupAddon align="inline-start">
@@ -321,7 +319,7 @@ export function ControlTab() {
         </div>
 
         {loading ? (
-          <CardGridSkeleton minWidth={240} count={8} />
+          <CardGridSkeleton minWidth={180} count={8} compact />
         ) : devices.length === 0 ? (
           <EmptyState
             icon={SlidersHorizontal}
@@ -330,7 +328,7 @@ export function ControlTab() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] sm:gap-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] sm:gap-3">
               {devices.map((dev: OperationDeviceItem) => {
                 const pointIds = Array.from(
                   new Set(
@@ -394,6 +392,5 @@ export function ControlTab() {
           }}
         />
       </div>
-    </TooltipProvider>
   )
 }

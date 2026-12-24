@@ -4,12 +4,32 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"sync"
 	"time"
 
 	"github.com/kansoft-cloud/aenode/internal/modules/activitylog"
 )
 
+type sceneTriggerOptions struct {
+	startPaused         bool
+	initialRemainingSec *int
+	preservedStartedAt  *string
+	onRegistered        func()
+}
+
 func (r *SceneRunner) TriggerScene(ctx context.Context, scene *Scene, startStep int, execCtx ExecutionContext) error {
+	return r.triggerSceneWithOptions(ctx, scene, startStep, execCtx, sceneTriggerOptions{})
+}
+
+func (r *SceneRunner) triggerSceneWithOptions(ctx context.Context, scene *Scene, startStep int, execCtx ExecutionContext, opts sceneTriggerOptions) error {
+	var regOnce sync.Once
+	notifyRegistered := func() {
+		if opts.onRegistered != nil {
+			regOnce.Do(opts.onRegistered)
+		}
+	}
+	defer notifyRegistered()
+
 	startTime := time.Now()
 	if scene == nil {
 		return ErrSceneNotFound
@@ -23,15 +43,33 @@ func (r *SceneRunner) TriggerScene(ctx context.Context, scene *Scene, startStep 
 	totalSteps := len(scene.Actions)
 	steps := make([]SceneStepState, totalSteps)
 	for idx := range steps {
+		status := SceneStepPending
+		if idx < startStep {
+			status = SceneStepSuccess
+		}
 		steps[idx] = SceneStepState{
 			Step:   idx,
-			Status: SceneStepPending,
+			Status: status,
 		}
 	}
+	if opts.startPaused && startStep >= 0 && startStep < totalSteps {
+		steps[startStep].Status = SceneStepPaused
+	}
+
 	now := time.Now().UTC().Format(time.RFC3339)
+	if opts.preservedStartedAt != nil && *opts.preservedStartedAt != "" {
+		now = *opts.preservedStartedAt
+		if parsed, err := time.Parse(time.RFC3339, now); err == nil {
+			startTime = parsed
+		}
+	}
 
 	var startRemSec *int
-	if startStep < totalSteps && (scene.Actions[startStep].Type == ActionTypeDelay || scene.Actions[startStep].Type == ActionTypeWaitForCondition) && scene.Actions[startStep].DurationSec >= 1 {
+	if opts.initialRemainingSec != nil && *opts.initialRemainingSec > 0 {
+		rem := *opts.initialRemainingSec
+		startRemSec = &rem
+		ctrl.SetStep(startStep, totalSteps, rem)
+	} else if startStep < totalSteps && (scene.Actions[startStep].Type == ActionTypeDelay || scene.Actions[startStep].Type == ActionTypeWaitForCondition) && scene.Actions[startStep].DurationSec >= 1 {
 		rem := int(math.Ceil(scene.Actions[startStep].DurationSec))
 		startRemSec = &rem
 		ctrl.SetStep(startStep, totalSteps, rem)
@@ -39,8 +77,14 @@ func (r *SceneRunner) TriggerScene(ctx context.Context, scene *Scene, startStep 
 		ctrl.SetStep(startStep, totalSteps)
 	}
 
+	initialStatus := "running"
+	if opts.startPaused {
+		ctrl.Pause()
+		initialStatus = "paused"
+	}
+
 	runState := &SceneRunState{
-		Status:       "running",
+		Status:       initialStatus,
 		CurrentStep:  startStep,
 		TotalSteps:   totalSteps,
 		RemainingSec: startRemSec,
@@ -95,6 +139,7 @@ func (r *SceneRunner) TriggerScene(ctx context.Context, scene *Scene, startStep 
 		runState: runState,
 	}
 	r.mu.Unlock()
+	notifyRegistered()
 
 	defer func() {
 		r.mu.Lock()
@@ -103,32 +148,72 @@ func (r *SceneRunner) TriggerScene(ctx context.Context, scene *Scene, startStep 
 		cancel()
 	}()
 
-	_ = r.repo.SetRunningState(context.Background(), scene.ID, true, startStep, &now)
+	if opts.startPaused {
+		r.emitEvent("scene.status", SceneStatusEvent{
+			SceneID:      scene.ID,
+			SceneName:    scene.Name,
+			Status:       "paused",
+			CurrentStep:  startStep,
+			TotalSteps:   totalSteps,
+			RemainingSec: startRemSec,
+			Steps:        snapshotSteps(),
+			StartedAt:    now,
+			Timestamp:    time.Now().UTC().Format(time.RFC3339),
+		})
+	} else {
+		_ = r.repo.SetRunningState(context.Background(), scene.ID, true, startStep, &now)
 
-	r.emitEvent("scene.status", SceneStatusEvent{
-		SceneID:      scene.ID,
-		SceneName:    scene.Name,
-		Status:       "started",
-		CurrentStep:  startStep,
-		TotalSteps:   totalSteps,
-		RemainingSec: startRemSec,
-		Steps:        snapshotSteps(),
-		StartedAt:    now,
-		Timestamp:    now,
-	})
+		r.emitEvent("scene.status", SceneStatusEvent{
+			SceneID:      scene.ID,
+			SceneName:    scene.Name,
+			Status:       "started",
+			CurrentStep:  startStep,
+			TotalSteps:   totalSteps,
+			RemainingSec: startRemSec,
+			Steps:        snapshotSteps(),
+			StartedAt:    now,
+			Timestamp:    now,
+		})
+	}
 
 	var runErr error
 	var stepErrors []SceneStepError
 	stepStatuses := make([]string, totalSteps)
 	for idx := range stepStatuses {
-		stepStatuses[idx] = activitylog.StatusSkipped
+		if idx < startStep {
+			stepStatuses[idx] = activitylog.StatusSuccess
+		} else {
+			stepStatuses[idx] = activitylog.StatusSkipped
+		}
 	}
 	stepErrCodes := make([]string, totalSteps)
 	stepErrMsgs := make([]string, totalSteps)
 	stepDurations := make([]int64, totalSteps)
 	lastStep := startStep
 
-	if r.startupGate != nil && r.startupGate.IsActive() {
+	if opts.startPaused {
+		if err := ctrl.WaitIfPaused(runCtx); err != nil {
+			runErr = err
+		} else {
+			r.mu.Lock()
+			skippedInitial := false
+			if sc, ok := r.active[scene.ID]; ok {
+				skippedInitial = sc.stepSkipped
+				sc.stepSkipped = false
+			}
+			r.mu.Unlock()
+			if skippedInitial && startStep < totalSteps {
+				stepStatuses[startStep] = activitylog.StatusSuccess
+				r.mu.Lock()
+				steps[startStep].Status = SceneStepSuccess
+				r.mu.Unlock()
+				startStep++
+				opts.initialRemainingSec = nil
+			}
+		}
+	}
+
+	if runErr == nil && r.startupGate != nil && r.startupGate.IsActive() {
 		ctrls := r.startupGate.CollectSceneControllers(runCtx, scene)
 		if missing := r.startupGate.MissingControllers(ctrls); len(missing) > 0 {
 			r.mu.Lock()
@@ -180,7 +265,14 @@ func (r *SceneRunner) TriggerScene(ctx context.Context, scene *Scene, startStep 
 		lastStep = i
 		act := scene.Actions[i]
 		var initialRemSec *int
-		if (act.Type == ActionTypeDelay || act.Type == ActionTypeWaitForCondition) && act.DurationSec >= 1 {
+		var stepRemOverride time.Duration
+		if i == startStep && opts.initialRemainingSec != nil && *opts.initialRemainingSec > 0 {
+			rem := *opts.initialRemainingSec
+			initialRemSec = &rem
+			stepRemOverride = time.Duration(rem) * time.Second
+			ctrl.SetStep(i, totalSteps, rem)
+			opts.initialRemainingSec = nil
+		} else if (act.Type == ActionTypeDelay || act.Type == ActionTypeWaitForCondition) && act.DurationSec >= 1 {
 			rem := int(math.Ceil(act.DurationSec))
 			initialRemSec = &rem
 			ctrl.SetStep(i, totalSteps, rem)
@@ -243,6 +335,9 @@ func (r *SceneRunner) TriggerScene(ctx context.Context, scene *Scene, startStep 
 		}
 
 		stepCtx, stepCancel := context.WithCancel(runCtx)
+		if stepRemOverride > 0 {
+			stepCtx = withStepRemainingOverride(stepCtx, stepRemOverride)
+		}
 		r.mu.Lock()
 		if sc, ok := r.active[scene.ID]; ok {
 			sc.stepCancel = stepCancel

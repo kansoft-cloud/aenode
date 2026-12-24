@@ -282,6 +282,29 @@ func (h *SceneHandler) SkipSceneStep(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, map[string]bool{"skipped": true})
 }
 
+func (h *SceneHandler) ResetScene(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if id == "" {
+		response.Error(w, http.StatusBadRequest, "scene_id_required", "scene id is required")
+		return
+	}
+
+	if err := h.service.Reset(r.Context(), id); err != nil {
+		if errors.Is(err, ErrSceneNotFound) {
+			response.Error(w, http.StatusNotFound, "scene_not_found", "scene not found")
+			return
+		}
+		if errors.Is(err, ErrSceneAlreadyRunning) {
+			response.Error(w, http.StatusConflict, "scene_already_running", "scene is already running")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "reset_failed", err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, map[string]bool{"reset": true})
+}
+
 func handleSceneValidationError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrSceneNameRequired):

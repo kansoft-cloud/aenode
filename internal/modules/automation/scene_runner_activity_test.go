@@ -158,6 +158,17 @@ func TestSceneService_FallbackHydrationFromActivityLog(t *testing.T) {
 	if got.LastRun.Steps[0].Status != SceneStepSuccess || got.LastRun.Steps[1].Status != SceneStepFailed || got.LastRun.Steps[1].ErrorCode != "device_disabled" {
 		t.Fatalf("unexpected hydrated steps: %+v", got.LastRun.Steps)
 	}
+
+	if err := svc.Reset(context.Background(), sceneID); err != nil {
+		t.Fatalf("Reset failed: %v", err)
+	}
+	afterReset, err := svc.GetByID(context.Background(), sceneID)
+	if err != nil {
+		t.Fatalf("GetByID after Reset failed: %v", err)
+	}
+	if afterReset.LastRun != nil {
+		t.Fatalf("expected nil LastRun after Reset, got %+v", afterReset.LastRun)
+	}
 }
 
 func TestSceneRunner_SkipStep(t *testing.T) {

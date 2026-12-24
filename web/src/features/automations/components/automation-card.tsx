@@ -16,7 +16,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -276,8 +275,8 @@ export function AutomationCard({
       )}
 
       {!reorderMode && (onTrigger || onStop || onDelete) && (
-        <CardFooter
-          className="justify-between border-border/60 bg-transparent py-2"
+        <CardContent
+          className="flex items-center justify-between gap-2"
           onClick={stopProp}
         >
           {isRunning && onStop ? (
@@ -316,7 +315,7 @@ export function AutomationCard({
               <Trash2 />
             </Button>
           )}
-        </CardFooter>
+        </CardContent>
       )}
     </Card>
   )

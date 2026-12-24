@@ -205,6 +205,10 @@ export function skipSceneStep(id: string) {
   return apiAction(`/api/v1/automation/scenes/${id}/skip-step`, { method: "POST" })
 }
 
+export function resetScene(id: string) {
+  return apiAction(`/api/v1/automation/scenes/${id}/reset`, { method: "POST" })
+}
+
 export interface AutomationLogFilter {
   status?: string
   search?: string

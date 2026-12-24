@@ -73,7 +73,7 @@ function SortableSceneCard({ scene }: { scene: SceneItem }) {
   )
 }
 
-export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean }) {
+export function ScenesTab() {
   const { t, tError } = useI18n()
   const { user } = useAuth()
   const perms = user?.role?.permissions
@@ -84,6 +84,7 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
   const [search, setSearch] = React.useState("")
   const [deleteTarget, setDeleteTarget] = React.useState<SceneItem | null>(null)
   const [triggerTarget, setTriggerTarget] = React.useState<SceneItem | null>(null)
+  const [stopTarget, setStopTarget] = React.useState<SceneItem | null>(null)
   const [skipTarget, setSkipTarget] = React.useState<SceneItem | null>(null)
   const [isReordering, setIsReordering] = React.useState(false)
   const [loadingReorder, setLoadingReorder] = React.useState(false)
@@ -265,7 +266,7 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
               </Button>
             )}
 
-            {showAddButton && canManage && (
+            {canManage && (
               <Button
                 type="button"
                 onClick={() =>
@@ -351,7 +352,7 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
                 onPause={canOperate ? (item) => void runAction(item.id, () => pauseScene(item.id)) : undefined}
                 onResume={canOperate ? (item) => void runAction(item.id, () => resumeScene(item.id)) : undefined}
                 onSkipStep={canOperate ? setSkipTarget : undefined}
-                onStop={canOperate ? (item) => void runAction(item.id, () => stopScene(item.id)) : undefined}
+                onStop={canOperate ? setStopTarget : undefined}
                 onDelete={canManage ? setDeleteTarget : undefined}
               />
             ))}
@@ -405,6 +406,24 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
             : ""
         }
         confirmLabel={t.automations.scenes.nextStep}
+      />
+
+      <ConfirmSheet
+        open={stopTarget !== null}
+        onClose={() => setStopTarget(null)}
+        onConfirm={() => {
+          if (!stopTarget) return
+          const id = stopTarget.id
+          setStopTarget(null)
+          void runAction(id, () => stopScene(id))
+        }}
+        title={t.automations.scenes.stopConfirmTitle}
+        description={
+          stopTarget
+            ? t.automations.scenes.stopConfirmDesc.replace("{{name}}", stopTarget.name)
+            : ""
+        }
+        confirmLabel={t.automations.scenes.stop}
       />
 
       <ConfirmSheet

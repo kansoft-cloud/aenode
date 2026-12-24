@@ -29,7 +29,7 @@
   background: conic-gradient(
     from 0deg,
     transparent 0deg 220deg,
-    var(--primary) 300deg 360deg
+    currentColor 300deg 360deg
   );
   animation: step-border-spin 1.15s linear infinite;
 }
@@ -39,7 +39,7 @@
   position: absolute;
   inset: 2px;
   border-radius: calc(var(--radius) - 2px);
-  background: color-mix(in oklab, var(--primary) 18%, var(--background));
+  background: color-mix(in oklab, currentColor 18%, var(--background));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -48,36 +48,63 @@
   }
 }
 
-.device-icon-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  overflow: hidden;
-  pointer-events: none;
+@keyframes alarm-pulse-danger {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--color-red-500, var(--status-danger)) 70%, transparent),
+      0 0 0 2px color-mix(in oklab, var(--color-red-500, var(--status-danger)) 35%, transparent);
+  }
+  70% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--color-red-500, var(--status-danger)) 70%, transparent),
+      0 0 0 10px transparent;
+  }
 }
 
-.device-icon-ring::before {
-  content: "";
-  position: absolute;
-  inset: -45%;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg 220deg,
-    var(--primary) 300deg 360deg
-  );
-  animation: step-border-spin 2s linear infinite;
+@keyframes alarm-pulse-warning {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--color-amber-500, var(--status-warning)) 70%, transparent),
+      0 0 0 2px color-mix(in oklab, var(--color-amber-500, var(--status-warning)) 35%, transparent);
+  }
+  70% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--color-amber-500, var(--status-warning)) 70%, transparent),
+      0 0 0 10px transparent;
+  }
 }
 
-.device-icon-ring::after {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  border-radius: calc(var(--radius-lg) - 2px);
-  background: color-mix(in oklab, var(--primary) 15%, var(--card));
+.alarm-pulse-danger {
+  animation: alarm-pulse-danger 1.8s ease-out infinite;
+}
+
+.alarm-pulse-warning {
+  animation: alarm-pulse-warning 1.8s ease-out infinite;
+}
+
+@keyframes sensor-pulse {
+  0% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--sensor) 60%, transparent),
+      0 0 0 2px color-mix(in oklab, var(--sensor) 40%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--sensor) 60%, transparent),
+      0 0 0 10px transparent;
+  }
+}
+
+.sensor-pulse {
+  animation: sensor-pulse 0.9s ease-out 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .device-icon-ring::before {
+  .alarm-pulse-danger,
+  .alarm-pulse-warning,
+  .sensor-pulse {
     animation: none;
   }
 }

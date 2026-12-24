@@ -313,3 +313,261 @@ func TestSceneRunner_StepErrorStop(t *testing.T) {
 		t.Fatalf("expected exactly 1 action executed (step 2 should not run), got %d", len(executed))
 	}
 }
+
+func TestSceneRunner_PausePersistsAndClearsOnResume(t *testing.T) {
+	db := setupTestDB(t)
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+
+	sceneRepo := NewSceneRepository(db)
+	bus := eventbus.New()
+	actions := NewActionRegistry()
+	actions.Register(&mockActionHandler{})
+	actions.Register(NewDelayActionHandler())
+
+	runner := NewSceneRunner(sceneRepo, actions, bus, 5)
+	now := time.Now().UTC().Format(time.RFC3339)
+	scene := &Scene{
+		ID:   "scene-pause-persist",
+		Name: "Pause Persist",
+		Actions: []Action{
+			{Type: ActionTypeDelay, DurationSec: 10},
+		},
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := sceneRepo.Create(context.Background(), scene); err != nil {
+		t.Fatalf("create scene: %v", err)
+	}
+
+	go func() {
+		_ = runner.TriggerScene(context.Background(), scene, 0, ExecutionContext{AutomationID: "test"})
+	}()
+	time.Sleep(50 * time.Millisecond)
+
+	if err := runner.PauseScene(context.Background(), scene.ID); err != nil {
+		t.Fatalf("PauseScene: %v", err)
+	}
+	persisted, err := sceneRepo.GetByID(context.Background(), scene.ID)
+	if err != nil || !persisted.IsRunning || !persisted.IsPaused || persisted.RemainingSec == nil || *persisted.RemainingSec <= 0 {
+		t.Fatalf("expected paused state persisted in DB, got %+v (err=%v)", persisted, err)
+	}
+
+	if err := runner.ResumeScene(context.Background(), scene.ID); err != nil {
+		t.Fatalf("ResumeScene: %v", err)
+	}
+	resumed, err := sceneRepo.GetByID(context.Background(), scene.ID)
+	if err != nil || resumed.IsPaused {
+		t.Fatalf("expected paused state cleared in DB after Resume, got %+v (err=%v)", resumed, err)
+	}
+
+	_ = runner.StopScene(context.Background(), scene.ID)
+}
+
+func TestSceneRunner_ResumeRunningScenes_RestoresPausedRegardlessOfResumeOnReboot(t *testing.T) {
+	db := setupTestDB(t)
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+
+	sceneRepo := NewSceneRepository(db)
+	bus := eventbus.New()
+	actions := NewActionRegistry()
+	mockHandler := &mockActionHandler{}
+	actions.Register(mockHandler)
+	actions.Register(NewDelayActionHandler())
+
+	runner := NewSceneRunner(sceneRepo, actions, bus, 5)
+	now := time.Now().UTC().Format(time.RFC3339)
+	scene := &Scene{
+		ID:             "scene-reboot-paused",
+		Name:           "Reboot Paused",
+		ResumeOnReboot: false,
+		ResumeDelaySec: 60,
+		Actions: []Action{
+			{Type: ActionTypeIOWrite, TargetID: "valve_1", Value: true},
+			{Type: ActionTypeDelay, DurationSec: 10},
+			{Type: ActionTypeIOWrite, TargetID: "valve_2", Value: true},
+		},
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := sceneRepo.Create(context.Background(), scene); err != nil {
+		t.Fatalf("create scene: %v", err)
+	}
+
+	rem := 1
+	pausedAt := now
+	if err := sceneRepo.SetRunningState(context.Background(), scene.ID, true, 1, &now); err != nil {
+		t.Fatalf("SetRunningState: %v", err)
+	}
+	if err := sceneRepo.SetRuntimeState(context.Background(), scene.ID, SceneRuntimeState{
+		IsPaused:     true,
+		RemainingSec: &rem,
+		PausedAt:     &pausedAt,
+	}); err != nil {
+		t.Fatalf("SetRuntimeState: %v", err)
+	}
+
+	if err := runner.ResumeRunningScenes(context.Background()); err != nil {
+		t.Fatalf("ResumeRunningScenes: %v", err)
+	}
+
+	if !runner.IsRunning(scene.ID) || !runner.IsPaused(scene.ID) {
+		t.Fatalf("expected scene to be immediately restored as running & paused")
+	}
+	rs := runner.GetRunState(scene.ID)
+	if rs == nil || rs.Status != "paused" || len(rs.Steps) != 3 ||
+		rs.Steps[0].Status != SceneStepSuccess || rs.Steps[1].Status != SceneStepPaused || rs.Steps[2].Status != SceneStepPending {
+		t.Fatalf("unexpected restored run state: %+v", rs)
+	}
+	if rs.RemainingSec == nil || *rs.RemainingSec != 1 {
+		t.Fatalf("expected remaining_sec=1, got %v", rs.RemainingSec)
+	}
+	if len(mockHandler.getExecuted()) != 0 {
+		t.Fatalf("expected no actions executed while paused, got %v", mockHandler.getExecuted())
+	}
+
+	if err := runner.ResumeScene(context.Background(), scene.ID); err != nil {
+		t.Fatalf("ResumeScene: %v", err)
+	}
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if !runner.IsRunning(scene.ID) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if runner.IsRunning(scene.ID) {
+		t.Fatalf("expected resumed scene to complete within 3s using 1s remaining override")
+	}
+	executed := mockHandler.getExecuted()
+	if len(executed) != 1 || executed[0].TargetID != "valve_2" {
+		t.Fatalf("expected only valve_2 executed after resume, got %v", executed)
+	}
+}
+
+func TestSceneRunner_ResumeRunningScenes_PausedThenStop(t *testing.T) {
+	db := setupTestDB(t)
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+
+	sceneRepo := NewSceneRepository(db)
+	actions := NewActionRegistry()
+	actions.Register(NewDelayActionHandler())
+
+	runner := NewSceneRunner(sceneRepo, actions, eventbus.New(), 5)
+	now := time.Now().UTC().Format(time.RFC3339)
+	scene := &Scene{
+		ID:      "scene-paused-stop",
+		Name:    "Paused Stop",
+		Actions: []Action{{Type: ActionTypeDelay, DurationSec: 10}},
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	_ = sceneRepo.Create(context.Background(), scene)
+	_ = sceneRepo.SetRunningState(context.Background(), scene.ID, true, 0, &now)
+	_ = sceneRepo.SetRuntimeState(context.Background(), scene.ID, SceneRuntimeState{IsPaused: true})
+
+	if err := runner.ResumeRunningScenes(context.Background()); err != nil {
+		t.Fatalf("ResumeRunningScenes: %v", err)
+	}
+	if err := runner.StopScene(context.Background(), scene.ID); err != nil {
+		t.Fatalf("StopScene: %v", err)
+	}
+
+	deadline := time.Now().Add(1 * time.Second)
+	for time.Now().Before(deadline) && runner.IsRunning(scene.ID) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if runner.IsRunning(scene.ID) {
+		t.Fatalf("expected scene to stop")
+	}
+	running, err := sceneRepo.ListRunningScenes(context.Background())
+	if err != nil || len(running) != 0 {
+		t.Fatalf("expected 0 running scenes after stop, got %d (err=%v)", len(running), err)
+	}
+	dbSc, err := sceneRepo.GetByID(context.Background(), scene.ID)
+	if err != nil || dbSc.IsRunning || dbSc.IsPaused {
+		t.Fatalf("expected DB scene cleared after stop, got %+v", dbSc)
+	}
+}
+
+func TestSceneRunner_ResumeRunningScenes_PausedThenSkipStep(t *testing.T) {
+	db := setupTestDB(t)
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+
+	sceneRepo := NewSceneRepository(db)
+	actions := NewActionRegistry()
+	mockHandler := &mockActionHandler{}
+	actions.Register(mockHandler)
+	actions.Register(NewDelayActionHandler())
+
+	runner := NewSceneRunner(sceneRepo, actions, eventbus.New(), 5)
+	now := time.Now().UTC().Format(time.RFC3339)
+	scene := &Scene{
+		ID:   "scene-paused-skip",
+		Name: "Paused Skip",
+		Actions: []Action{
+			{Type: ActionTypeIOWrite, TargetID: "valve_1", Value: true},
+			{Type: ActionTypeDelay, DurationSec: 10},
+			{Type: ActionTypeIOWrite, TargetID: "valve_2", Value: true},
+		},
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	_ = sceneRepo.Create(context.Background(), scene)
+	_ = sceneRepo.SetRunningState(context.Background(), scene.ID, true, 1, &now)
+	_ = sceneRepo.SetRuntimeState(context.Background(), scene.ID, SceneRuntimeState{IsPaused: true})
+
+	if err := runner.ResumeRunningScenes(context.Background()); err != nil {
+		t.Fatalf("ResumeRunningScenes: %v", err)
+	}
+	if err := runner.SkipStep(context.Background(), scene.ID); err != nil {
+		t.Fatalf("SkipStep: %v", err)
+	}
+
+	deadline := time.Now().Add(1 * time.Second)
+	for time.Now().Before(deadline) && runner.IsRunning(scene.ID) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if runner.IsRunning(scene.ID) {
+		t.Fatalf("expected scene to complete promptly after SkipStep")
+	}
+	executed := mockHandler.getExecuted()
+	if len(executed) != 1 || executed[0].TargetID != "valve_2" {
+		t.Fatalf("expected valve_2 executed after skipping step 1, got %v", executed)
+	}
+}
+
+func TestSceneRunner_ResumeRunningScenes_OutOfBoundsStepResets(t *testing.T) {
+	db := setupTestDB(t)
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+
+	sceneRepo := NewSceneRepository(db)
+	runner := NewSceneRunner(sceneRepo, NewActionRegistry(), eventbus.New(), 5)
+	now := time.Now().UTC().Format(time.RFC3339)
+	scene := &Scene{
+		ID:        "scene-oob",
+		Name:      "Out of Bounds",
+		Actions:   []Action{{Type: ActionTypeDelay, DurationSec: 1}},
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	_ = sceneRepo.Create(context.Background(), scene)
+	_ = sceneRepo.SetRunningState(context.Background(), scene.ID, true, 99, &now)
+	_ = sceneRepo.SetRuntimeState(context.Background(), scene.ID, SceneRuntimeState{IsPaused: true})
+
+	if err := runner.ResumeRunningScenes(context.Background()); err != nil {
+		t.Fatalf("ResumeRunningScenes: %v", err)
+	}
+	if runner.IsRunning(scene.ID) {
+		t.Fatalf("expected out-of-bounds scene not to run")
+	}
+	dbSc, err := sceneRepo.GetByID(context.Background(), scene.ID)
+	if err != nil || dbSc.IsRunning || dbSc.IsPaused {
+		t.Fatalf("expected out-of-bounds scene reset in DB, got %+v", dbSc)
+	}
+}

@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Separator } from "@/components/ui/separator"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import type { AsyncComboboxOption } from "@/shared/components/async-combobox"
@@ -290,28 +289,25 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                   </div>
                 </CardHeader>
 
-                <CardContent className="flex flex-col gap-2.5">
-                  <Separator />
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge variant="outline" className="max-w-full truncate font-normal">
-                      {u.role?.name ?? "-"}
-                    </Badge>
-                    {!u.is_system && canManageUsers && (
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="destructive"
-                        aria-label={t.common.delete}
-                        className="shrink-0"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setDeleteUserTarget(u)
-                        }}
-                      >
-                        <Trash2 />
-                      </Button>
-                    )}
-                  </div>
+                <CardContent className="flex items-center justify-between gap-2">
+                  <Badge variant="outline" className="max-w-full truncate font-normal">
+                    {u.role?.name ?? "-"}
+                  </Badge>
+                  {!u.is_system && canManageUsers && (
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="destructive"
+                      aria-label={t.common.delete}
+                      className="shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDeleteUserTarget(u)
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             )
@@ -377,30 +373,27 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="flex flex-col gap-2.5">
-                <Separator />
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="outline" className="font-normal tabular-nums">
-                    {isFullAccess(r.permissions)
-                      ? t.settings.roles.fullAccess
-                      : `${Object.keys(r.permissions ?? {}).length} ${t.settings.roles.permissions.toLowerCase()}`}
-                  </Badge>
-                  {!r.is_system && canManageUsers && (
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="destructive"
-                      aria-label={t.common.delete}
-                      className="shrink-0"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setDeleteRoleTarget(r)
-                      }}
-                    >
-                      <Trash2 />
-                    </Button>
-                  )}
-                </div>
+              <CardContent className="flex items-center justify-between gap-2">
+                <Badge variant="outline" className="font-normal tabular-nums">
+                  {isFullAccess(r.permissions)
+                    ? t.settings.roles.fullAccess
+                    : `${Object.keys(r.permissions ?? {}).length} ${t.settings.roles.permissions.toLowerCase()}`}
+                </Badge>
+                {!r.is_system && canManageUsers && (
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="destructive"
+                    aria-label={t.common.delete}
+                    className="shrink-0"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setDeleteRoleTarget(r)
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}

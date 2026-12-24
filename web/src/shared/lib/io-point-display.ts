@@ -1,3 +1,123 @@
+export const IO_STATUS_COLORS = [
+  "green",
+  "cyan",
+  "blue",
+  "purple",
+  "yellow",
+  "orange",
+  "red",
+  "pink",
+  "gray",
+] as const
+
+export type IOStatusColor = (typeof IO_STATUS_COLORS)[number]
+
+export interface IOStatusColorStyle {
+  dot: string
+  text: string
+  iconBg: string
+  ring: string
+}
+
+export const IO_STATUS_COLOR_STYLES: Record<string, IOStatusColorStyle> = {
+  green: {
+    dot: "bg-emerald-500",
+    text: "text-emerald-600 dark:text-emerald-400",
+    iconBg: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+    ring: "ring-2 ring-emerald-500/60",
+  },
+  cyan: {
+    dot: "bg-cyan-500",
+    text: "text-cyan-600 dark:text-cyan-400",
+    iconBg: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
+    ring: "ring-2 ring-cyan-500/60",
+  },
+  blue: {
+    dot: "bg-blue-500",
+    text: "text-blue-600 dark:text-blue-400",
+    iconBg: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+    ring: "ring-2 ring-blue-500/60",
+  },
+  purple: {
+    dot: "bg-purple-500",
+    text: "text-purple-600 dark:text-purple-400",
+    iconBg: "bg-purple-500/15 text-purple-600 dark:text-purple-400",
+    ring: "ring-2 ring-purple-500/60",
+  },
+  yellow: {
+    dot: "bg-amber-500",
+    text: "text-amber-600 dark:text-amber-400",
+    iconBg: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    ring: "ring-2 ring-amber-500/60",
+  },
+  amber: {
+    dot: "bg-amber-500",
+    text: "text-amber-600 dark:text-amber-400",
+    iconBg: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    ring: "ring-2 ring-amber-500/60",
+  },
+  orange: {
+    dot: "bg-orange-500",
+    text: "text-orange-600 dark:text-orange-400",
+    iconBg: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
+    ring: "ring-2 ring-orange-500/60",
+  },
+  red: {
+    dot: "bg-red-500",
+    text: "text-red-600 dark:text-red-400",
+    iconBg: "bg-red-500/15 text-red-600 dark:text-red-400",
+    ring: "ring-2 ring-red-500/60",
+  },
+  pink: {
+    dot: "bg-pink-500",
+    text: "text-pink-600 dark:text-pink-400",
+    iconBg: "bg-pink-500/15 text-pink-600 dark:text-pink-400",
+    ring: "ring-2 ring-pink-500/60",
+  },
+  gray: {
+    dot: "bg-muted-foreground",
+    text: "text-muted-foreground",
+    iconBg: "bg-muted text-muted-foreground",
+    ring: "",
+  },
+}
+
+export function getIOStatusColorStyle(color?: string): IOStatusColorStyle {
+  return IO_STATUS_COLOR_STYLES[color ?? "gray"] ?? IO_STATUS_COLOR_STYLES.gray
+}
+
+export interface IOAlarmSeverityStyle {
+  dot: string
+  text: string
+  iconBg: string
+  cardClass: string
+}
+
+const IO_ALARM_SEVERITY_STYLES: Record<string, IOAlarmSeverityStyle> = {
+  info: {
+    dot: "bg-blue-500",
+    text: "text-blue-600 dark:text-blue-400",
+    iconBg: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+    cardClass: "",
+  },
+  warning: {
+    dot: "bg-amber-500",
+    text: "text-amber-600 dark:text-amber-400",
+    iconBg: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    cardClass: "ring-2 ring-amber-500/70 bg-amber-500/5 alarm-pulse-warning",
+  },
+  critical: {
+    dot: "bg-red-500",
+    text: "text-red-600 dark:text-red-400",
+    iconBg: "bg-red-500/15 text-red-600 dark:text-red-400",
+    cardClass: "ring-2 ring-red-500/70 bg-red-500/5 alarm-pulse-danger",
+  },
+}
+
+export function getIOAlarmSeverityStyle(severity?: string): IOAlarmSeverityStyle {
+  return IO_ALARM_SEVERITY_STYLES[severity ?? "critical"] ?? IO_ALARM_SEVERITY_STYLES.critical
+}
+
 export type IODataType = "boolean" | "integer" | "float" | "string"
 
 export interface IOValueLabels {

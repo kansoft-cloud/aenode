@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeft, Play, Square, Trash2 } from "lucide-react"
+import { ArrowLeft, Trash2 } from "lucide-react"
 import { useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
@@ -35,6 +34,7 @@ import {
   triggerAutomation,
   updateAutomation,
 } from "./automations-api"
+import { AutomationRunCard } from "./components/automation-run-card"
 import { WorkflowTimeline } from "./components/workflow-timeline"
 import { WorkflowTriggerSection } from "./components/workflow-trigger-section"
 import { useAutomationLiveStates } from "./hooks/use-automation-live-states"
@@ -74,6 +74,8 @@ export function AutomationUpsertPage() {
   const [saving, setSaving] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [triggerOpen, setTriggerOpen] = React.useState(false)
+  const [stopOpen, setStopOpen] = React.useState(false)
+  const [saveAndRunOpen, setSaveAndRunOpen] = React.useState(false)
   const [ioPoints, setIoPoints] = React.useState<SimpleIOPoint[]>([])
   const [conditionDevices, setConditionDevices] = React.useState<AutomationDeviceOption[]>([])
   const [actionDevices, setActionDevices] = React.useState<AutomationDeviceOption[]>([])
@@ -88,7 +90,6 @@ export function AutomationUpsertPage() {
   const [serverTime, setServerTime] = React.useState<ServerTimeInfo | null>(null)
   const [initialSnapshot, setInitialSnapshot] = React.useState<string | null>(null)
   const [initialLiveState, setInitialLiveState] = React.useState<AutomationLiveState | null>(null)
-  const [activeTab, setActiveTab] = React.useState<"info" | "flow">("info")
   const [validationFocus, setValidationFocus] = React.useState<ValidationFocus | null>(null)
   const [highlightedTargetKey, setHighlightedTargetKey] = React.useState<string | null>(null)
 
@@ -233,7 +234,6 @@ export function AutomationUpsertPage() {
   const resolvedLive =
     isEdit && automationId ? getAutomationLive(automationId, initialLiveState) : null
   const showLive = isEdit && !isDirty && isEnabled
-  const isRunning = Boolean(showLive && resolvedLive?.liveState?.status === "running")
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -241,7 +241,6 @@ export function AutomationUpsertPage() {
     const firstError = findFirstAutomationError({ name, triggers, steps, t })
     if (firstError) {
       toast.error(firstError.message)
-      setActiveTab(firstError.kind === "name" ? "info" : "flow")
       setHighlightedTargetKey(firstError.targetKey)
       setValidationFocus({
         targetKey: firstError.targetKey,
@@ -287,8 +286,8 @@ export function AutomationUpsertPage() {
   }
 
   return (
-    <div className="@container flex h-[calc(100dvh-10.5rem)] w-full flex-col gap-4 md:h-[calc(100dvh-6.5rem)]">
-      <div className="flex shrink-0 items-center justify-between gap-2">
+    <div data-page-fixed className="@container flex min-h-0 w-full flex-1 flex-col gap-4">
+      <div className="flex shrink-0 flex-col gap-2 @xl:flex-row @xl:items-center @xl:justify-between">
         <div className="flex min-w-0 items-center gap-2">
           <Button
             type="button"
@@ -304,19 +303,7 @@ export function AutomationUpsertPage() {
           </h1>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {isEdit && isRunning && (
-            <Button type="button" variant="destructive" onClick={() => void handleStop()}>
-              <Square data-icon="inline-start" />
-              <span>{t.automations.workflows.stop}</span>
-            </Button>
-          )}
-          {isEdit && !isRunning && isEnabled && !isDirty && (
-            <Button type="button" variant="outline" onClick={() => setTriggerOpen(true)}>
-              <Play data-icon="inline-start" />
-              <span>{t.automations.rules.trigger}</span>
-            </Button>
-          )}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isEdit && (
             <Button
               type="button"
@@ -324,7 +311,7 @@ export function AutomationUpsertPage() {
               onClick={() => setDeleteOpen(true)}
             >
               <Trash2 data-icon="inline-start" />
-              <span className="hidden sm:inline">{t.common.delete}</span>
+              <span>{t.common.delete}</span>
             </Button>
           )}
           <Button
@@ -345,35 +332,14 @@ export function AutomationUpsertPage() {
           id="automation-upsert-form"
           noValidate
           onSubmit={(e) => void handleSave(e)}
-          className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 @2xl:flex-row"
+          className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-0.5 @2xl:flex-row @2xl:gap-4 @2xl:overflow-visible @2xl:p-0"
         >
-          <Tabs
-            value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "info" | "flow")}
-            className="shrink-0 @2xl:hidden"
-          >
-            <TabsList className="w-full">
-              <TabsTrigger value="info" className="min-w-0 flex-1 truncate">
-                {t.automations.rules.generalInfo}
-              </TabsTrigger>
-              <TabsTrigger value="flow" className="min-w-0 flex-1 truncate">
-                {t.automations.workflows.steps}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div
-            className={
-              activeTab === "info"
-                ? "flex min-h-0 min-w-0 flex-1 flex-col @2xl:h-full @2xl:w-72 @2xl:flex-none"
-                : "hidden min-h-0 min-w-0 flex-col @2xl:flex @2xl:h-full @2xl:w-72 @2xl:flex-none"
-            }
-          >
-            <Card size="sm" className="flex max-h-full min-h-0 flex-col">
+          <div className="flex shrink-0 flex-col gap-3 @2xl:h-full @2xl:min-h-0 @2xl:w-72 @2xl:flex-none">
+            <Card size="sm" className="order-2 flex flex-col @2xl:order-1 @2xl:max-h-full @2xl:min-h-0">
               <CardHeader className="shrink-0">
                 <CardTitle className="text-sm">{t.automations.rules.generalInfo}</CardTitle>
               </CardHeader>
-              <CardContent className="min-h-0 flex-1 overflow-y-auto">
+              <CardContent className="@2xl:min-h-0 @2xl:flex-1 @2xl:overflow-y-auto">
                 <FieldGroup>
                   <Field>
                     <FormFieldLabel required>{t.automations.workflows.name}</FormFieldLabel>
@@ -434,15 +400,39 @@ export function AutomationUpsertPage() {
                 </FieldGroup>
               </CardContent>
             </Card>
+
+            {isEdit && (
+              <AutomationRunCard
+                className="order-1 @2xl:order-2"
+                isEnabled={isEnabled}
+                totalSteps={steps.length}
+                liveState={showLive ? resolvedLive?.liveState : null}
+                flashStatus={showLive ? resolvedLive?.flashStatus : null}
+                onTrigger={() => {
+                  if (isDirty) {
+                    const firstError = findFirstAutomationError({ name, triggers, steps, t })
+                    if (firstError) {
+                      toast.error(firstError.message)
+                      setHighlightedTargetKey(firstError.targetKey)
+                      setValidationFocus({
+                        targetKey: firstError.targetKey,
+                        expandIfIds: firstError.expandIfIds,
+                        nonce: Date.now(),
+                      })
+                      return
+                    }
+                    setHighlightedTargetKey(null)
+                    setSaveAndRunOpen(true)
+                    return
+                  }
+                  setTriggerOpen(true)
+                }}
+                onStop={() => setStopOpen(true)}
+              />
+            )}
           </div>
 
-          <div
-            className={
-              activeTab === "info"
-                ? "hidden min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-0.5 pr-1 @2xl:flex @2xl:h-full"
-                : "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-0.5 pr-1 @2xl:h-full"
-            }
-          >
+          <div className="flex min-w-0 flex-col @2xl:-m-0.5 @2xl:h-full @2xl:min-h-0 @2xl:flex-1 @2xl:overflow-y-auto @2xl:p-0.5 @2xl:pr-1">
             <div className="flex flex-col gap-3 pb-6">
               <WorkflowTriggerSection
                 triggers={triggers}
@@ -475,6 +465,39 @@ export function AutomationUpsertPage() {
       )}
 
       <ConfirmSheet
+        open={saveAndRunOpen}
+        onClose={() => setSaveAndRunOpen(false)}
+        onConfirm={() => {
+          if (!automationId) return
+          setSaveAndRunOpen(false)
+          setSaving(true)
+          const payload = {
+            name: name.trim(),
+            is_enabled: isEnabled,
+            mode,
+            cooldown_sec: Number(cooldown) || 0,
+            triggers,
+            steps,
+          }
+          void updateAutomation(automationId, payload)
+            .then(async (updated) => {
+              setInitialLiveState(updated.live_state ?? null)
+              setInitialSnapshot(currentSnapshot)
+              await triggerAutomation(automationId)
+              toast.success(
+                t.automations.workflows.triggerSuccess.replace("{{name}}", name.trim())
+              )
+            })
+            .catch((err) => toast.error(tError(err)))
+            .finally(() => setSaving(false))
+        }}
+        variant="default"
+        title={t.automations.scenes.saveAndRunTitle}
+        description={t.automations.scenes.saveAndRunDesc}
+        confirmLabel={t.automations.scenes.saveAndRunConfirm}
+      />
+
+      <ConfirmSheet
         open={triggerOpen}
         onClose={() => setTriggerOpen(false)}
         onConfirm={() => {
@@ -494,6 +517,21 @@ export function AutomationUpsertPage() {
         title={t.automations.workflows.triggerConfirmTitle}
         description={t.automations.workflows.triggerConfirmDesc.replace("{{name}}", name)}
         confirmLabel={t.automations.rules.trigger}
+      />
+
+      <ConfirmSheet
+        open={stopOpen}
+        onClose={() => setStopOpen(false)}
+        onConfirm={() => {
+          setStopOpen(false)
+          void handleStop()
+        }}
+        title={t.automations.workflows.stopConfirmTitle}
+        description={t.automations.workflows.stopConfirmDesc.replace(
+          "{{name}}",
+          name.trim()
+        )}
+        confirmLabel={t.automations.workflows.stop}
       />
 
       <ConfirmSheet

@@ -24,6 +24,9 @@ func remainingSecForWS(d time.Duration) int {
 
 func (h *DelayActionHandler) Execute(ctx context.Context, action Action, execCtx ExecutionContext) error {
 	remaining := action.DelayDuration()
+	if override, ok := getStepRemainingOverride(ctx); ok && override < remaining {
+		remaining = override
+	}
 	if remaining <= 0 {
 		return nil
 	}

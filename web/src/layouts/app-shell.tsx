@@ -447,8 +447,8 @@ export function AppShell() {
             </div>
           </header>
 
-          <main className="min-h-0 flex-1 overflow-y-auto pt-[calc(3.5rem+env(safe-area-inset-top))] md:pt-0">
-            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6rem+var(--mobile-nav-safe-bottom))] md:px-6 md:py-6">
+          <main className="min-h-0 flex-1 overflow-y-auto pt-[calc(3.5rem+env(safe-area-inset-top))] has-[[data-page-fixed]]:overflow-hidden md:pt-0">
+            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6rem+var(--mobile-nav-safe-bottom))] has-[[data-page-fixed]]:flex has-[[data-page-fixed]]:h-full has-[[data-page-fixed]]:flex-col max-md:has-[[data-page-fixed]]:pb-[calc(4rem+var(--mobile-nav-safe-bottom))] md:px-6 md:py-6">
               <RouteErrorBoundary>
                 <React.Suspense
                   fallback={

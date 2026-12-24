@@ -22,8 +22,8 @@ func TestRunMigrations_FreshDatabase(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
 		t.Fatalf("read user_version: %v", err)
 	}
-	if version != 7 {
-		t.Errorf("expected user_version 7, got %d", version)
+	if version != 8 {
+		t.Errorf("expected user_version 8, got %d", version)
 	}
 
 	// Verify trigger and cleanup on delete
@@ -64,6 +64,14 @@ func TestRunMigrations_FreshDatabase(t *testing.T) {
 		t.Fatalf("expected table scenes to exist, count=%d, err=%v", count, err)
 	}
 
+	var runtimeStateColCount int
+	if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('scenes') WHERE name='runtime_state_json';").Scan(&runtimeStateColCount); err != nil {
+		t.Fatalf("pragma_table_info scenes failed: %v", err)
+	}
+	if runtimeStateColCount != 1 {
+		t.Errorf("expected runtime_state_json column on scenes table, got %d", runtimeStateColCount)
+	}
+
 	// Verify automations table has mode, triggers_json, steps_json, schedule_states_json
 	var autoColCount int
 	if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('automations') WHERE name IN ('mode', 'triggers_json', 'steps_json', 'schedule_states_json');").Scan(&autoColCount); err != nil {
@@ -97,9 +105,25 @@ func TestRunMigrations_ExistingDatabase(t *testing.T) {
 	}
 	defer db.Close()
 
-	// Simulate an existing database already at version 6
-	if _, err := db.Exec("PRAGMA user_version = 6;"); err != nil {
-		t.Fatalf("set user_version: %v", err)
+	// Simulate an existing database already at version 7
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS scenes (
+			id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			actions_json TEXT NOT NULL DEFAULT '[]',
+			resume_on_reboot INTEGER NOT NULL DEFAULT 0,
+			resume_delay_sec INTEGER NOT NULL DEFAULT 60,
+			is_running INTEGER NOT NULL DEFAULT 0,
+			current_step INTEGER NOT NULL DEFAULT 0,
+			started_at TEXT,
+			display_order INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		);
+		PRAGMA user_version = 7;
+	`)
+	if err != nil {
+		t.Fatalf("setup v7 scenes and user_version: %v", err)
 	}
 
 	if err := RunMigrations(db); err != nil {
@@ -110,8 +134,16 @@ func TestRunMigrations_ExistingDatabase(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
 		t.Fatalf("read user_version: %v", err)
 	}
-	if version != 7 {
-		t.Errorf("expected user_version to advance to 7, got %d", version)
+	if version != 8 {
+		t.Errorf("expected user_version to advance to 8, got %d", version)
+	}
+
+	var colCount int
+	if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('scenes') WHERE name='runtime_state_json';").Scan(&colCount); err != nil {
+		t.Fatalf("pragma_table_info scenes failed: %v", err)
+	}
+	if colCount != 1 {
+		t.Errorf("expected runtime_state_json column on scenes table, got %d", colCount)
 	}
 }
 

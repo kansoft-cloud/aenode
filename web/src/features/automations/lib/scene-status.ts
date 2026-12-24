@@ -100,6 +100,15 @@ export function applySceneStatusEvent(
         last_run: nextRun,
       }
     }
+    case "reset":
+      return {
+        ...scene,
+        is_running: false,
+        is_paused: false,
+        current_step: 0,
+        remaining_sec: undefined,
+        last_run: null,
+      }
     default:
       return scene
   }

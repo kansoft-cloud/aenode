@@ -58,7 +58,7 @@ func TestSceneRepository_CRUD(t *testing.T) {
 		t.Fatalf("expected 1 scene in list, got %d, err: %v", len(list), err)
 	}
 
-	// 5. Running State
+	// 5. Running State (should not overwrite updated_at)
 	startedAt := time.Now().UTC().Format(time.RFC3339)
 	if err := repo.SetRunningState(ctx, "scene-1", true, 2, &startedAt); err != nil {
 		t.Fatalf("set running state failed: %v", err)
@@ -70,14 +70,40 @@ func TestSceneRepository_CRUD(t *testing.T) {
 	if runningScenes[0].CurrentStep != 2 || !runningScenes[0].IsRunning {
 		t.Fatalf("unexpected running state: %+v", runningScenes[0])
 	}
+	if runningScenes[0].UpdatedAt != updated.UpdatedAt {
+		t.Fatalf("expected SetRunningState not to modify updated_at: got %s want %s", runningScenes[0].UpdatedAt, updated.UpdatedAt)
+	}
 
-	// Reset running state
+	// 5b. Runtime State (pause metadata)
+	rem := 42
+	pausedAt := time.Now().UTC().Format(time.RFC3339)
+	if err := repo.SetRuntimeState(ctx, "scene-1", SceneRuntimeState{
+		IsPaused:     true,
+		RemainingSec: &rem,
+		PausedAt:     &pausedAt,
+	}); err != nil {
+		t.Fatalf("set runtime state failed: %v", err)
+	}
+	pausedScene, err := repo.GetByID(ctx, "scene-1")
+	if err != nil || !pausedScene.IsPaused || pausedScene.RemainingSec == nil || *pausedScene.RemainingSec != 42 {
+		t.Fatalf("expected persisted pause state, got %+v (err=%v)", pausedScene, err)
+	}
+	runningScenes, err = repo.ListRunningScenes(ctx)
+	if err != nil || len(runningScenes) != 1 || !runningScenes[0].IsPaused || runningScenes[0].RemainingSec == nil || *runningScenes[0].RemainingSec != 42 {
+		t.Fatalf("expected ListRunningScenes to hydrate pause state, got %+v (err=%v)", runningScenes, err)
+	}
+
+	// Reset running state clears runtime_state_json
 	if err := repo.SetRunningState(ctx, "scene-1", false, 0, nil); err != nil {
 		t.Fatalf("reset running state failed: %v", err)
 	}
 	runningScenes, err = repo.ListRunningScenes(ctx)
 	if err != nil || len(runningScenes) != 0 {
 		t.Fatalf("expected 0 running scenes, got %d", len(runningScenes))
+	}
+	afterReset, err := repo.GetByID(ctx, "scene-1")
+	if err != nil || afterReset.IsPaused || afterReset.RemainingSec != nil {
+		t.Fatalf("expected runtime state cleared after SetRunningState(false), got %+v", afterReset)
 	}
 
 	// 6. Delete

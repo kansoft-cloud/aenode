@@ -309,21 +309,28 @@ type UpdateAutomationInput struct {
 	Steps       *[]FlowStep          `json:"steps,omitempty"`
 }
 
+type SceneRuntimeState struct {
+	IsPaused     bool    `json:"is_paused,omitempty"`
+	RemainingSec *int    `json:"remaining_sec,omitempty"`
+	PausedAt     *string `json:"paused_at,omitempty"`
+}
+
 type Scene struct {
-	ID             string         `json:"id"`
-	Name           string         `json:"name"`
-	Actions        []Action       `json:"actions"`
-	ResumeOnReboot bool           `json:"resume_on_reboot"`
-	ResumeDelaySec int            `json:"resume_delay_sec"`
-	DisplayOrder   int            `json:"display_order"`
-	IsRunning      bool           `json:"is_running"`
-	IsPaused       bool           `json:"is_paused"`
-	CurrentStep    int            `json:"current_step"`
-	RemainingSec   *int           `json:"remaining_sec,omitempty"`
-	StartedAt      *string        `json:"started_at,omitempty"`
-	LastRun        *SceneRunState `json:"last_run,omitempty"`
-	CreatedAt      string         `json:"created_at"`
-	UpdatedAt      string         `json:"updated_at"`
+	ID             string             `json:"id"`
+	Name           string             `json:"name"`
+	Actions        []Action           `json:"actions"`
+	ResumeOnReboot bool               `json:"resume_on_reboot"`
+	ResumeDelaySec int                `json:"resume_delay_sec"`
+	DisplayOrder   int                `json:"display_order"`
+	IsRunning      bool               `json:"is_running"`
+	IsPaused       bool               `json:"is_paused"`
+	CurrentStep    int                `json:"current_step"`
+	RemainingSec   *int               `json:"remaining_sec,omitempty"`
+	StartedAt      *string            `json:"started_at,omitempty"`
+	RuntimeState   *SceneRuntimeState `json:"-"`
+	LastRun        *SceneRunState     `json:"last_run,omitempty"`
+	CreatedAt      string             `json:"created_at"`
+	UpdatedAt      string             `json:"updated_at"`
 }
 
 type UpdateSceneOrderInput struct {

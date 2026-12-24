@@ -367,6 +367,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/resume", cfg.SceneHandler.ResumeScene)
 						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/stop", cfg.SceneHandler.StopScene)
 						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/skip-step", cfg.SceneHandler.SkipSceneStep)
+						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/reset", cfg.SceneHandler.ResetScene)
 					})
 				}
 			})

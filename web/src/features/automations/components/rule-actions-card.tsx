@@ -1,7 +1,22 @@
 import * as React from "react"
-import { AlertCircle, Cpu, GripVertical, Layers, Timer, Trash2, Zap } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { createPortal } from "react-dom"
+import {
+  DndContext,
+  DragOverlay,
+  closestCenter,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  arrayMove,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import { AlertCircle, Cpu, Layers, Plus, Timer, Trash2, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -9,7 +24,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup } from "@/components/ui/field"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -20,7 +36,10 @@ import {
 } from "@/components/ui/select"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
+import { FormFieldLabel } from "@/shared/components/form-field"
+import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
 import { formatActionSummary, formatCountdownSec, formatStepError } from "../lib/scene-status"
+import { useWorkflowDndSensors } from "../lib/workflow-helpers"
 import type {
   ActionItem,
   AutomationDeviceOption,
@@ -32,7 +51,6 @@ import { DelayDurationInput } from "./delay-duration-input"
 import { DeviceTargetPicker, getDefaultDevicePoint } from "./device-target-combobox"
 import { useHydratedDeviceMap, useHydratedIOPointMap } from "./rule-step-cards"
 import { IOPointCombobox, SceneCombobox } from "./rule-target-comboboxes"
-import { SortableStepCardList } from "./sortable-step-list"
 import { getDefaultValueForPoint, StepValueInput } from "./step-value-input"
 
 interface RuleActionsCardProps {
@@ -42,7 +60,6 @@ interface RuleActionsCardProps {
   scenes: SceneItem[]
   ruleId?: string
   sceneId?: string
-  headerTabs?: React.ReactNode
   disabled?: boolean
   stepStates?: Array<SceneStepState | undefined>
   remainingSec?: number
@@ -53,13 +70,19 @@ const STEP_ROW_STYLES: Record<string, string> = {
   pending: "opacity-75",
 }
 
-const STEP_BADGE_STYLES: Record<string, string> = {
-  running: "bg-primary/15 text-foreground border-primary/40",
-  paused: "bg-secondary text-secondary-foreground border-border",
-  success: "bg-primary/15 text-foreground border-primary/40",
-  failed: "bg-destructive/15 text-destructive border-destructive/30",
-  stopped: "bg-secondary text-secondary-foreground border-border",
-  pending: "bg-muted text-muted-foreground border-border",
+function getStepStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "running":
+    case "success":
+      return "success"
+    case "paused":
+    case "stopped":
+      return "warning"
+    case "failed":
+      return "danger"
+    default:
+      return "neutral"
+  }
 }
 
 function isSceneActionIncomplete(act: ActionItem): boolean {
@@ -74,6 +97,243 @@ function isSceneActionIncomplete(act: ActionItem): boolean {
   return false
 }
 
+type SceneActionType = "device_control" | "iopoint_write" | "run_scene" | "delay"
+
+function SceneActionRow({
+  act,
+  idx,
+  disabled = false,
+  isDragging = false,
+  isOverlay = false,
+  dragHandleProps,
+  stepState,
+  remainingSec,
+  ioMap,
+  deviceMap,
+  scenes,
+  onEdit,
+  onRemove,
+}: {
+  act: ActionItem
+  idx: number
+  disabled?: boolean
+  isDragging?: boolean
+  isOverlay?: boolean
+  dragHandleProps?: React.HTMLAttributes<HTMLElement>
+  stepState?: SceneStepState
+  remainingSec?: number
+  ioMap: Map<string, SimpleIOPoint>
+  deviceMap: Map<string, AutomationDeviceOption>
+  scenes: SceneItem[]
+  onEdit?: () => void
+  onRemove: () => void
+}) {
+  const { t } = useI18n()
+  const stepStatus = stepState?.status
+  const stepError =
+    stepStatus === "failed" && stepState ? formatStepError(stepState, t) : null
+  const isDevice = act.type === "device_control"
+  const isScene = act.type === "run_scene"
+  const incomplete = isSceneActionIncomplete(act)
+  const selectedDev =
+    isDevice && act.target_id ? deviceMap.get(act.target_id) : undefined
+  const resolvedDevPoint = selectedDev
+    ? (act.point_id
+        ? selectedDev.points.find((p) => p.id === act.point_id)
+        : undefined) ?? getDefaultDevicePoint(selectedDev, "action")
+    : undefined
+  const selectedPt = isDevice
+    ? resolvedDevPoint
+    : act.target_id
+      ? ioMap.get(act.target_id)
+      : undefined
+  const matchedScene =
+    isScene && act.target_id ? scenes.find((sc) => sc.id === act.target_id) : undefined
+
+  const displayAct: ActionItem = {
+    ...act,
+    target: selectedPt
+      ? {
+          id: selectedPt.id,
+          name: selectedPt.name,
+          role: selectedPt.role,
+          data_type: selectedPt.data_type,
+          unit: selectedPt.unit,
+          config: selectedPt.config,
+        }
+      : act.target,
+    scene: matchedScene
+      ? { id: matchedScene.id, name: matchedScene.name }
+      : act.scene,
+  }
+  const summary = incomplete
+    ? t.automations.rules.selectActionType
+    : formatActionSummary(displayAct, t)
+
+  return (
+    <div
+      role={isOverlay || disabled ? undefined : "button"}
+      tabIndex={isOverlay || disabled ? undefined : 0}
+      onClick={isOverlay || disabled ? undefined : onEdit}
+      onKeyDown={
+        isOverlay || disabled
+          ? undefined
+          : (e) => {
+              if (e.target !== e.currentTarget) return
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                onEdit?.()
+              }
+            }
+      }
+      {...(disabled || isOverlay ? {} : dragHandleProps)}
+      className={cn(
+        "flex flex-col gap-2 rounded-lg border border-border/70 bg-card p-3 text-sm transition-colors",
+        stepStatus ? STEP_ROW_STYLES[stepStatus] : undefined,
+        isOverlay
+          ? "cursor-grabbing shadow-lg ring-1 ring-primary/20 select-none"
+          : isDragging
+            ? "pointer-events-none opacity-40"
+            : !disabled &&
+              "cursor-grab select-none hover:border-primary/40 hover:bg-muted/30 active:cursor-grabbing",
+        incomplete && "border-destructive/50 bg-destructive/5",
+        stepStatus === "running" && "border-primary/50",
+        stepStatus === "failed" && "border-destructive/50"
+      )}
+    >
+      <div className="flex items-center gap-3">
+        <div
+          className={cn(
+            "relative flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/12 text-primary",
+            stepStatus === "failed" && "bg-destructive/15 text-destructive",
+            stepStatus === "paused" &&
+              "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+            stepStatus === "stopped" && "bg-secondary text-secondary-foreground"
+          )}
+        >
+          {stepStatus === "running" && <span aria-hidden className="step-icon-ring" />}
+          <span
+            className={cn(
+              "absolute -top-1.5 -right-1.5 z-20 flex size-4 items-center justify-center rounded-full text-[10px] font-bold tabular-nums ring-2 ring-background",
+              stepStatus === "failed"
+                ? "bg-destructive text-destructive-foreground"
+                : stepStatus === "paused"
+                  ? "bg-amber-500 text-white"
+                  : stepStatus === "stopped"
+                    ? "bg-muted-foreground text-background"
+                    : "bg-primary text-primary-foreground"
+            )}
+          >
+            {idx + 1}
+          </span>
+          {act.type === "delay" ? (
+            <Timer className="relative z-10 size-4" />
+          ) : act.type === "run_scene" ? (
+            <Layers className="relative z-10 size-4" />
+          ) : isDevice ? (
+            <Cpu className="relative z-10 size-4" />
+          ) : (
+            <Zap className="relative z-10 size-4" />
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
+          <span className={cn("min-w-0 truncate", incomplete && "text-destructive")}>
+            {summary}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {stepStatus && (
+            <StatusBadge
+              tone={getStepStatusTone(stepStatus)}
+              pulse={stepStatus === "running"}
+              label={`${
+                t.automations.scenes.stepStatus[
+                  stepStatus as keyof typeof t.automations.scenes.stepStatus
+                ] ?? stepStatus
+              }${
+                (stepStatus === "running" || stepStatus === "paused") &&
+                typeof remainingSec === "number" &&
+                remainingSec > 0
+                  ? ` · ${formatCountdownSec(remainingSec)}`
+                  : ""
+              }`}
+            />
+          )}
+
+          {!disabled && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              aria-label={t.common.delete}
+              onClick={(e) => {
+                e.stopPropagation()
+                onRemove()
+              }}
+            >
+              <Trash2 />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {stepError && (
+        <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <div className="font-medium">{stepError.title}</div>
+            {stepError.detail && (
+              <div className="mt-0.5 break-words text-[11px] text-destructive/85">
+                {stepError.detail}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SortableSceneActionRow({
+  id,
+  disabled,
+  ...props
+}: {
+  id: string
+  disabled?: boolean
+  act: ActionItem
+  idx: number
+  stepState?: SceneStepState
+  remainingSec?: number
+  ioMap: Map<string, SimpleIOPoint>
+  deviceMap: Map<string, AutomationDeviceOption>
+  scenes: SceneItem[]
+  onEdit: () => void
+  onRemove: () => void
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id, disabled })
+
+  const style: React.CSSProperties = {
+    transform: CSS.Translate.toString(transform),
+    transition,
+  }
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      <SceneActionRow
+        {...props}
+        disabled={disabled}
+        isDragging={isDragging}
+        dragHandleProps={{ ...attributes, ...listeners }}
+      />
+    </div>
+  )
+}
+
 export function RuleActionsCard({
   actions,
   ioPoints,
@@ -81,7 +341,6 @@ export function RuleActionsCard({
   scenes,
   ruleId,
   sceneId,
-  headerTabs,
   disabled = false,
   stepStates,
   remainingSec,
@@ -90,9 +349,24 @@ export function RuleActionsCard({
   const { t } = useI18n()
   const { ioMap, handleHydratePoint } = useHydratedIOPointMap(ioPoints)
   const { deviceMap, handleHydrateDevice } = useHydratedDeviceMap(devices)
+  const [popoverOpen, setPopoverOpen] = React.useState(false)
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editingIdx, setEditingIdx] = React.useState<number | null>(null)
   const [draft, setDraft] = React.useState<ActionItem | null>(null)
+  const [activeIdx, setActiveIdx] = React.useState<number | null>(null)
+
+  const [idState, setIdState] = React.useState(() => ({
+    ids: actions.map((_, i) => `scene-act-init-${i}`),
+    seq: 0,
+  }))
+  if (idState.ids.length !== actions.length) {
+    let seq = idState.seq
+    const ids = actions.map((_, i) => idState.ids[i] ?? `scene-act-${++seq}`)
+    setIdState({ ids, seq })
+  }
+  const itemIds = idState.ids
+
+  const sensors = useWorkflowDndSensors()
 
   const ioValueLabels = React.useMemo(
     () => ({
@@ -104,11 +378,18 @@ export function RuleActionsCard({
     [t]
   )
 
-  const openAddDialog = () => {
-    if (disabled) return
-    setEditingIdx(null)
-    setDraft({ type: "device_control", target_id: "", value: true })
-    setDialogOpen(true)
+  const actionOptions: Array<{ type: SceneActionType; icon: React.ReactNode }> = [
+    { type: "device_control", icon: <Cpu /> },
+    { type: "iopoint_write", icon: <Zap /> },
+    { type: "run_scene", icon: <Layers /> },
+    { type: "delay", icon: <Timer /> },
+  ]
+
+  const createDraftByType = (type: SceneActionType): ActionItem => {
+    if (type === "delay") return { type: "delay", duration_sec: 5 }
+    if (type === "run_scene") return { type: "run_scene", target_id: scenes[0]?.id ?? "" }
+    if (type === "device_control") return { type: "device_control", target_id: "", value: true }
+    return { type: "iopoint_write", target_id: "", value: true }
   }
 
   const openEditDialog = (idx: number) => {
@@ -123,6 +404,10 @@ export function RuleActionsCard({
   const handleSaveDraft = () => {
     if (!draft || isSceneActionIncomplete(draft)) return
     if (editingIdx === null) {
+      setIdState((prev) => ({
+        ids: [...prev.ids, `scene-act-${prev.seq + 1}`],
+        seq: prev.seq + 1,
+      }))
       onChange((prev) => [...prev, draft])
     } else {
       onChange((prev) => prev.map((item, i) => (i === editingIdx ? draft : item)))
@@ -130,165 +415,127 @@ export function RuleActionsCard({
     setDialogOpen(false)
   }
 
+  const handleDragStart = (event: DragStartEvent) => {
+    const idx = itemIds.indexOf(String(event.active.id))
+    setActiveIdx(idx >= 0 ? idx : null)
+    navigator.vibrate?.(15)
+  }
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event
+    setActiveIdx(null)
+    if (!over || active.id === over.id) return
+    const oldIndex = itemIds.indexOf(String(active.id))
+    const newIndex = itemIds.indexOf(String(over.id))
+    if (oldIndex < 0 || newIndex < 0) return
+    setIdState((prev) => ({ ...prev, ids: arrayMove(prev.ids, oldIndex, newIndex) }))
+    onChange((prev) => arrayMove(prev, oldIndex, newIndex))
+  }
+
   return (
     <>
-      <SortableStepCardList<ActionItem>
-        title={t.automations.rules.actions}
-        headerTabs={headerTabs}
-        addLabel={t.automations.rules.addAction}
-        emptyLabel={t.automations.rules.emptyActions}
-        disabled={disabled}
-        getRowClassName={(idx) => {
-          const st = stepStates?.[idx]?.status
-          const incomplete = actions[idx] ? isSceneActionIncomplete(actions[idx]) : false
-          return cn(
-            st ? STEP_ROW_STYLES[st] : undefined,
-            incomplete && "border-destructive/50 bg-destructive/5"
-          )
-        }}
-        items={actions}
-        onChange={onChange}
-        onAddClick={openAddDialog}
-        renderItem={(act, idx, onRemove) => {
-          const stepState = stepStates?.[idx]
-          const stepStatus = stepState?.status
-          const stepError =
-            stepStatus === "failed" && stepState ? formatStepError(stepState, t) : null
-          const isDevice = act.type === "device_control"
-          const isScene = act.type === "run_scene"
-          const incomplete = isSceneActionIncomplete(act)
-          const selectedDev =
-            isDevice && act.target_id ? deviceMap.get(act.target_id) : undefined
-          const resolvedDevPoint = selectedDev
-            ? (act.point_id
-                ? selectedDev.points.find((p) => p.id === act.point_id)
-                : undefined) ?? getDefaultDevicePoint(selectedDev, "action")
-            : undefined
-          const selectedPt = isDevice
-            ? resolvedDevPoint
-            : act.target_id
-              ? ioMap.get(act.target_id)
-              : undefined
-          const matchedScene =
-            isScene && act.target_id ? scenes.find((sc) => sc.id === act.target_id) : undefined
+      <Card size="sm" className="flex flex-col">
+        <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
+          <CardTitle className="text-sm">{t.automations.rules.actions}</CardTitle>
 
-          const displayAct: ActionItem = {
-            ...act,
-            target: selectedPt
-              ? {
-                  id: selectedPt.id,
-                  name: selectedPt.name,
-                  role: selectedPt.role,
-                  data_type: selectedPt.data_type,
-                  unit: selectedPt.unit,
-                  config: selectedPt.config,
-                }
-              : act.target,
-            scene: matchedScene
-              ? { id: matchedScene.id, name: matchedScene.name }
-              : act.scene,
-          }
-          const summary = incomplete
-            ? t.automations.rules.selectActionType
-            : formatActionSummary(displayAct, t)
-
-          return (
-            <>
-              <div className="order-1 flex shrink-0 items-center gap-1.5">
-                {!disabled && (
-                  <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
-                )}
-                <div
-                  className={cn(
-                    "relative flex size-7 shrink-0 items-center justify-center rounded-md",
-                    act.type === "delay"
-                      ? "bg-(--status-warning)/15 text-(--status-warning)"
-                      : "bg-primary/12 text-primary",
-                    stepStatus === "failed" && "bg-destructive/15 text-destructive",
-                    (stepStatus === "paused" || stepStatus === "stopped") &&
-                      "bg-secondary text-secondary-foreground"
-                  )}
-                >
-                  {stepStatus === "running" && <span aria-hidden className="step-icon-ring" />}
-                  <span className="absolute -top-1.5 -right-1.5 z-20 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums ring-2 ring-background">
-                    {idx + 1}
-                  </span>
-                  {act.type === "delay" ? (
-                    <Timer className="relative z-10 size-3.5" />
-                  ) : act.type === "run_scene" ? (
-                    <Layers className="relative z-10 size-3.5" />
-                  ) : isDevice ? (
-                    <Cpu className="relative z-10 size-3.5" />
-                  ) : (
-                    <Zap className="relative z-10 size-3.5" />
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => openEditDialog(idx)}
-                className="order-2 flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm disabled:cursor-default"
-              >
-                <span className={cn("truncate", incomplete && "text-destructive")}>
-                  {summary}
-                </span>
-              </button>
-
-              <div className="order-3 flex shrink-0 items-center gap-1">
-                {stepStatus && (
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "h-5 gap-1 text-[11px] font-medium",
-                      STEP_BADGE_STYLES[stepStatus]
-                    )}
-                  >
-                    <span>
-                      {t.automations.scenes.stepStatus[
-                        stepStatus as keyof typeof t.automations.scenes.stepStatus
-                      ] ?? stepStatus}
-                    </span>
-                    {(stepStatus === "running" || stepStatus === "paused") &&
-                      typeof remainingSec === "number" &&
-                      remainingSec > 0 && (
-                        <span className="tabular-nums">· {formatCountdownSec(remainingSec)}</span>
-                      )}
-                  </Badge>
-                )}
-
-                {!disabled && (
+          <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="outline" disabled={disabled}>
+                <Plus data-icon="inline-start" />
+                <span>{t.automations.rules.addAction}</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-56">
+              <div className="flex flex-col gap-1">
+                {actionOptions.map((opt) => (
                   <Button
+                    key={opt.type}
                     type="button"
-                    size="icon-xs"
                     variant="ghost"
-                    className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={t.common.delete}
-                    onClick={onRemove}
+                    className="justify-start gap-2"
+                    onClick={() => {
+                      setPopoverOpen(false)
+                      setEditingIdx(null)
+                      setDraft(createDraftByType(opt.type))
+                      setDialogOpen(true)
+                    }}
                   >
-                    <Trash2 className="size-3.5" />
+                    {opt.icon}
+                    <span>{t.automations.rules.actionTypes[opt.type]}</span>
                   </Button>
-                )}
+                ))}
               </div>
+            </PopoverContent>
+          </Popover>
+        </CardHeader>
 
-              {stepError && (
-                <div className="order-4 col-span-full flex w-full basis-full items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
-                  <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">{stepError.title}</div>
-                    {stepError.detail && (
-                      <div className="mt-0.5 break-words text-[11px] text-destructive/85">
-                        {stepError.detail}
-                      </div>
-                    )}
-                  </div>
+        <CardContent className="flex flex-col gap-3">
+          {actions.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">
+              {t.automations.rules.emptyActions}
+            </p>
+          ) : (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+              onDragCancel={() => setActiveIdx(null)}
+            >
+              <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
+                <div className="flex flex-col gap-3">
+                  {actions.map((act, idx) => {
+                    const itemId = itemIds[idx] ?? `scene-act-fallback-${idx}`
+                    return (
+                      <SortableSceneActionRow
+                        key={itemId}
+                        id={itemId}
+                        act={act}
+                        idx={idx}
+                        disabled={disabled}
+                        stepState={stepStates?.[idx]}
+                        remainingSec={remainingSec}
+                        ioMap={ioMap}
+                        deviceMap={deviceMap}
+                        scenes={scenes}
+                        onEdit={() => openEditDialog(idx)}
+                        onRemove={() => {
+                          if (disabled) return
+                          setIdState((prev) => ({
+                            ...prev,
+                            ids: prev.ids.filter((_, i) => i !== idx),
+                          }))
+                          onChange((prev) => prev.filter((_, i) => i !== idx))
+                        }}
+                      />
+                    )
+                  })}
                 </div>
-              )}
-            </>
-          )
-        }}
-      />
+              </SortableContext>
+
+              {typeof document !== "undefined" &&
+                createPortal(
+                  <DragOverlay>
+                    {activeIdx !== null && actions[activeIdx] ? (
+                      <SceneActionRow
+                        act={actions[activeIdx]}
+                        idx={activeIdx}
+                        isOverlay
+                        stepState={stepStates?.[activeIdx]}
+                        remainingSec={remainingSec}
+                        ioMap={ioMap}
+                        deviceMap={deviceMap}
+                        scenes={scenes}
+                        onRemove={() => {}}
+                      />
+                    ) : null}
+                  </DragOverlay>,
+                  document.body
+                )}
+            </DndContext>
+          )}
+        </CardContent>
+      </Card>
 
       <SceneActionEditDialog
         open={dialogOpen}
@@ -405,7 +652,7 @@ function SceneActionEditDialog({
 
         <FieldGroup>
           <Field>
-            <FieldLabel>{t.automations.rules.selectActionType}</FieldLabel>
+            <FormFieldLabel required>{t.automations.rules.selectActionType}</FormFieldLabel>
             <Select
               value={draft.type}
               onValueChange={(nextType) => {
@@ -445,7 +692,7 @@ function SceneActionEditDialog({
 
           {draft.type === "delay" && (
             <Field>
-              <FieldLabel>{t.automations.rules.actionTypes.delay}</FieldLabel>
+              <FormFieldLabel required>{t.automations.rules.actionTypes.delay}</FormFieldLabel>
               <DelayDurationInput
                 durationSec={draft.duration_sec ?? 5}
                 onChange={(nextSec) =>
@@ -457,7 +704,7 @@ function SceneActionEditDialog({
 
           {draft.type === "run_scene" && (
             <Field>
-              <FieldLabel>{t.automations.rules.sceneLabel}</FieldLabel>
+              <FormFieldLabel required>{t.automations.rules.sceneLabel}</FormFieldLabel>
               <SceneCombobox
                 value={draft.target_id}
                 fallbackScene={draft.scene}
@@ -483,11 +730,11 @@ function SceneActionEditDialog({
           {(isDevice || isWrite) && (
             <>
               <Field>
-                <FieldLabel>
+                <FormFieldLabel required>
                   {isDevice
                     ? t.automations.rules.conditionTypes.device
                     : t.automations.rules.conditionTypes.io_point}
-                </FieldLabel>
+                </FormFieldLabel>
                 {isDevice ? (
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <DeviceTargetPicker
@@ -539,7 +786,7 @@ function SceneActionEditDialog({
               </Field>
 
               <Field>
-                <FieldLabel>{t.automations.rules.actions}</FieldLabel>
+                <FormFieldLabel required>{t.automations.rules.actions}</FormFieldLabel>
                 <StepValueInput
                   point={selectedPt}
                   mode="action"

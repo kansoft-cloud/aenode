@@ -352,7 +352,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
         <>
           {/* Mobile List */}
           <div className="flex min-h-0 flex-1 flex-col gap-2.5 md:hidden">
-            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-0.5">
               {items.map((item) => (
                 <Card
                   key={item.id}

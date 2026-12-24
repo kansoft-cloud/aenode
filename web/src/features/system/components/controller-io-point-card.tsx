@@ -155,7 +155,7 @@ export function ControllerIOPointCard({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2">
+      <div className="flex items-center justify-between gap-2">
         {!hideLeftValue && (
           <span className="truncate text-xs font-semibold text-foreground">
             {info.display}

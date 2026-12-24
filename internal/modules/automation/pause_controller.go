@@ -8,7 +8,19 @@ import (
 
 type contextKey string
 
-const pauseControllerKey contextKey = "pause_controller"
+const (
+	pauseControllerKey       contextKey = "pause_controller"
+	stepRemainingOverrideKey contextKey = "step_remaining_override"
+)
+
+func withStepRemainingOverride(ctx context.Context, d time.Duration) context.Context {
+	return context.WithValue(ctx, stepRemainingOverrideKey, d)
+}
+
+func getStepRemainingOverride(ctx context.Context) (time.Duration, bool) {
+	d, ok := ctx.Value(stepRemainingOverrideKey).(time.Duration)
+	return d, ok && d > 0
+}
 
 type PauseController struct {
 	mu           sync.Mutex
@@ -137,4 +149,10 @@ func (c *PauseController) SetStep(step int, total int, remSec ...int) {
 	} else {
 		c.remainingSec = 0
 	}
+}
+
+func (c *PauseController) GetStep() (int, int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.currentStep, c.totalSteps
 }

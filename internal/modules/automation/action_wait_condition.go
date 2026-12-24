@@ -34,6 +34,9 @@ func (h *WaitForConditionActionHandler) Execute(ctx context.Context, action Acti
 	if d := action.DelayDuration(); d > 0 {
 		remaining = d
 	}
+	if override, ok := getStepRemainingOverride(ctx); ok && override < remaining {
+		remaining = override
+	}
 
 	ctrl, _ := ctx.Value(pauseControllerKey).(*PauseController)
 	remCb := getRemainingSecCallback(ctx)

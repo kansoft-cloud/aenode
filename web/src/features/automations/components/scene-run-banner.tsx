@@ -3,11 +3,11 @@ import {
   Clock,
   Pause,
   Play,
+  RotateCcw,
   SkipForward,
   Square,
   Timer,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -18,68 +18,23 @@ import {
 } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
-import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
+import { StatusBadge } from "@/shared/components/status-badge"
 import {
-  formatActionSummary,
   formatCountdownSec,
   formatRelativeTime,
   formatStepError,
   getSceneDisplayStatus,
 } from "../lib/scene-status"
-import type { SceneItem, SceneRunState, SceneStepState } from "../types"
-
-function StepCountBadges({ steps }: { steps: SceneStepState[] }) {
-  const { t } = useI18n()
-  const okCount = steps.filter((s) => s.status === "success").length
-  const failCount = steps.filter((s) => s.status === "failed").length
-  const stoppedCount = steps.filter((s) => s.status === "stopped").length
-  const pendingCount = steps.filter((s) => s.status === "pending").length
-
-  const allItems: { key: string; tone: StatusTone; label: string; count: number }[] = [
-    {
-      key: "success",
-      tone: "success",
-      count: okCount,
-      label: `${okCount} ${t.automations.scenes.stepStatus.success.toLowerCase()}`,
-    },
-    {
-      key: "failed",
-      tone: "danger",
-      count: failCount,
-      label: `${failCount} ${t.automations.scenes.stepStatus.failed.toLowerCase()}`,
-    },
-    {
-      key: "stopped",
-      tone: "warning",
-      count: stoppedCount,
-      label: `${stoppedCount} ${t.automations.scenes.stepStatus.stopped.toLowerCase()}`,
-    },
-    {
-      key: "pending",
-      tone: "neutral",
-      count: pendingCount,
-      label: `${pendingCount} ${t.automations.scenes.stepStatus.pending.toLowerCase()}`,
-    },
-  ]
-  const items = allItems.filter((item) => item.count > 0)
-
-  if (items.length === 0) return null
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {items.map((item) => (
-        <StatusBadge key={item.key} tone={item.tone} label={item.label} />
-      ))}
-    </div>
-  )
-}
+import type { SceneItem, SceneRunState } from "../types"
 
 interface SceneRunBannerProps {
   scene: SceneItem
   lastRun: SceneRunState | null | undefined
   canRun: boolean
-  isDirty: boolean
+  resetting?: boolean
+  className?: string
   onTrigger: () => void
+  onReset?: () => void
   onPause: () => void
   onResume: () => void
   onSkipStep: () => void
@@ -90,8 +45,10 @@ export function SceneRunBanner({
   scene,
   lastRun,
   canRun,
-  isDirty,
+  resetting = false,
+  className,
   onTrigger,
+  onReset,
   onPause,
   onResume,
   onSkipStep,
@@ -101,7 +58,6 @@ export function SceneRunBanner({
   const isActive = scene.is_running || scene.is_paused
   const totalSteps = scene.actions.length
   const activeIdx = Math.min(Math.max(0, scene.current_step), Math.max(0, totalSteps - 1))
-  const activeAction = totalSteps > 0 ? scene.actions[activeIdx] : undefined
   const progressPct =
     totalSteps > 0 ? Math.min(100, Math.round(((activeIdx + 1) / totalSteps) * 100)) : 0
 
@@ -117,137 +73,172 @@ export function SceneRunBanner({
   const exactTime = lastRun?.finished_at ? new Date(lastRun.finished_at).toLocaleString() : undefined
   const steps = lastRun?.steps ?? []
   const firstFailedStep = steps.find((s) => s.status === "failed")
+  const hasCountdown =
+    isActive && typeof scene.remaining_sec === "number" && scene.remaining_sec > 0
 
   return (
     <Card
       size="sm"
-      className={cn("shrink-0", scene.is_running && !scene.is_paused && "border-primary/50")}
+      className={cn(
+        "shrink-0",
+        scene.is_running && !scene.is_paused && "ring-2 ring-primary/70",
+        scene.is_paused && "ring-2 ring-amber-500/60",
+        className
+      )}
     >
-      <CardContent className="flex flex-col gap-3 py-1">
-        <div className="flex items-center justify-between gap-2">
-          <StatusBadge
-            tone={displayStatus.tone}
-            label={badgeLabel}
-            pulse={displayStatus.pulse}
-          />
-          {!isActive && relTime && (
-            <span
-              title={exactTime}
-              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
-            >
-              <Clock className="size-3" />
-              <span>{relTime}</span>
-            </span>
-          )}
-        </div>
-
-        {isActive && totalSteps > 0 && (
-          <div className="flex flex-col gap-2">
-            <div className="flex min-w-0 items-center justify-between gap-2">
-              <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                {activeAction ? formatActionSummary(activeAction, t) : ""}
-              </p>
-              {typeof scene.remaining_sec === "number" && scene.remaining_sec > 0 && (
-                <Badge variant="outline" className="shrink-0 gap-1 bg-background tabular-nums">
-                  <Timer />
-                  <span>{formatCountdownSec(scene.remaining_sec)}</span>
-                </Badge>
-              )}
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className={cn(
-                  "h-full rounded-full transition-all",
-                  scene.is_paused ? "bg-muted-foreground" : "bg-primary"
-                )}
-                style={{ width: `${progressPct}%` }}
+      <CardContent className="flex flex-col gap-3">
+        {isActive ? (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <StatusBadge
+                tone={displayStatus.tone}
+                label={badgeLabel}
+                pulse={displayStatus.pulse}
               />
             </div>
-          </div>
-        )}
 
-        {(isActive || lastRun) && steps.length > 0 && <StepCountBadges steps={steps} />}
+            <div
+              className={cn(
+                "flex flex-col gap-1.5 rounded-lg px-2.5 py-2",
+                scene.is_paused ? "bg-amber-500/8" : "bg-primary/8"
+              )}
+            >
+              <div className="flex min-h-5 items-center">
+                {hasCountdown && typeof scene.remaining_sec === "number" && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground tabular-nums">
+                    <Timer className="size-3.5 shrink-0" />
+                    <span>
+                      {t.automations.rules.actionTypes.delay}{" "}
+                      {formatCountdownSec(scene.remaining_sec)}
+                    </span>
+                  </span>
+                )}
+              </div>
+              <div
+                className={cn(
+                  "h-1.5 w-full overflow-hidden rounded-full",
+                  scene.is_paused ? "bg-amber-500/20" : "bg-primary/15"
+                )}
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all",
+                    scene.is_paused ? "bg-amber-500" : "bg-primary"
+                  )}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
 
-        {!isActive && lastRun?.status === "error" && (firstFailedStep || lastRun.error) && (
-          <div className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
-            <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-            <span className="line-clamp-2">
-              {firstFailedStep
-                ? t.automations.scenes.stepErrorAt
-                    .replace("{{step}}", String(firstFailedStep.step + 1))
-                    .replace("{{reason}}", formatStepError(firstFailedStep, t).title)
-                : t.automations.scenes.startupTimeoutError}
-            </span>
-          </div>
-        )}
-
-        {isActive ? (
-          <TooltipProvider>
-            <div className="flex items-center gap-1.5">
-              {scene.is_running && !scene.is_paused && !isChecking && (
+            <TooltipProvider>
+              <div className="flex items-center gap-1.5">
+                {scene.is_running && !scene.is_paused && !isChecking && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-w-0 flex-1 border-amber-500/40 bg-amber-500/12 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400"
+                    onClick={onPause}
+                  >
+                    <Pause data-icon="inline-start" />
+                    <span className="truncate">{t.automations.scenes.pause}</span>
+                  </Button>
+                )}
+                {scene.is_paused && (
+                  <Button type="button" size="sm" className="min-w-0 flex-1" onClick={onResume}>
+                    <Play data-icon="inline-start" />
+                    <span className="truncate">{t.automations.scenes.resume}</span>
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="destructive"
                   className="min-w-0 flex-1"
-                  onClick={onPause}
+                  onClick={onStop}
                 >
-                  <Pause data-icon="inline-start" />
-                  <span className="truncate">{t.automations.scenes.pause}</span>
+                  <Square data-icon="inline-start" />
+                  <span className="truncate">{t.automations.scenes.stop}</span>
                 </Button>
-              )}
-              {scene.is_paused && (
-                <Button type="button" size="sm" className="min-w-0 flex-1" onClick={onResume}>
-                  <Play data-icon="inline-start" />
-                  <span className="truncate">{t.automations.scenes.resume}</span>
-                </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                className="min-w-0 flex-1"
-                onClick={onStop}
-              >
-                <Square data-icon="inline-start" />
-                <span className="truncate">{t.automations.scenes.stop}</span>
-              </Button>
-              {!isChecking && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="outline"
-                      className="shrink-0"
-                      aria-label={t.automations.scenes.nextStep}
-                      onClick={onSkipStep}
-                    >
-                      <SkipForward />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t.automations.scenes.nextStep}</TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-          </TooltipProvider>
+                {!isChecking && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="outline"
+                        className="shrink-0"
+                        aria-label={t.automations.scenes.nextStep}
+                        onClick={onSkipStep}
+                      >
+                        <SkipForward />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t.automations.scenes.nextStep}</TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+            </TooltipProvider>
+          </>
         ) : (
-          <div className="flex flex-col items-start gap-1">
-            <Button
-              type="button"
-              size="sm"
-              disabled={!canRun}
-              onClick={onTrigger}
-            >
-              <Play data-icon="inline-start" />
-              <span>{t.automations.scenes.trigger}</span>
-            </Button>
-            {isDirty && (
-              <p className="text-center text-[11px] text-muted-foreground">
-                {t.automations.scenes.saveBeforeRun}
-              </p>
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <StatusBadge
+                  tone={displayStatus.tone}
+                  label={badgeLabel}
+                  pulse={displayStatus.pulse}
+                />
+                {relTime && (
+                  <span
+                    title={exactTime}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                  >
+                    <Clock className="size-3" />
+                    <span>{relTime}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                {lastRun && onReset && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={resetting}
+                    onClick={onReset}
+                  >
+                    <RotateCcw data-icon="inline-start" />
+                    <span>{t.automations.scenes.reset}</span>
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={!canRun}
+                  onClick={onTrigger}
+                >
+                  <Play data-icon="inline-start" />
+                  <span>{t.automations.scenes.trigger}</span>
+                </Button>
+              </div>
+            </div>
+
+            {lastRun?.status === "error" && (firstFailedStep || lastRun.error) && (
+              <div className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+                <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                <span className="line-clamp-2">
+                  {firstFailedStep
+                    ? t.automations.scenes.stepErrorAt
+                        .replace("{{step}}", String(firstFailedStep.step + 1))
+                        .replace("{{reason}}", formatStepError(firstFailedStep, t).title)
+                    : t.automations.scenes.startupTimeoutError}
+                </span>
+              </div>
             )}
-          </div>
+          </>
         )}
       </CardContent>
     </Card>

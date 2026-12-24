@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 
-const GRID_CLASS: Record<220 | 240 | 280, string> = {
+const GRID_CLASS: Record<180 | 220 | 240 | 280, string> = {
+  180: "grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] sm:gap-3",
   220: "grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-2.5",
   240: "grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-2.5",
   280: "grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3",
@@ -23,10 +24,31 @@ export function CardGridSkeleton({
   className,
 }: {
   count?: number
-  minWidth?: 220 | 240 | 280
+  minWidth?: 180 | 220 | 240 | 280
   compact?: boolean
   className?: string
 }) {
+  if (minWidth === 180) {
+    return (
+      <div className={cn(GRID_CLASS[minWidth], className)}>
+        {Array.from({ length: count }).map((_, i) => (
+          <Card key={i} size="sm" className="min-h-[128px] justify-between">
+            <div className="flex flex-1 flex-col justify-between gap-3 px-3">
+              <div className="flex min-h-10 items-center justify-between gap-2">
+                <Skeleton className="size-10 shrink-0 rounded-xl" />
+                <Skeleton className="h-6 w-11 shrink-0 rounded-full" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+    )
+  }
+
   return (
     <div className={cn(GRID_CLASS[minWidth], className)}>
       {Array.from({ length: count }).map((_, i) => (

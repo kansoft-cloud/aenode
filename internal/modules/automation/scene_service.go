@@ -453,3 +453,21 @@ func (s *SceneService) SkipStep(ctx context.Context, id string) error {
 	}
 	return s.runner.SkipStep(ctx, id)
 }
+
+func (s *SceneService) Reset(ctx context.Context, id string) error {
+	sc, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if s.runner != nil && s.runner.IsRunning(id) {
+		return ErrSceneAlreadyRunning
+	}
+	sc.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	if err := s.repo.Update(ctx, sc); err != nil {
+		return err
+	}
+	if s.runner != nil {
+		s.runner.ResetLastRun(id)
+	}
+	return nil
+}

@@ -7,7 +7,6 @@ import {
   CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -175,27 +174,25 @@ export function ControllerCard({
         </CardHeader>
 
         {!reorderMode && (
-          <>
-            <CardContent className={cn("pt-0", !isOnline && "opacity-65")}>
-              <div className="grid grid-cols-2 gap-2">
-                <MetricTile
-                  label="CPU"
-                  valueText={telemetry?.cpu != null ? `${telemetry.cpu.toFixed(2)}%` : "--"}
-                  percent={telemetry?.cpu ?? null}
-                  online={isOnline}
-                />
-                <MetricTile
-                  label="RAM"
-                  valueText={
-                    telemetry?.ramPercent != null ? `${telemetry.ramPercent.toFixed(2)}%` : "--"
-                  }
-                  percent={telemetry?.ramPercent ?? null}
-                  online={isOnline}
-                />
-              </div>
-            </CardContent>
+          <CardContent className={cn("flex flex-col gap-2.5 pt-0", !isOnline && "opacity-65")}>
+            <div className="grid grid-cols-2 gap-2">
+              <MetricTile
+                label="CPU"
+                valueText={telemetry?.cpu != null ? `${telemetry.cpu.toFixed(2)}%` : "--"}
+                percent={telemetry?.cpu ?? null}
+                online={isOnline}
+              />
+              <MetricTile
+                label="RAM"
+                valueText={
+                  telemetry?.ramPercent != null ? `${telemetry.ramPercent.toFixed(2)}%` : "--"
+                }
+                percent={telemetry?.ramPercent ?? null}
+                online={isOnline}
+              />
+            </div>
 
-            <CardFooter className={cn("justify-between py-2.5", !isOnline && "opacity-65")}>
+            <div className="flex items-center justify-between gap-2">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span
@@ -220,8 +217,8 @@ export function ControllerCard({
                   label={isOnline ? t.common.online : t.common.offline}
                 />
               </div>
-            </CardFooter>
-          </>
+            </div>
+          </CardContent>
         )}
       </Card>
     </TooltipProvider>

@@ -82,6 +82,9 @@ func (r *mockGateSceneRepo) SetRunningState(ctx context.Context, id string, isRu
 	r.mu.Unlock()
 	return nil
 }
+func (r *mockGateSceneRepo) SetRuntimeState(ctx context.Context, id string, state SceneRuntimeState) error {
+	return nil
+}
 func (r *mockGateSceneRepo) ListRunningScenes(ctx context.Context) ([]*Scene, error) {
 	return nil, nil
 }

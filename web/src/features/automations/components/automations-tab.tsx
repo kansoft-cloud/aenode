@@ -69,7 +69,7 @@ function SortableAutomationCard({ automation }: { automation: AutomationItem }) 
   )
 }
 
-export function AutomationsTab({ showAddButton = true }: { showAddButton?: boolean }) {
+export function AutomationsTab() {
   const { t, tError } = useI18n()
   const { user } = useAuth()
   const perms = user?.role?.permissions
@@ -79,6 +79,7 @@ export function AutomationsTab({ showAddButton = true }: { showAddButton?: boole
   const [search, setSearch] = React.useState("")
   const [deleteTarget, setDeleteTarget] = React.useState<AutomationItem | null>(null)
   const [triggerTarget, setTriggerTarget] = React.useState<AutomationItem | null>(null)
+  const [stopTarget, setStopTarget] = React.useState<AutomationItem | null>(null)
   const [togglingIds, setTogglingIds] = React.useState<Set<string>>(() => new Set())
   const [isReordering, setIsReordering] = React.useState(false)
   const [loadingReorder, setLoadingReorder] = React.useState(false)
@@ -267,7 +268,7 @@ export function AutomationsTab({ showAddButton = true }: { showAddButton?: boole
               </Button>
             )}
 
-            {showAddButton && canManage && (
+            {canManage && (
               <Button type="button" onClick={() => navigate("/automations/new")}>
                 <Plus data-icon="inline-start" />
                 <span>{t.automations.workflows.add}</span>
@@ -348,7 +349,7 @@ export function AutomationsTab({ showAddButton = true }: { showAddButton?: boole
                     canOperate ? (item, isEnabled) => void handleToggle(item, isEnabled) : undefined
                   }
                   onTrigger={canOperate ? setTriggerTarget : undefined}
-                  onStop={canOperate ? (item) => void handleStop(item) : undefined}
+                  onStop={canOperate ? setStopTarget : undefined}
                   onDelete={canManage ? setDeleteTarget : undefined}
                 />
               )
@@ -388,6 +389,24 @@ export function AutomationsTab({ showAddButton = true }: { showAddButton?: boole
             : ""
         }
         confirmLabel={t.automations.rules.trigger}
+      />
+
+      <ConfirmSheet
+        open={stopTarget !== null}
+        onClose={() => setStopTarget(null)}
+        onConfirm={() => {
+          if (!stopTarget) return
+          const target = stopTarget
+          setStopTarget(null)
+          void handleStop(target)
+        }}
+        title={t.automations.workflows.stopConfirmTitle}
+        description={
+          stopTarget
+            ? t.automations.workflows.stopConfirmDesc.replace("{{name}}", stopTarget.name)
+            : ""
+        }
+        confirmLabel={t.automations.workflows.stop}
       />
 
       <ConfirmSheet

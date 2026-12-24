@@ -4,7 +4,12 @@ import { useNavigate } from "react-router"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
-import { getIOPointDisplayInfo, type IOValueLabels } from "@/shared/lib/io-point-display"
+import {
+  getIOAlarmSeverityStyle,
+  getIOPointDisplayInfo,
+  getIOStatusColorStyle,
+  type IOValueLabels,
+} from "@/shared/lib/io-point-display"
 import { IO_ROLE_ICON, useIORoleLabel } from "@/shared/lib/io-role"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { StatusBadge } from "@/shared/components/status-badge"
@@ -130,6 +135,10 @@ function OperationSheetPointRow({
   const livePt = useLiveOperationPoint(pt)
   const info = getIOPointDisplayInfo(livePt, valueLabels)
   const isActive = Boolean(deviceOnline && pt.role === "switch_control" && info.isSwitchOn)
+  const isAlarm = Boolean(deviceOnline && pt.role === "alarm" && info.isAlarmActive)
+  const alarmStyle = isAlarm ? getIOAlarmSeverityStyle(info.alarmSeverity) : null
+  const isSensor = Boolean(deviceOnline && pt.role === "sensor")
+  const isStatus = Boolean(deviceOnline && pt.role === "status" && info.hasValue)
   const isSpinning = useMinLoading(writing, 200)
   const [displayActive, setDisplayActive] = React.useState(isActive)
   if (!isSpinning && displayActive !== isActive) {
@@ -147,14 +156,18 @@ function OperationSheetPointRow({
           <div
             className={cn(
               "relative flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-200",
-              displayActive
-                ? "bg-primary/15 text-primary"
-                : pt.role === "sensor"
-                  ? "bg-(--sensor)/15 text-(--sensor)"
-                  : "bg-muted text-foreground"
+              alarmStyle
+                ? alarmStyle.iconBg
+                : displayActive
+                  ? "bg-primary/15 text-primary"
+                  : isSensor
+                    ? "bg-(--sensor)/15 text-(--sensor)"
+                    : isStatus
+                      ? getIOStatusColorStyle(info.statusColor).iconBg
+                      : "bg-muted text-muted-foreground"
             )}
           >
-            {displayActive && <span aria-hidden className="device-icon-ring" />}
+            {displayActive && <span aria-hidden className="step-icon-ring" />}
             <span className="relative z-10 flex items-center justify-center">
               <SmoothLoadingIcon icon={RoleIcon} loading={isSpinning} className="size-4" />
             </span>
@@ -168,7 +181,9 @@ function OperationSheetPointRow({
           </div>
         </div>
 
-        {!isControl && <PointReadonlyValue pt={pt} valueLabels={valueLabels} />}
+        {!isControl && (
+          <PointReadonlyValue pt={pt} valueLabels={valueLabels} className="max-w-[45%]" />
+        )}
         {isInlineControl && (
           <PointControlWidget
             pt={pt}

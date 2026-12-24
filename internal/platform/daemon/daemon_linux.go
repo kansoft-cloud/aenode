@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 const (
@@ -225,10 +226,46 @@ func stopService() error {
 		if proc, err := os.FindProcess(pid); err == nil {
 			_ = proc.Signal(syscall.SIGTERM)
 		}
+		waitPIDExit(pid, 10*time.Second)
 	}
 	_ = os.Remove(pidPath)
 	fmt.Println("aenode đã dừng.")
 	return nil
+}
+
+func waitPIDExit(pid int, timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		proc, err := os.FindProcess(pid)
+		if err != nil || proc.Signal(syscall.Signal(0)) != nil {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
+func IsServiceRunning() bool {
+	return RunMode() != "foreground"
+}
+
+func RunMode() string {
+	if hasSystemdUser() && exec.Command("systemctl", "--user", "is-active", "--quiet", serviceName+".service").Run() == nil {
+		return "systemd"
+	}
+	if hasOpenRC() && fileExists(openrcInitPath) && exec.Command("rc-service", serviceName, "status").Run() == nil {
+		return "openrc"
+	}
+	if _, dir, err := resolveExe(); err == nil {
+		if _, alive := readAlivePID(pidFilePath(dir)); alive {
+			return "pidfile"
+		}
+	}
+	return "foreground"
+}
+
+func IsSupervisedService() bool {
+	mode := RunMode()
+	return mode == "systemd" || mode == "openrc"
 }
 
 func statusService() error {

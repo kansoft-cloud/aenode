@@ -280,7 +280,8 @@
       "usersRoles": "Users & Roles",
       "types": "Catalog Types",
       "cloud": "Cloud Tunnel",
-      "backup": "Backup & Restore"
+      "backup": "Backup & Restore",
+      "system": "System"
     },
     "descriptions": {
       "usersRoles": "Manage accounts and role permissions",
@@ -1349,6 +1350,40 @@
       "importConfirm": "Current data will be completely overwritten by the backup. Continue?",
       "importSuccess": "Restore succeeded. Node is restarting...",
       "importRestartTimeout": "Restart timed out. Please reload the page manually."
+    },
+    "update": {
+      "nodeInfoTitle": "Node Information",
+      "version": "Version",
+      "commit": "Commit",
+      "buildDate": "Build Date",
+      "platform": "Platform",
+      "sectionTitle": "Software Update",
+      "sectionDesc": "Check for the latest release from GitHub Releases and update this Node directly.",
+      "checkButton": "Check for Updates",
+      "checking": "Checking...",
+      "updateButton": "Update Now",
+      "forceUpdateButton": "Reinstall This Version",
+      "currentVersion": "Current Version",
+      "latestVersion": "Latest Version",
+      "checkedAt": "Last checked",
+      "viewRelease": "View release notes on GitHub",
+      "statusUpToDate": "Up to date",
+      "statusAvailable": "Update available",
+      "statusSameHashDiff": "SHA256 mismatch",
+      "statusUnchecked": "Not checked",
+      "confirmTitle": "Confirm Node Update",
+      "confirmDesc": "Node will download {version}, verify SHA256, and restart automatically. Web connection may briefly disconnect.",
+      "confirmAction": "Update",
+      "stages": {
+        "checking": "Checking release...",
+        "downloading": "Downloading update...",
+        "verifying": "Verifying SHA256...",
+        "applying": "Replacing binary...",
+        "restarting": "Restarting Node...",
+        "failed": "Update failed"
+      },
+      "restartTimeout": "Restart timed out. Please reload the page manually.",
+      "startedNotice": "Update download started."
     }
   }
 }

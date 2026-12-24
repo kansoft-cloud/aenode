@@ -16,6 +16,9 @@ import type {
   CloudBackupStatus,
   CloudConfig,
   RoleItem,
+  SystemUpdateCheck,
+  SystemUpdateProgress,
+  SystemUpdateStatus,
   UserItem,
 } from "./types"
 
@@ -253,4 +256,22 @@ export async function fetchHealthStartedAt(): Promise<string | null> {
   if (!res.ok) throw new Error(`health ${res.status}`)
   const data = (await res.json()) as { started_at?: string }
   return data.started_at ?? null
+}
+
+export function getSystemUpdateStatus() {
+  return apiRequest<SystemUpdateStatus>("/api/v1/system/update/status")
+}
+
+export function checkSystemUpdate() {
+  return apiRequest<SystemUpdateCheck>("/api/v1/system/update/check", {
+    method: "POST",
+  })
+}
+
+export function applySystemUpdate(force = false) {
+  return apiRequest<SystemUpdateProgress>("/api/v1/system/update/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ force }),
+  })
 }

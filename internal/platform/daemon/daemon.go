@@ -40,6 +40,8 @@ func HandleCLI(args []string) (bool, error) {
 		return true, installService()
 	case "uninstall":
 		return true, uninstallService()
+	case "update":
+		return true, updateCommand(args[1:])
 	default:
 		printUsage()
 		return true, fmt.Errorf("unknown command: %s", args[0])
@@ -57,6 +59,7 @@ Commands:
   status      Kiểm tra trạng thái service
   install     Tạo lại symlink/PATH cho aenode
   uninstall   Dừng service, gỡ symlink/PATH và xóa cấu hình service
+  update      Kiểm tra và cập nhật aenode lên phiên bản mới
   version     Hiển thị phiên bản aenode`)
 }
 

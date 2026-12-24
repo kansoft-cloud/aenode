@@ -137,3 +137,54 @@ func readAlivePID(pidPath string) (int, bool) {
 	}
 	return 0, false
 }
+
+func IsServiceRunning() bool {
+	return RunMode() != "foreground"
+}
+
+func RunMode() string {
+	_, dir, err := resolveExe()
+	if err != nil {
+		return "foreground"
+	}
+	if _, alive := readAlivePID(pidFilePath(dir)); alive {
+		return "windows_background"
+	}
+	return "foreground"
+}
+
+func IsSupervisedService() bool {
+	return false
+}
+
+func ReexecNewBinary(exePath string) error {
+	dir := filepath.Dir(exePath)
+	cmd := exec.Command(exePath, os.Args[1:]...)
+	cmd.Dir = dir
+
+	if RunMode() == "windows_background" {
+		logFile, err := serviceLogPath(dir)
+		if err != nil {
+			return err
+		}
+		f, err := os.OpenFile(logFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		cmd.Stdout = f
+		cmd.Stderr = f
+		cmd.SysProcAttr = &syscall.SysProcAttr{
+			CreationFlags: createNoWindow | detachedProcess,
+		}
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		return os.WriteFile(pidFilePath(dir), []byte(strconv.Itoa(cmd.Process.Pid)), 0o644)
+	}
+
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Start()
+}

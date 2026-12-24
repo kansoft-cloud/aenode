@@ -280,7 +280,8 @@
       "usersRoles": "Người dùng & Vai trò",
       "types": "Danh mục Loại",
       "cloud": "Kết nối Cloud",
-      "backup": "Sao lưu & Khôi phục"
+      "backup": "Sao lưu & Khôi phục",
+      "system": "Hệ thống"
     },
     "descriptions": {
       "usersRoles": "Quản lý tài khoản và phân quyền truy cập",
@@ -1349,6 +1350,40 @@
       "importConfirm": "Dữ liệu hiện tại sẽ bị ghi đè hoàn toàn bởi bản sao lưu. Tiếp tục?",
       "importSuccess": "Khôi phục thành công. Node đang khởi động lại...",
       "importRestartTimeout": "Khởi động lại quá thời gian chờ. Vui lòng tải lại trang thủ công."
+    },
+    "update": {
+      "nodeInfoTitle": "Thông tin Node",
+      "version": "Phiên bản",
+      "commit": "Commit",
+      "buildDate": "Ngày build",
+      "platform": "Nền tảng",
+      "sectionTitle": "Cập nhật phiên bản",
+      "sectionDesc": "Kiểm tra bản phát hành mới nhất từ GitHub Releases và cập nhật trực tiếp cho Node.",
+      "checkButton": "Kiểm tra cập nhật",
+      "checking": "Đang kiểm tra...",
+      "updateButton": "Cập nhật ngay",
+      "forceUpdateButton": "Cập nhật lại bản này",
+      "currentVersion": "Phiên bản hiện tại",
+      "latestVersion": "Phiên bản mới nhất",
+      "checkedAt": "Kiểm tra lúc",
+      "viewRelease": "Xem ghi chú phát hành trên GitHub",
+      "statusUpToDate": "Đã mới nhất",
+      "statusAvailable": "Có bản cập nhật mới",
+      "statusSameHashDiff": "Khác mã SHA256",
+      "statusUnchecked": "Chưa kiểm tra",
+      "confirmTitle": "Xác nhận cập nhật Node",
+      "confirmDesc": "Node sẽ tải bản {version}, xác minh SHA256 và tự khởi động lại. Kết nối giao diện có thể gián đoạn trong vài giây.",
+      "confirmAction": "Cập nhật",
+      "stages": {
+        "checking": "Đang kiểm tra bản phát hành...",
+        "downloading": "Đang tải gói cập nhật...",
+        "verifying": "Đang xác minh SHA256...",
+        "applying": "Đang thay thế binary...",
+        "restarting": "Đang khởi động lại Node...",
+        "failed": "Cập nhật thất bại"
+      },
+      "restartTimeout": "Khởi động lại quá thời gian chờ. Vui lòng tải lại trang thủ công.",
+      "startedNotice": "Đã bắt đầu tải bản cập nhật."
     }
   }
 }

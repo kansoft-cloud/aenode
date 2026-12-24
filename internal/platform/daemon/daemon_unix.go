@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 const unixSymlinkPath = "/usr/local/bin/aenode"
@@ -124,4 +125,9 @@ func removeSymlinkIfOwned(linkPath, exePath string) {
 	if err := os.Remove(linkPath); err != nil && os.IsPermission(err) {
 		_ = runPrivileged("rm", "-f", linkPath)
 	}
+}
+
+func ReexecNewBinary(exePath string) error {
+	args := append([]string{exePath}, os.Args[1:]...)
+	return syscall.Exec(exePath, args, os.Environ())
 }

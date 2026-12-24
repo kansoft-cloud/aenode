@@ -4,6 +4,7 @@ import {
   HardDriveDownload,
   MapPin,
   Router,
+  Server,
   Shield,
   Smartphone,
   User,
@@ -81,6 +82,15 @@ export function getSettingsNavGroups(
                 to: "/settings/backup",
                 label: t.settings.tabs.backup,
                 icon: HardDriveDownload,
+              },
+            ]
+          : []),
+        ...(canSeeCloud
+          ? [
+              {
+                to: "/settings/system",
+                label: t.settings.tabs.system,
+                icon: Server,
               },
             ]
           : []),

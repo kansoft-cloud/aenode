@@ -144,3 +144,18 @@ func uninstallService() error {
 	}
 	return nil
 }
+
+func IsServiceRunning() bool {
+	return exec.Command("launchctl", "print", launchdTarget()).Run() == nil
+}
+
+func RunMode() string {
+	if IsServiceRunning() {
+		return "launchd"
+	}
+	return "foreground"
+}
+
+func IsSupervisedService() bool {
+	return IsServiceRunning()
+}

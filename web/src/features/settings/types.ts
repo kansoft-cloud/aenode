@@ -77,3 +77,48 @@ export interface CloudBackupPushResult {
   deduplicated: boolean
   created_at: string
 }
+
+export interface SystemNodeInfo {
+  version: string
+  commit?: string
+  build_date?: string
+  os: string
+  arch: string
+  run_mode: string
+}
+
+export interface SystemUpdateCheck {
+  current_version: string
+  latest_version: string
+  has_update: boolean
+  same_version_diff_hash: boolean
+  asset_name: string
+  expected_sha256: string
+  current_sha256: string
+  release_url: string
+  checked_at: string
+}
+
+export type SystemUpdateStage =
+  | "idle"
+  | "checking"
+  | "downloading"
+  | "verifying"
+  | "applying"
+  | "restarting"
+  | "failed"
+
+export interface SystemUpdateProgress {
+  stage: SystemUpdateStage
+  downloaded_bytes: number
+  total_bytes: number
+  percent: number
+  target_version?: string
+  error?: string
+}
+
+export interface SystemUpdateStatus {
+  node: SystemNodeInfo
+  last_check: SystemUpdateCheck | null
+  progress: SystemUpdateProgress
+}

@@ -20,6 +20,7 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/modules/system/backup"
 	"github.com/kansoft-cloud/aenode/internal/modules/system/cloud"
 	"github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
+	sysupdate "github.com/kansoft-cloud/aenode/internal/modules/system/update"
 	"github.com/kansoft-cloud/aenode/internal/modules/user"
 	"github.com/kansoft-cloud/aenode/internal/modules/zone"
 	"github.com/kansoft-cloud/aenode/internal/version"
@@ -50,6 +51,7 @@ type RouterConfig struct {
 	SystemMetricsHandler *metrics.Handler
 	CloudConfigHandler   *cloud.Handler
 	BackupHandler        *backup.Handler
+	SystemUpdateHandler  *sysupdate.Handler
 	OverviewHandler      *overview.Handler
 	WSHandler            http.Handler
 	CloudTokenVerifier   middleware.CloudTokenVerifier
@@ -402,6 +404,11 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				sysRouter.With(middleware.RequirePermission("system", "manage")).Post("/backup/cloud/push", cfg.BackupHandler.CloudPush)
 				sysRouter.With(middleware.RequirePermission("system", "manage")).Get("/backup/export", cfg.BackupHandler.Export)
 				sysRouter.With(middleware.RequirePermission("system", "manage")).Post("/backup/import", cfg.BackupHandler.Import)
+			}
+			if cfg.SystemUpdateHandler != nil {
+				sysRouter.With(middleware.RequirePermission("system", "read")).Get("/update/status", cfg.SystemUpdateHandler.GetStatus)
+				sysRouter.With(middleware.RequirePermission("system", "read")).Post("/update/check", cfg.SystemUpdateHandler.Check)
+				sysRouter.With(middleware.RequirePermission("system", "manage")).Post("/update/apply", cfg.SystemUpdateHandler.Apply)
 			}
 			if cfg.AuditLogHandler != nil {
 				sysRouter.Route("/audit-logs", func(auditRouter chi.Router) {

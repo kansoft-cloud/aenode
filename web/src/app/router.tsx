@@ -82,6 +82,9 @@ const SettingsProfilePage = lazyRoute(() =>
 const SettingsRolesPage = lazyRoute(() =>
   import("@/features/settings/settings-roles-page").then((m) => ({ default: m.SettingsRolesPage }))
 )
+const SettingsSystemPage = lazyRoute(() =>
+  import("@/features/settings/settings-system-page").then((m) => ({ default: m.SettingsSystemPage }))
+)
 const SettingsUsersPage = lazyRoute(() =>
   import("@/features/settings/settings-users-page").then((m) => ({ default: m.SettingsUsersPage }))
 )
@@ -234,6 +237,7 @@ export function AppRouter() {
                 </Route>
                 <Route element={<PermissionRoute checks={[["system", "read"]]} />}>
                   <Route path="cloud" element={<SettingsCloudPage />} />
+                  <Route path="system" element={<SettingsSystemPage />} />
                 </Route>
                 <Route element={<PermissionRoute checks={[["system", "manage"]]} />}>
                   <Route path="backup" element={<SettingsBackupPage />} />

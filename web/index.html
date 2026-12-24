@@ -7,7 +7,6 @@
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180x180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#fafafa" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Automation Engine" />
@@ -22,9 +21,18 @@
           locale = localStorage.getItem("ae_locale")
         } catch (_) {}
         var isDark = theme === "dark"
+        var themeColorValue = isDark ? "#171717" : "#fafafa"
         root.classList.add(isDark ? "dark" : "light")
-        var themeColor = document.querySelector('meta[name="theme-color"]')
-        if (themeColor) themeColor.setAttribute("content", isDark ? "#171717" : "#fafafa")
+        root.style.colorScheme = isDark ? "dark" : "light"
+        root.style.backgroundColor = themeColorValue
+        var existingThemeColors = document.head.querySelectorAll('meta[name="theme-color"]')
+        for (var i = 0; i < existingThemeColors.length; i++) {
+          existingThemeColors[i].remove()
+        }
+        var themeColorMeta = document.createElement("meta")
+        themeColorMeta.name = "theme-color"
+        themeColorMeta.content = themeColorValue
+        document.head.appendChild(themeColorMeta)
         if (locale !== "vi" && locale !== "en") {
           var lang = (navigator.language || "").toLowerCase()
           locale = lang.indexOf("vi") === 0 ? "vi" : "en"

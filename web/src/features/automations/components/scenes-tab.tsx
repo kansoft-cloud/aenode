@@ -258,7 +258,7 @@ export function ScenesTab() {
                 aria-label={t.operations.manage.reorder}
                 disabled={loadingReorder || loading || scenes.length === 0}
                 onClick={() => void handleEnterReorder()}
-                className="max-@lg:size-8 max-@lg:px-0"
+                className="max-@lg:size-8 max-@lg:gap-0 max-@lg:px-0!"
               >
                 {loadingReorder ? (
                   <Spinner data-icon="inline-start" className="max-@lg:m-0" />

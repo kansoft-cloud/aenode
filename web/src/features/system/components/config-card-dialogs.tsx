@@ -2,18 +2,11 @@ import * as React from "react"
 import { Check, ClipboardPaste, Copy } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { useI18n } from "@/i18n"
 import { ConfirmSheet } from "@/shared/components/confirm-sheet"
+import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { copyText } from "@/shared/lib/clipboard"
 import { parseControllerUIConfig, type ControllerUIConfig } from "../lib/controller-config-schema"
 import type { BoardProfileTemplate, IOPointItem } from "../types"
@@ -141,34 +134,17 @@ export function ConfigCardDialogs({
         confirmLabel={cfgT.switchProfileConfirm}
       />
 
-      <Dialog
+      <ResponsiveSheet
         open={jsonOpen}
-        onOpenChange={(open) => {
+        onClose={() => {
           setJsonError(null)
-          onJsonOpenChange(open)
+          onJsonOpenChange(false)
         }}
-      >
-        <DialogContent className="flex max-h-[85dvh] max-w-2xl flex-col overflow-hidden">
-          <DialogHeader className="shrink-0">
-            <DialogTitle>{cfgT.advancedJson}</DialogTitle>
-            <DialogDescription>{cfgT.advancedJsonDesc}</DialogDescription>
-          </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col gap-2">
-            <Textarea
-              value={jsonDraft}
-              onChange={(e) => {
-                onJsonDraftChange(e.target.value)
-                setJsonError(null)
-              }}
-              aria-invalid={Boolean(jsonError)}
-              spellCheck={false}
-              className="h-[48dvh] min-h-48 max-h-full field-sizing-fixed flex-1 resize-none overflow-y-auto font-mono text-xs"
-            />
-            {jsonError && (
-              <p className="shrink-0 text-xs text-destructive">{jsonError}</p>
-            )}
-          </div>
-          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-2 sm:justify-between">
+        title={cfgT.advancedJson}
+        description={cfgT.advancedJsonDesc}
+        size="lg"
+        footer={
+          <div className="flex w-full flex-row flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -205,9 +181,25 @@ export function ConfigCardDialogs({
               {savingJson && <Spinner data-icon="inline-start" />}
               <span>{t.common.save}</span>
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        }
+      >
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          <Textarea
+            value={jsonDraft}
+            onChange={(e) => {
+              onJsonDraftChange(e.target.value)
+              setJsonError(null)
+            }}
+            aria-invalid={Boolean(jsonError)}
+            spellCheck={false}
+            className="h-[48dvh] min-h-48 max-h-full field-sizing-fixed flex-1 resize-none overflow-y-auto font-mono text-xs"
+          />
+          {jsonError && (
+            <p className="shrink-0 text-xs text-destructive">{jsonError}</p>
+          )}
+        </div>
+      </ResponsiveSheet>
 
       <IoPointUpsertSheet
         open={createPointTarget !== null}

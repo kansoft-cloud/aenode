@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeft, Trash2 } from "lucide-react"
+import { ArrowLeft, MoreVertical, Trash2 } from "lucide-react"
 import { useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -29,7 +30,6 @@ import { AttachIOSheet } from "./components/attach-io-sheet"
 import { DeviceAttachedIOCard } from "./components/device-attached-io-card"
 import {
   attachIOPoints,
-  createDevice,
   createDeviceType,
   deleteDevice,
   detachIOPoint,
@@ -49,7 +49,6 @@ function serializeDeviceForm(data: {
   is_enabled: boolean
   primary_command_io_point_id: string
   primary_feedback_io_point_id: string
-  pending_attach_ids: string[]
 }): string {
   return JSON.stringify(data)
 }
@@ -58,10 +57,10 @@ export function DeviceUpsertPage() {
   const { t, tError } = useI18n()
   const navigate = useNavigate()
   const { deviceId } = useParams<{ deviceId: string }>()
-  const isEdit = Boolean(deviceId)
 
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
+  const [menuOpen, setMenuOpen] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [detachTargetId, setDetachTargetId] = React.useState<string | null>(null)
   const [attachOpen, setAttachOpen] = React.useState(false)
@@ -77,75 +76,54 @@ export function DeviceUpsertPage() {
   const [typeId, setTypeId] = React.useState("")
   const [cmdId, setCmdId] = React.useState("")
   const [fbId, setFbId] = React.useState("")
-  const [pendingAttachPoints, setPendingAttachPoints] = React.useState<AvailableIOPoint[]>([])
   const [initialSnapshot, setInitialSnapshot] = React.useState<string | null>(null)
 
   useDeferredEffect(async (signal) => {
     try {
-      const full =
-        isEdit && deviceId
-          ? await getDevice(deviceId, signal).catch((err) => {
-              if (isAbortError(err)) throw err
-              return null
-            })
-          : null
+      if (!deviceId) {
+        navigate("/devices", { replace: true })
+        return
+      }
+      const full = await getDevice(deviceId, signal).catch((err) => {
+        if (isAbortError(err)) throw err
+        return null
+      })
       if (signal.aborted) return
 
-      if (isEdit && !full) {
+      if (!full) {
         navigate("/devices", { replace: true })
         return
       }
 
       setDevice(full)
-
-      if (full) {
-        const z = full.zone_id ?? ""
-        const tp = full.type_id ?? ""
-        const c = full.primary_command_io_point_id ?? ""
-        const f = full.primary_feedback_io_point_id ?? ""
-        setName(full.name)
-        setIsEnabled(full.is_enabled)
-        setZoneId(z)
-        setSelectedZoneItem(full.zone ?? null)
-        setTypeId(tp)
-        setSelectedTypeItem(full.type ?? null)
-        setCmdId(c)
-        setFbId(f)
-        setPendingAttachPoints([])
-        setInitialSnapshot(
-          serializeDeviceForm({
-            name: full.name.trim(),
-            zone_id: z,
-            type_id: tp,
-            is_enabled: full.is_enabled,
-            primary_command_io_point_id: c,
-            primary_feedback_io_point_id: f,
-            pending_attach_ids: [],
-          })
-        )
-      } else {
-        setName("")
-        setIsEnabled(true)
-        setZoneId("")
-        setSelectedZoneItem(null)
-        setTypeId("")
-        setSelectedTypeItem(null)
-        setCmdId("")
-        setFbId("")
-        setPendingAttachPoints([])
-        setInitialSnapshot(null)
-      }
+      const z = full.zone_id ?? ""
+      const tp = full.type_id ?? ""
+      const c = full.primary_command_io_point_id ?? ""
+      const f = full.primary_feedback_io_point_id ?? ""
+      setName(full.name)
+      setIsEnabled(full.is_enabled)
+      setZoneId(z)
+      setSelectedZoneItem(full.zone ?? null)
+      setTypeId(tp)
+      setSelectedTypeItem(full.type ?? null)
+      setCmdId(c)
+      setFbId(f)
+      setInitialSnapshot(
+        serializeDeviceForm({
+          name: full.name.trim(),
+          zone_id: z,
+          type_id: tp,
+          is_enabled: full.is_enabled,
+          primary_command_io_point_id: c,
+          primary_feedback_io_point_id: f,
+        })
+      )
     } catch (err) {
       if (isAbortError(err) || signal.aborted) return
     } finally {
       if (!signal.aborted) setLoading(false)
     }
-  }, [deviceId, isEdit, navigate])
-
-  const pendingIds = React.useMemo(
-    () => pendingAttachPoints.map((p) => p.id).sort(),
-    [pendingAttachPoints]
-  )
+  }, [deviceId, navigate])
 
   const currentSnapshot = React.useMemo(
     () =>
@@ -156,61 +134,46 @@ export function DeviceUpsertPage() {
         is_enabled: isEnabled,
         primary_command_io_point_id: cmdId,
         primary_feedback_io_point_id: fbId,
-        pending_attach_ids: pendingIds,
       }),
-    [cmdId, fbId, isEnabled, name, pendingIds, typeId, zoneId]
+    [cmdId, fbId, isEnabled, name, typeId, zoneId]
   )
-  const isDirty = !isEdit || (initialSnapshot !== null && currentSnapshot !== initialSnapshot)
+  const isDirty = initialSnapshot !== null && currentSnapshot !== initialSnapshot
   const canSave = Boolean(name.trim()) && isDirty
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!canSave) return
+    if (!canSave || !deviceId) return
     setSaving(true)
     try {
-      if (isEdit && deviceId) {
-        const full = await updateDevice(deviceId, {
-          name: name.trim(),
-          is_enabled: isEnabled,
-          zone_id: zoneId || null,
-          clear_zone: !zoneId,
-          type_id: typeId || null,
-          clear_type: !typeId,
-          primary_command_io_point_id: cmdId || null,
-          clear_primary_command: !cmdId,
-          primary_feedback_io_point_id: fbId || null,
-          clear_primary_feedback: !fbId,
+      const full = await updateDevice(deviceId, {
+        name: name.trim(),
+        is_enabled: isEnabled,
+        zone_id: zoneId || null,
+        clear_zone: !zoneId,
+        type_id: typeId || null,
+        clear_type: !typeId,
+        primary_command_io_point_id: cmdId || null,
+        clear_primary_command: !cmdId,
+        primary_feedback_io_point_id: fbId || null,
+        clear_primary_feedback: !fbId,
+      })
+      setDevice(full)
+      setName(full.name)
+      setIsEnabled(full.is_enabled)
+      setZoneId(full.zone_id ?? "")
+      setTypeId(full.type_id ?? "")
+      setCmdId(full.primary_command_io_point_id ?? "")
+      setFbId(full.primary_feedback_io_point_id ?? "")
+      setInitialSnapshot(
+        serializeDeviceForm({
+          name: full.name.trim(),
+          zone_id: full.zone_id ?? "",
+          type_id: full.type_id ?? "",
+          is_enabled: full.is_enabled,
+          primary_command_io_point_id: full.primary_command_io_point_id ?? "",
+          primary_feedback_io_point_id: full.primary_feedback_io_point_id ?? "",
         })
-        setDevice(full)
-        setName(full.name)
-        setIsEnabled(full.is_enabled)
-        setZoneId(full.zone_id ?? "")
-        setTypeId(full.type_id ?? "")
-        setCmdId(full.primary_command_io_point_id ?? "")
-        setFbId(full.primary_feedback_io_point_id ?? "")
-        setInitialSnapshot(
-          serializeDeviceForm({
-            name: full.name.trim(),
-            zone_id: full.zone_id ?? "",
-            type_id: full.type_id ?? "",
-            is_enabled: full.is_enabled,
-            primary_command_io_point_id: full.primary_command_io_point_id ?? "",
-            primary_feedback_io_point_id: full.primary_feedback_io_point_id ?? "",
-            pending_attach_ids: [],
-          })
-        )
-      } else {
-        const created = await createDevice({
-          name: name.trim(),
-          zone_id: zoneId || undefined,
-          type_id: typeId || undefined,
-          is_enabled: isEnabled,
-        })
-        if (pendingIds.length > 0) {
-          await attachIOPoints(created.id, pendingIds)
-        }
-        navigate("/devices")
-      }
+      )
     } catch (err) {
       toast.error(tError(err))
     } finally {
@@ -219,10 +182,7 @@ export function DeviceUpsertPage() {
   }
 
   const handleDetachIO = async (pointId: string) => {
-    if (!isEdit || !deviceId) {
-      setPendingAttachPoints((prev) => prev.filter((p) => p.id !== pointId))
-      return
-    }
+    if (!deviceId) return
     await detachIOPoint(deviceId, pointId)
     const full = await getDevice(deviceId)
     setDevice(full)
@@ -231,24 +191,17 @@ export function DeviceUpsertPage() {
   }
 
   const handleConfirmAttach = async (picked: AvailableIOPoint[]) => {
-    if (isEdit && deviceId) {
-      await attachIOPoints(deviceId, picked.map((p) => p.id))
-      const full = await getDevice(deviceId)
-      setDevice(full)
-    } else {
-      setPendingAttachPoints((prev) => {
-        const existing = new Set(prev.map((p) => p.id))
-        return [...prev, ...picked.filter((p) => !existing.has(p.id))]
-      })
-    }
+    if (!deviceId) return
+    await attachIOPoints(deviceId, picked.map((p) => p.id))
+    const full = await getDevice(deviceId)
+    setDevice(full)
     setAttachOpen(false)
   }
 
   const attachedIO = device?.io_points ?? []
-  const displayedIO = isEdit ? attachedIO : pendingAttachPoints
 
   return (
-    <div className="@container flex h-[calc(100dvh-10.5rem)] w-full flex-col gap-4 md:h-[calc(100dvh-6.5rem)]">
+    <div data-page-fixed className="@container flex min-h-0 w-full flex-1 flex-col gap-4">
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Button
@@ -261,30 +214,46 @@ export function DeviceUpsertPage() {
             <ArrowLeft />
           </Button>
           <h1 className="truncate text-xl font-bold tracking-tight">
-            {isEdit ? t.operations.manage.editDevice : t.operations.manage.addDevice}
+            {device?.name || t.operations.manage.editDevice}
           </h1>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {isEdit && (
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 data-icon="inline-start" />
-              <span>{t.common.delete}</span>
-            </Button>
-          )}
           <Button
             type="submit"
             form="device-upsert-form"
             disabled={loading || saving || !canSave}
           >
             {saving && <Spinner data-icon="inline-start" />}
-            <span>{isEdit ? t.common.save : t.common.create}</span>
+            <span>{t.common.save}</span>
           </Button>
+          <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="More actions"
+              >
+                <MoreVertical />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-44 p-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setDeleteOpen(true)
+                }}
+              >
+                <Trash2 data-icon="inline-start" />
+                <span>{t.common.delete}</span>
+              </Button>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 
@@ -294,7 +263,7 @@ export function DeviceUpsertPage() {
         <form
           id="device-upsert-form"
           onSubmit={(e) => void handleSave(e)}
-          className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 @2xl:flex-row"
+          className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 pb-3 md:pb-0 @2xl:flex-row"
         >
           <Tabs
             value={activeTab}
@@ -322,7 +291,7 @@ export function DeviceUpsertPage() {
               <CardHeader className="shrink-0">
                 <CardTitle>{t.operations.manage.generalInfo}</CardTitle>
               </CardHeader>
-              <CardContent className="min-h-0 flex-1 overflow-y-auto py-1">
+              <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain py-1">
                 <FieldGroup>
                   <Field>
                     <FormFieldLabel required>{t.operations.manage.deviceName}</FormFieldLabel>
@@ -382,7 +351,7 @@ export function DeviceUpsertPage() {
                 : "@container hidden min-h-0 min-w-0 flex-1 flex-col gap-4 @2xl:flex @2xl:h-full"
             }
           >
-            {isEdit && (
+            {
               <Card size="sm" className="shrink-0">
                 <CardHeader>
                   <CardTitle>{t.operations.manage.primaryIO}</CardTitle>
@@ -435,11 +404,11 @@ export function DeviceUpsertPage() {
                   </div>
                 </CardContent>
               </Card>
-            )}
+            }
 
             <DeviceAttachedIOCard
-              displayedIO={displayedIO}
-              isEdit={isEdit}
+              displayedIO={attachedIO}
+              isEdit
               cmdId={cmdId}
               fbId={fbId}
               onAttachClick={() => setAttachOpen(true)}
@@ -453,7 +422,7 @@ export function DeviceUpsertPage() {
         open={attachOpen}
         onClose={() => setAttachOpen(false)}
         deviceId={deviceId}
-        excludedIds={isEdit ? [] : pendingIds}
+        excludedIds={[]}
         onConfirm={handleConfirmAttach}
       />
 

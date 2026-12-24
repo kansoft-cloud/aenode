@@ -17,14 +17,8 @@ import { CSS } from "@dnd-kit/utilities"
 import { AlertCircle, Cpu, Layers, Plus, Timer, Trash2, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Field, FieldGroup } from "@/components/ui/field"
+import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
@@ -616,41 +610,27 @@ function SceneActionEditDialog({
       : undefined
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="sm:max-w-md"
-        onPointerDownOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-        onInteractOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-        onFocusOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? t.common.edit : t.automations.rules.addAction}
-          </DialogTitle>
-        </DialogHeader>
-
-        <FieldGroup>
+    <ResponsiveSheet
+      open={open}
+      onClose={() => onOpenChange(false)}
+      title={isEdit ? t.common.edit : t.automations.rules.addAction}
+      size="sm"
+      footer={
+        <div className="flex w-full justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button
+            type="button"
+            disabled={isSceneActionIncomplete(draft)}
+            onClick={onSave}
+          >
+            {t.common.save}
+          </Button>
+        </div>
+      }
+    >
+      <FieldGroup>
           <Field>
             <FormFieldLabel required>{t.automations.rules.selectActionType}</FormFieldLabel>
             <Select
@@ -799,20 +779,6 @@ function SceneActionEditDialog({
             </>
           )}
         </FieldGroup>
-
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t.common.cancel}
-          </Button>
-          <Button
-            type="button"
-            disabled={isSceneActionIncomplete(draft)}
-            onClick={onSave}
-          >
-            {t.common.save}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </ResponsiveSheet>
   )
 }

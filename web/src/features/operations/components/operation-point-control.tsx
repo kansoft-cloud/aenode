@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
 import { Slider } from "@/components/ui/slider"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -276,6 +277,7 @@ function LevelPointControl({
   busy,
   placeholder,
   onCommit,
+  onInputSubmit,
 }: {
   config: LevelConfig
   unit?: string
@@ -283,6 +285,7 @@ function LevelPointControl({
   busy: boolean
   placeholder: string
   onCommit: (value: number) => Promise<boolean | void>
+  onInputSubmit?: () => void
 }) {
   const { min, max, step, current } = config
   const [draggingValue, setDraggingValue] = React.useState<number | null>(null)
@@ -308,15 +311,17 @@ function LevelPointControl({
   }
 
   const submitInput = () => {
+    if (!inputVal.trim()) return
     const parsed = Number(inputVal)
     if (!Number.isFinite(parsed)) return
     const clamped = Math.min(max, Math.max(min, parsed))
     setInputVal(String(clamped))
     commitValue(clamped)
+    onInputSubmit?.()
   }
 
   return (
-    <div className="flex w-full flex-col gap-2.5">
+    <div className="flex w-full flex-col gap-3">
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex min-w-0 items-baseline gap-1">
           <span className="truncate text-2xl leading-none font-bold tracking-tight text-foreground tabular-nums">
@@ -339,6 +344,7 @@ function LevelPointControl({
           className="w-full"
         />
       </div>
+      <Separator />
       <form
         className="flex items-center gap-1.5"
         onSubmit={(e) => {
@@ -393,6 +399,7 @@ export function PointControlWidget({
   const dataType = (effectivePt.data_type || "boolean") as IODataType
   const info = getIOPointDisplayInfo(effectivePt, valueLabels)
   const [draftOverride, setDraftOverride] = React.useState<string | null>(null)
+  const [popoverOpen, setPopoverOpen] = React.useState(false)
 
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
 
@@ -459,7 +466,7 @@ export function PointControlWidget({
           : "--"
       return (
         <div className="shrink-0" onClick={stop}>
-          <Popover>
+          <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
             <PopoverTrigger asChild>
               <Button
                 type="button"
@@ -483,6 +490,7 @@ export function PointControlWidget({
                 onCommit={(val) =>
                   onWrite(effectivePt, dataType === "integer" ? Math.round(val) : val)
                 }
+                onInputSubmit={() => setPopoverOpen(false)}
               />
             </PopoverContent>
           </Popover>
@@ -540,7 +548,7 @@ export function PointControlWidget({
   if (compact) {
     return (
       <div className="shrink-0" onClick={stop}>
-        <Popover>
+        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
           <PopoverTrigger asChild>
             <Button
               type="button"
@@ -562,6 +570,7 @@ export function PointControlWidget({
                 if (disabled || writing) return
                 const parsed = parseIOValue(inputValue, dataType)
                 setDraftOverride(null)
+                setPopoverOpen(false)
                 void onWrite(effectivePt, parsed)
               }}
             >

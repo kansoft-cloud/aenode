@@ -119,11 +119,15 @@ export function ThemeProvider({
 
       root.classList.remove("light", "dark")
       root.classList.add(nextTheme)
+      root.style.colorScheme = nextTheme
+      root.style.backgroundColor = THEME_COLORS[nextTheme]
 
-      const themeColorMeta = document.querySelector('meta[name="theme-color"]')
-      if (themeColorMeta) {
-        themeColorMeta.setAttribute("content", THEME_COLORS[nextTheme])
-      }
+      const existingThemeColors = document.head.querySelectorAll('meta[name="theme-color"]')
+      existingThemeColors.forEach((node) => node.remove())
+      const themeColorMeta = document.createElement("meta")
+      themeColorMeta.name = "theme-color"
+      themeColorMeta.content = THEME_COLORS[nextTheme]
+      document.head.appendChild(themeColorMeta)
 
       if (restoreTransitions) {
         restoreTransitions()

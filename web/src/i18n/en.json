@@ -241,7 +241,10 @@
       "rules": "Automations",
       "scenes": "Scenes",
       "active": "active",
-      "online": "online"
+      "online": "online",
+      "running": "running",
+      "ready": "ready",
+      "emptyScenes": "empty"
     },
     "chart": {
       "title": "24h Operations",

@@ -38,14 +38,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import {
   Select,
@@ -232,47 +226,29 @@ export function WorkflowStepEditDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className={cn(
-          isWait ? "max-h-[85dvh] overflow-y-auto sm:max-w-lg" : "sm:max-w-md"
-        )}
-        onKeyDown={(e) => {
-          if (isDialogEnterSafe(e) && !isCompactStepIncomplete(draft)) {
-            e.preventDefault()
-            onSave()
-          }
-        }}
-        onPointerDownOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-        onInteractOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-        onFocusOutside={(e) => {
-          if (
-            e.target instanceof Element &&
-            e.target.closest('[data-slot="combobox-content"]')
-          ) {
-            e.preventDefault()
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-
-        <FieldGroup>
+    <ResponsiveSheet
+      open={open}
+      onClose={() => onOpenChange(false)}
+      title={title}
+      size={isWait ? "md" : "sm"}
+      onKeyDown={(e) => {
+        if (isDialogEnterSafe(e) && !isCompactStepIncomplete(draft)) {
+          e.preventDefault()
+          onSave()
+        }
+      }}
+      footer={
+        <div className="flex w-full justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button type="button" disabled={isCompactStepIncomplete(draft)} onClick={onSave}>
+            {t.common.save}
+          </Button>
+        </div>
+      }
+    >
+      <FieldGroup>
           {draft.type === "delay" && (
             <Field>
               <FormFieldLabel required>
@@ -762,17 +738,7 @@ export function WorkflowStepEditDialog({
             </Field>
           )}
         </FieldGroup>
-
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t.common.cancel}
-          </Button>
-          <Button type="button" disabled={isCompactStepIncomplete(draft)} onClick={onSave}>
-            {t.common.save}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </ResponsiveSheet>
   )
 }
 

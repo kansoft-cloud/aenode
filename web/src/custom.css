@@ -54,63 +54,73 @@
   }
 }
 
-@keyframes alarm-pulse-danger {
-  0%,
+@keyframes alarm-sonar {
+  0% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--sonar-color) 70%, transparent),
+      0 0 0 2px color-mix(in oklab, var(--sonar-color) 45%, transparent),
+      0 0 0 calc(2px + (var(--sonar-spread) - 2px) * 0.5) color-mix(in oklab, var(--sonar-color) 20%, transparent);
+  }
+  49.99% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--sonar-color) 70%, transparent),
+      0 0 0 calc(2px + (var(--sonar-spread) - 2px) * 0.5) color-mix(in oklab, var(--sonar-color) 20%, transparent),
+      0 0 0 var(--sonar-spread) transparent;
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--sonar-color) 70%, transparent),
+      0 0 0 calc(2px + (var(--sonar-spread) - 2px) * 0.5) color-mix(in oklab, var(--sonar-color) 20%, transparent),
+      0 0 0 2px color-mix(in oklab, var(--sonar-color) 45%, transparent);
+  }
   100% {
     box-shadow:
-      0 0 0 2px color-mix(in oklab, var(--color-red-500, var(--status-danger)) 70%, transparent),
-      0 0 0 2px color-mix(in oklab, var(--color-red-500, var(--status-danger)) 35%, transparent);
-  }
-  70% {
-    box-shadow:
-      0 0 0 2px color-mix(in oklab, var(--color-red-500, var(--status-danger)) 70%, transparent),
-      0 0 0 10px transparent;
-  }
-}
-
-@keyframes alarm-pulse-warning {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 2px color-mix(in oklab, var(--color-amber-500, var(--status-warning)) 70%, transparent),
-      0 0 0 2px color-mix(in oklab, var(--color-amber-500, var(--status-warning)) 35%, transparent);
-  }
-  70% {
-    box-shadow:
-      0 0 0 2px color-mix(in oklab, var(--color-amber-500, var(--status-warning)) 70%, transparent),
-      0 0 0 10px transparent;
+      0 0 0 2px color-mix(in oklab, var(--sonar-color) 70%, transparent),
+      0 0 0 var(--sonar-spread) transparent,
+      0 0 0 calc(2px + (var(--sonar-spread) - 2px) * 0.5) color-mix(in oklab, var(--sonar-color) 20%, transparent);
   }
 }
 
 .alarm-pulse-danger {
-  animation: alarm-pulse-danger 1.8s ease-out infinite;
+  --sonar-color: var(--color-red-500, var(--status-danger));
+  --sonar-spread: 12px;
+  animation: alarm-sonar 2.4s linear infinite;
 }
 
 .alarm-pulse-warning {
-  animation: alarm-pulse-warning 1.8s ease-out infinite;
+  --sonar-color: var(--color-amber-500, var(--status-warning));
+  --sonar-spread: 10px;
+  animation: alarm-sonar 3.4s linear infinite;
 }
 
-@keyframes sensor-pulse {
+@keyframes card-ripple-once {
   0% {
     box-shadow:
-      0 0 0 2px color-mix(in oklab, var(--sensor) 60%, transparent),
-      0 0 0 2px color-mix(in oklab, var(--sensor) 40%, transparent);
+      0 0 0 2px color-mix(in oklab, var(--ripple-color) 60%, transparent),
+      0 0 0 2px color-mix(in oklab, var(--ripple-color) 42%, transparent);
   }
   100% {
     box-shadow:
-      0 0 0 2px color-mix(in oklab, var(--sensor) 60%, transparent),
-      0 0 0 10px transparent;
+      0 0 0 2px color-mix(in oklab, var(--ripple-color) 60%, transparent),
+      0 0 0 9px transparent;
   }
 }
 
 .sensor-pulse {
-  animation: sensor-pulse 0.9s ease-out 1;
+  --ripple-color: var(--sensor);
+  animation: card-ripple-once 0.9s ease-out 1;
+}
+
+.control-pulse {
+  --ripple-color: var(--primary);
+  animation: card-ripple-once 0.9s ease-out 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .alarm-pulse-danger,
   .alarm-pulse-warning,
-  .sensor-pulse {
+  .sensor-pulse,
+  .control-pulse {
     animation: none;
   }
 }

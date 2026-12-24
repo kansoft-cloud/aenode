@@ -106,19 +106,27 @@ func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 func (s *Service) queryKPIs(ctx context.Context) (OverviewKPIs, error) {
 	var kpis OverviewKPIs
 
-	// Controllers: online / total
+	// Controllers: online & enabled / total
 	err := s.db.QueryRowContext(ctx, `
-		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_online = 1 THEN 1 ELSE 0 END), 0)
+		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_enabled = 1 AND is_online = 1 THEN 1 ELSE 0 END), 0)
 		FROM controllers;
 	`).Scan(&kpis.Controllers.Total, &kpis.Controllers.Active)
 	if err != nil && err != sql.ErrNoRows {
 		return kpis, fmt.Errorf("count controllers: %w", err)
 	}
 
-	// Devices: active (is_enabled = 1) / total
+	// Devices: online (device enabled + linked controller enabled & online) / total
 	err = s.db.QueryRowContext(ctx, `
-		SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_enabled = 1 THEN 1 ELSE 0 END), 0)
-		FROM devices;
+		SELECT COUNT(*),
+		       COALESCE(SUM(CASE WHEN d.is_enabled = 1 AND c.is_enabled = 1 AND c.is_online = 1 THEN 1 ELSE 0 END), 0)
+		FROM devices d
+		LEFT JOIN io_points pc ON d.primary_command_io_point_id = pc.id
+		LEFT JOIN io_points pf ON d.primary_feedback_io_point_id = pf.id
+		LEFT JOIN controllers c ON c.id = COALESCE(
+			pc.controller_id,
+			pf.controller_id,
+			(SELECT controller_id FROM io_points WHERE device_id = d.id LIMIT 1)
+		);
 	`).Scan(&kpis.Devices.Total, &kpis.Devices.Active)
 	if err != nil && err != sql.ErrNoRows {
 		return kpis, fmt.Errorf("count devices: %w", err)
@@ -146,6 +154,14 @@ func (s *Service) queryKPIs(ctx context.Context) (OverviewKPIs, error) {
 	now := time.Now().UTC()
 	cutoff24h := now.Add(-24 * time.Hour).Format(time.RFC3339)
 	cutoff7d := now.Add(-7 * 24 * time.Hour).Format(time.RFC3339)
+
+	_ = s.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(SUM(CASE WHEN source_type IN ('rule', 'automation_rule') OR action_type = 'rule_fire' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN source_type = 'scene' OR action_type IN ('scene_execute', 'run_scene') THEN 1 ELSE 0 END), 0)
+		FROM activity_logs
+		WHERE created_at >= ?;
+	`, cutoff24h).Scan(&kpis.Rules.Runs24h, &kpis.Scenes.Runs24h)
 
 	_ = s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*)

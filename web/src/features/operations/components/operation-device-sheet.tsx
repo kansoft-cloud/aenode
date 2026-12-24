@@ -138,6 +138,9 @@ function OperationSheetPointRow({
   const isAlarm = Boolean(deviceOnline && pt.role === "alarm" && info.isAlarmActive)
   const alarmStyle = isAlarm ? getIOAlarmSeverityStyle(info.alarmSeverity) : null
   const isSensor = Boolean(deviceOnline && pt.role === "sensor")
+  const isValueControl = Boolean(
+    deviceOnline && (pt.role === "select_control" || pt.role === "level_control")
+  )
   const isStatus = Boolean(deviceOnline && pt.role === "status" && info.hasValue)
   const isSpinning = useMinLoading(writing, 200)
   const [displayActive, setDisplayActive] = React.useState(isActive)
@@ -158,7 +161,7 @@ function OperationSheetPointRow({
               "relative flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-200",
               alarmStyle
                 ? alarmStyle.iconBg
-                : displayActive
+                : displayActive || isValueControl
                   ? "bg-primary/15 text-primary"
                   : isSensor
                     ? "bg-(--sensor)/15 text-(--sensor)"

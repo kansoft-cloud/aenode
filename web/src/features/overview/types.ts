@@ -18,6 +18,7 @@ export interface OverviewHealth {
 export interface KPIItem {
   active: number
   total: number
+  runs_24h?: number
 }
 
 export interface OverviewKPIs {

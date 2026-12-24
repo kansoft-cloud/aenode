@@ -300,7 +300,7 @@ export function ControllerDetailPage() {
 
   return (
     <TooltipProvider delayDuration={150}>
-      <div className="@container flex h-[calc(100dvh-10.5rem)] w-full flex-col gap-4 md:h-[calc(100dvh-6.5rem)]">
+      <div data-page-fixed className="@container flex min-h-0 w-full flex-1 flex-col gap-4">
         <div className="flex shrink-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Button
@@ -333,6 +333,14 @@ export function ControllerDetailPage() {
 
           {canManage && (
             <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="submit"
+                form="controller-detail-form"
+                disabled={loading || saving || !canSave}
+              >
+                {saving && <Spinner data-icon="inline-start" />}
+                <span>{t.common.save}</span>
+              </Button>
               {controller && (
                 <Popover open={menuOpen} onOpenChange={setMenuOpen}>
                   <PopoverTrigger asChild>
@@ -391,14 +399,6 @@ export function ControllerDetailPage() {
                   </PopoverContent>
                 </Popover>
               )}
-              <Button
-                type="submit"
-                form="controller-detail-form"
-                disabled={loading || saving || !canSave}
-              >
-                {saving && <Spinner data-icon="inline-start" />}
-                <span>{t.common.save}</span>
-              </Button>
             </div>
           )}
         </div>
@@ -409,7 +409,7 @@ export function ControllerDetailPage() {
           <form
             id="controller-detail-form"
             onSubmit={(e) => void handleSaveInfo(e)}
-            className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 @2xl:flex-row"
+            className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 pb-3 md:pb-0 @2xl:flex-row"
           >
             <Tabs
               value={activeTab}
@@ -440,7 +440,7 @@ export function ControllerDetailPage() {
                 <CardHeader className="shrink-0">
                   <CardTitle>{t.system.controllers.infoTab}</CardTitle>
                 </CardHeader>
-                <CardContent className="min-h-0 flex-1 overflow-y-auto py-1">
+                <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain py-1">
                   <div className="flex flex-col gap-4">
                     <FieldGroup>
                       <Field>

@@ -24,6 +24,8 @@ interface ResponsiveSheetProps {
   description?: string
   size?: "sm" | "md" | "lg" | "full"
   footer?: React.ReactNode
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>
+  contentClassName?: string
   children: React.ReactNode
 }
 
@@ -61,9 +63,20 @@ export function ResponsiveSheet({
   description,
   size = "md",
   footer,
+  onKeyDown,
+  contentClassName,
   children,
 }: ResponsiveSheetProps) {
   const isDesktop = useIsDesktop()
+
+  const preventComboboxOutside = (e: { target: EventTarget | null; preventDefault: () => void }) => {
+    if (
+      e.target instanceof Element &&
+      e.target.closest('[data-slot="combobox-content"]')
+    ) {
+      e.preventDefault()
+    }
+  }
 
   if (isDesktop) {
     return (
@@ -71,8 +84,13 @@ export function ResponsiveSheet({
         <DialogContent
           className={cn(
             "flex max-h-[85dvh] flex-col",
-            SIZE_CLASSES[size]
+            SIZE_CLASSES[size],
+            contentClassName
           )}
+          onKeyDown={onKeyDown}
+          onPointerDownOutside={preventComboboxOutside}
+          onInteractOutside={preventComboboxOutside}
+          onFocusOutside={preventComboboxOutside}
         >
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
@@ -95,7 +113,10 @@ export function ResponsiveSheet({
       repositionInputs={false}
       onOpenChange={(next) => !next && onClose()}
     >
-      <DrawerContent className={cn(size === "full" ? "h-[92dvh]" : "max-h-[90dvh]")}>
+      <DrawerContent
+        className={cn(size === "full" ? "h-[92dvh]" : "max-h-[90dvh]", contentClassName)}
+        onKeyDown={onKeyDown}
+      >
         <DrawerHeader className="text-left">
           <DrawerTitle className="text-base font-semibold">{title}</DrawerTitle>
           {description ? (
@@ -105,7 +126,7 @@ export function ResponsiveSheet({
           )}
         </DrawerHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4">{children}</div>
-        {footer && <DrawerFooter>{footer}</DrawerFooter>}
+        {footer && <DrawerFooter className="pt-2 pb-2">{footer}</DrawerFooter>}
       </DrawerContent>
     </Drawer>
   )

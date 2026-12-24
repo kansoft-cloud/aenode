@@ -26,12 +26,12 @@ export function SettingsPage() {
     )
 
     return (
-      <div className="flex flex-col gap-4">
-        <h1 className="truncate text-xl font-bold tracking-tight">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <h1 className="shrink-0 truncate text-xl font-bold tracking-tight">
           {activeItem?.label ?? t.settings.title}
         </h1>
 
-        <div className="min-w-0 @container">
+        <div className="-mx-4 -mt-1 min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pt-1 pb-4 @container has-[[data-page-fixed]]:flex has-[[data-page-fixed]]:flex-col has-[[data-page-fixed]]:overflow-hidden has-[[data-page-fixed]]:pb-0">
           <Outlet />
         </div>
       </div>
@@ -39,7 +39,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-6.5rem)] flex-col gap-4">
+    <div data-page-fixed className="flex min-h-0 w-full flex-1 flex-col gap-4">
       <h1 className="shrink-0 text-xl font-bold tracking-tight">{t.settings.title}</h1>
 
       <div className="flex min-h-0 flex-1 flex-row overflow-hidden rounded-xl border bg-card">
@@ -79,7 +79,7 @@ export function SettingsPage() {
           </nav>
         </aside>
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6 @container">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6 @container has-[[data-page-fixed]]:flex has-[[data-page-fixed]]:flex-col has-[[data-page-fixed]]:overflow-hidden">
           <Outlet />
         </div>
       </div>

@@ -248,7 +248,7 @@ export function SortableStepCardList<T>({
   )
 
   return (
-    <Card size="sm" className="flex max-h-full min-h-0 flex-col">
+    <Card size="sm" className="flex min-h-0 flex-col md:max-h-full">
       <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
         {headerTabs ? (
           <>
@@ -263,7 +263,7 @@ export function SortableStepCardList<T>({
 
       <CardContent
         ref={listRef}
-        className="@container flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto"
+        className="@container flex min-h-0 flex-1 flex-col gap-1.5 md:overflow-y-auto"
       >
         {headerExtra}
         {listBody}

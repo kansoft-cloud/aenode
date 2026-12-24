@@ -68,6 +68,14 @@ export function deleteUser(id: string) {
   return apiAction(`/api/v1/users/${id}`, { method: "DELETE" })
 }
 
+export function resetUserPassword(id: string, newPassword: string) {
+  return apiAction(`/api/v1/users/${id}/password`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ new_password: newPassword }),
+  })
+}
+
 export function listRoles(
   cursor?: string,
   limit = DEFAULT_PAGE_LIMIT,

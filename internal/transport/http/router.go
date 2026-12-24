@@ -120,6 +120,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			userRouter.With(middleware.RequirePermission("user", "read")).Get("/{id}", cfg.UserHandler.Get)
 			userRouter.With(middleware.RequirePermission("user", "manage")).Post("/", cfg.UserHandler.Create)
 			userRouter.With(middleware.RequirePermission("user", "manage")).Put("/{id}", cfg.UserHandler.Update)
+			userRouter.With(middleware.RequirePermission("user", "manage")).Put("/{id}/password", cfg.UserHandler.ResetPassword)
 			userRouter.With(middleware.RequirePermission("user", "manage")).Delete("/{id}", cfg.UserHandler.Delete)
 		})
 

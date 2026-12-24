@@ -32,6 +32,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/", h.Create)
 	r.Get("/{id}", h.Get)
 	r.Put("/{id}", h.Update)
+	r.Put("/{id}/password", h.ResetPassword)
 	r.Delete("/{id}", h.Delete)
 }
 
@@ -125,6 +126,35 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusOK, updated)
+}
+
+func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	var input ResetPasswordInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid_request", "invalid request body")
+		return
+	}
+
+	updated, err := h.svc.ResetPassword(r.Context(), id, input.NewPassword)
+	if err != nil {
+		statusCode, errCode, errMsg := mapUserServiceError(err)
+		h.recordFailureAudit(r, "reset_password", &id, nil, errCode, errMsg)
+		response.Error(w, statusCode, errCode, errMsg)
+		return
+	}
+
+	if h.audit != nil && updated != nil {
+		_ = h.audit.RecordFromRequest(r, auditlog.RecordParams{
+			Action:       "reset_password",
+			ResourceType: "user",
+			ResourceID:   &updated.ID,
+			ResourceName: &updated.Username,
+			Status:       "success",
+		})
+	}
+
+	response.Success(w, http.StatusOK, map[string]string{"message": "password updated successfully"})
 }
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {

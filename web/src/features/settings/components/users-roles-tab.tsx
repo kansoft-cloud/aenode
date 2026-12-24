@@ -16,7 +16,7 @@ import { StatusBadge } from "@/shared/components/status-badge"
 import { useCursorList } from "@/shared/hooks/use-cursor-list"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
 import { hasPermission, isFullAccess } from "@/shared/lib/permissions"
-import { createRole, createUser, deleteRole, deleteUser, listRoles, listUsers, updateRole, updateUser } from "../settings-api"
+import { createRole, createUser, deleteRole, deleteUser, listRoles, listUsers, resetUserPassword, updateRole, updateUser } from "../settings-api"
 import type { RoleItem, UserItem } from "../types"
 import { RoleFormSheet, UserFormSheet, UserRoleDeleteSheets } from "./users-roles-sheets"
 
@@ -116,26 +116,50 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
       return
     }
     if (editingUser?.is_system) return
+    if ((!editingUser && password.length < 6) || (editingUser && password.length > 0 && password.length < 6)) {
+      toast.error(t.errors.invalid_password)
+      return
+    }
+    const trimmedDisplayName = displayName.trim()
+    const profileChanged = editingUser
+      ? normalizedUsername !== editingUser.username ||
+        trimmedDisplayName !== editingUser.display_name ||
+        userRole.id !== editingUser.role_id ||
+        userStatus !== editingUser.status
+      : true
+    const passwordChanged = password.length > 0
+    if (editingUser && !profileChanged && !passwordChanged) {
+      setUserSheetOpen(false)
+      return
+    }
     setSavingUser(true)
     try {
       if (editingUser) {
-        const updated = await updateUser(editingUser.id, {
-          username: normalizedUsername,
-          display_name: displayName.trim(),
-          role_id: userRole.id,
-          status: userStatus,
-        })
-        setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)))
+        if (profileChanged) {
+          const updated = await updateUser(editingUser.id, {
+            username: normalizedUsername,
+            display_name: trimmedDisplayName,
+            role_id: userRole.id,
+            status: userStatus,
+          })
+          setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)))
+          setEditingUser(updated)
+        }
+        if (passwordChanged) {
+          await resetUserPassword(editingUser.id, password)
+          toast.success(t.settings.profile.passwordChanged)
+        }
       } else {
         const created = await createUser({
           username: normalizedUsername,
           password,
-          display_name: displayName.trim(),
+          display_name: trimmedDisplayName,
           role_id: userRole.id,
           status: userStatus,
         })
         setUsers((prev) => [created, ...prev])
       }
+      setPassword("")
       setUserSheetOpen(false)
     } catch (err) {
       toast.error(tError(err))

@@ -141,6 +141,9 @@ export function ThemeProvider({
       root.classList.add(nextTheme)
       root.style.colorScheme = nextTheme
       root.style.backgroundColor = THEME_COLORS[nextTheme]
+      if (document.body) {
+        document.body.style.backgroundColor = THEME_COLORS[nextTheme]
+      }
 
       const existingThemeColors = document.head.querySelectorAll('meta[name="theme-color"]')
       existingThemeColors.forEach((node) => node.remove())

@@ -41,6 +41,14 @@
       })()
     </script>
     <style>
+      html,
+      body {
+        background-color: #fafafa;
+      }
+      html.dark,
+      html.dark body {
+        background-color: #171717;
+      }
       #app-splash {
         position: fixed;
         inset: 0;
@@ -49,13 +57,13 @@
         align-items: center;
         justify-content: center;
         padding: 24px;
-        background: oklch(1 0 0);
+        background: oklch(0.985 0 0);
         color: oklch(0.145 0 0);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         transition: opacity 200ms ease;
       }
       html.dark #app-splash {
-        background: oklch(0.145 0 0);
+        background: oklch(0.205 0 0);
         color: oklch(0.985 0 0);
       }
       #app-splash.is-hidden {

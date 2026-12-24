@@ -56,6 +56,21 @@ func (m *mockControllerRepo) GetControllerConfig(ctx context.Context, controller
 	return nil, controller.ErrConfigNotFound
 }
 
+func (m *mockControllerRepo) ResetAllOnlineStatus(ctx context.Context) error {
+	m.updatedOnline = false
+	if m.targetController != nil {
+		m.targetController.IsOnline = false
+	}
+	return nil
+}
+
+func (m *mockControllerRepo) ListSimulationControllers(ctx context.Context) ([]*controller.Controller, error) {
+	if m.targetController != nil && m.targetController.SimulationMode && m.targetController.IsEnabled {
+		return []*controller.Controller{m.targetController}, nil
+	}
+	return nil, nil
+}
+
 func TestMQTTBroker_DataAndLifecycle(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "mqtt_test_pki_*")
 	if err != nil {

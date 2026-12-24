@@ -244,7 +244,9 @@
       "online": "trực tuyến",
       "running": "đang chạy",
       "ready": "sẵn sàng",
-      "emptyScenes": "trống"
+      "emptyScenes": "trống",
+      "networkTotal": "Tổng đã dùng",
+      "networkSampling": "Đang lấy mẫu để dự báo 24h..."
     },
     "chart": {
       "title": "Vận hành 24h gần nhất",
@@ -293,6 +295,14 @@
       "controllerTypes": "Phân loại bo mạch ESP32, Relay...",
       "cloud": "Cấu hình tunnel kết nối Cloud Server",
       "backup": "Xuất hoặc khôi phục cơ sở dữ liệu SQLite"
+    },
+    "systemNetwork": {
+      "title": "Bộ đếm dung lượng bộ điều khiển",
+      "description": "Đặt lại bộ đếm dung lượng mạng trên RAM của tất cả bộ điều khiển để bắt đầu chu kỳ đo mới (ví dụ sau khi đổi SIM NB-IoT).",
+      "resetButton": "Đặt lại toàn bộ bộ đếm",
+      "confirmTitle": "Đặt lại toàn bộ bộ đếm dung lượng?",
+      "confirmDescription": "Toàn bộ số liệu tổng đã dùng và thời gian lấy mẫu của tất cả bộ điều khiển sẽ về 0.",
+      "resetSuccess": "Đã đặt lại bộ đếm dung lượng của tất cả bộ điều khiển"
     },
     "app": {
       "statusInstalled": "Đã cài đặt",
@@ -792,6 +802,15 @@
       "simulationMode": "Chế độ giả lập",
       "simulationModeHint": "Chạy bộ điều khiển ảo trên node qua MQTT, không cần phần cứng thật.",
       "simulationBadge": "Giả lập",
+      "network": {
+        "speed": "Tốc độ mạng (1s)",
+        "totalUsed": "Tổng dung lượng",
+        "estimate24h": "Dự báo 24h (SIM)",
+        "sampling": "Đang lấy mẫu ({sec}s/60s)",
+        "estimateHint": "Ước lượng dung lượng L3 (gồm TLS + IP/TCP header & ACK) ngoại suy cho 24h, loại trừ gói tải firmware OTA.",
+        "resetAction": "Đặt lại bộ đếm dung lượng",
+        "resetSuccess": "Đã đặt lại bộ đếm dung lượng"
+      },
       "firmwareUpdate": {
         "button": "Cập nhật Firmware",
         "title": "Cập nhật Firmware",

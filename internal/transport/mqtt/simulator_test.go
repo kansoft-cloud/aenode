@@ -210,3 +210,28 @@ func TestSimulator_BlocksRealHardwareMTLSAndIgnoresDisconnect(t *testing.T) {
 	}
 	_ = packets.Packet{}
 }
+
+func TestSimulator_AlwaysOnlineAfterBootReset(t *testing.T) {
+	ctrl := &controller.Controller{
+		ID:             "ctrl-sim-boot",
+		Code:           "CTL-SIM-BOOT",
+		Name:           "Sim Boot Controller",
+		IsEnabled:      true,
+		IsOnline:       false,
+		SimulationMode: true,
+	}
+	broker, repo, _ := newTestBroker(t, ctrl)
+
+	// Simulate server restart where ResetAllOnlineStatus sets all controllers offline
+	if err := repo.ResetAllOnlineStatus(context.Background()); err != nil {
+		t.Fatalf("ResetAllOnlineStatus failed: %v", err)
+	}
+
+	if err := broker.StartAllSimulators(context.Background()); err != nil {
+		t.Fatalf("StartAllSimulators failed: %v", err)
+	}
+
+	if !repo.updatedOnline {
+		t.Fatalf("expected simulated controller to be immediately marked online after StartAllSimulators")
+	}
+}

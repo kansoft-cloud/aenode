@@ -1,17 +1,23 @@
 import * as React from "react"
-import { Clock, History } from "lucide-react"
+import { ArrowDown, ArrowUp, Clock, History, Network } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { MetricTile } from "@/shared/components/metric-tile"
-import { formatDateTimeFull } from "@/shared/lib/format"
-import type { ControllerItem, ControllerTelemetryState } from "../types"
+import { formatBytes, formatDateTimeFull, formatRate, formatUptime } from "@/shared/lib/format"
+import type {
+  ControllerItem,
+  ControllerNetworkMetrics,
+  ControllerTelemetryState,
+} from "../types"
 import { formatControllerUptime } from "./controller-card"
 
 interface ControllerTelemetryPanelProps {
   controller: ControllerItem
   edge?: { firmware_version?: string; ip_address?: string; mac_address?: string }
   telemetry?: ControllerTelemetryState | null
+  networkMetrics?: ControllerNetworkMetrics | null
   online: boolean
   cpuText: string
   ramText: string
@@ -22,6 +28,7 @@ export function ControllerTelemetryPanel({
   controller,
   edge,
   telemetry,
+  networkMetrics,
   online,
   cpuText,
   ramText,
@@ -105,6 +112,78 @@ export function ControllerTelemetryPanel({
           </span>
         </div>
       </div>
+
+      {!controller.simulation_mode && (
+        <div className="grid gap-1.5 rounded-lg border bg-muted/30 p-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Network className="size-3.5" />
+              <span>{t.system.controllers.network.speed}</span>
+            </span>
+            <span className="flex items-center gap-1.5 font-mono font-medium tabular-nums">
+              <span className="inline-flex items-center gap-0.5">
+                <ArrowDown className="size-3 text-(--net-down)" strokeWidth={2.5} />
+                {formatRate(networkMetrics?.inbound_bytes_per_sec ?? 0)}
+              </span>
+              <span className="text-muted-foreground">·</span>
+              <span className="inline-flex items-center gap-0.5">
+                <ArrowUp className="size-3 text-(--net-up)" strokeWidth={2.5} />
+                {formatRate(networkMetrics?.outbound_bytes_per_sec ?? 0)}
+              </span>
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">
+              {t.system.controllers.network.totalUsed}
+            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="cursor-default font-mono font-medium tabular-nums text-foreground">
+                  {formatBytes(networkMetrics?.total_bytes ?? 0)}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    ({formatUptime(networkMetrics?.elapsed_sec ?? 0)})
+                  </span>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="text-xs">
+                <div className="flex items-center gap-2 font-mono tabular-nums">
+                  <span className="inline-flex items-center gap-0.5">
+                    <ArrowDown className="size-3 text-(--net-down)" strokeWidth={2.5} />
+                    {formatBytes(networkMetrics?.total_inbound_bytes ?? 0)}
+                  </span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-0.5">
+                    <ArrowUp className="size-3 text-(--net-up)" strokeWidth={2.5} />
+                    {formatBytes(networkMetrics?.total_outbound_bytes ?? 0)}
+                  </span>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">
+              {t.system.controllers.network.estimate24h}
+            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="cursor-default font-mono font-medium tabular-nums text-foreground">
+                  {!networkMetrics || networkMetrics.warming_up
+                    ? t.system.controllers.network.sampling.replace(
+                        "{sec}",
+                        String(networkMetrics?.elapsed_sec ?? 0)
+                      )
+                    : `~${formatBytes(networkMetrics.estimated_24h_bytes)}/24h`}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="max-w-60 text-xs">
+                {t.system.controllers.network.estimateHint}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        </div>
+      )}
 
       {firmwareWaiting && (
         <Alert>

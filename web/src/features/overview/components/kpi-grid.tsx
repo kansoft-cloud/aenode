@@ -1,14 +1,17 @@
-import { Cpu, Layers, SlidersHorizontal, Zap } from "lucide-react"
+import { ArrowDown, ArrowUp, Cpu, Layers, SlidersHorizontal, Zap } from "lucide-react"
 import { useNavigate } from "react-router"
 import { Card, CardContent } from "@/components/ui/card"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
-import type { OverviewKPIs } from "../types"
+import { formatBytes, formatRate, formatUptime } from "@/shared/lib/format"
+import type { AggregateControllerNetworkMetrics, OverviewKPIs } from "../types"
 
 interface KpiGridProps {
   kpis: OverviewKPIs
+  controllerNetwork?: AggregateControllerNetworkMetrics
 }
 
-export function KpiGrid({ kpis }: KpiGridProps) {
+export function KpiGrid({ kpis, controllerNetwork }: KpiGridProps) {
   const { t } = useI18n()
   const navigate = useNavigate()
 
@@ -48,7 +51,8 @@ export function KpiGrid({ kpis }: KpiGridProps) {
   ]
 
   return (
-    <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    <TooltipProvider delayDuration={150}>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
       {items.map((item) => {
         const Icon = item.icon
         const isSceneIdle = item.key === "scenes" && item.data.active === 0
@@ -102,11 +106,52 @@ export function KpiGrid({ kpis }: KpiGridProps) {
                     style={{ width: `${ratio}%` }}
                   />
                 </div>
+                {item.key === "controllers" && controllerNetwork && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div className="flex items-center justify-between gap-1.5 pt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                        <span className="flex min-w-0 items-center gap-1 truncate font-mono">
+                          <span className="inline-flex items-center gap-0.5">
+                            <ArrowDown className="size-2.5 text-(--net-down)" strokeWidth={2.5} />
+                            {formatRate(controllerNetwork.inbound_bytes_per_sec)}
+                          </span>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-0.5">
+                            <ArrowUp className="size-2.5 text-(--net-up)" strokeWidth={2.5} />
+                            {formatRate(controllerNetwork.outbound_bytes_per_sec)}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-mono font-medium text-foreground">
+                          {controllerNetwork.warming_up || controllerNetwork.tracked_controllers === 0
+                            ? formatBytes(controllerNetwork.total_bytes)
+                            : `~${formatBytes(controllerNetwork.estimated_24h_bytes)}/24h`}
+                        </span>
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className="text-xs">
+                      <div className="flex flex-col gap-0.5">
+                        <span>
+                          {t.overview.kpis.networkTotal}:{" "}
+                          <strong className="font-mono">
+                            {formatBytes(controllerNetwork.total_bytes)}
+                          </strong>{" "}
+                          ({formatUptime(controllerNetwork.elapsed_sec)})
+                        </span>
+                        {controllerNetwork.warming_up && controllerNetwork.tracked_controllers > 0 && (
+                          <span className="text-muted-foreground">
+                            {t.overview.kpis.networkSampling}
+                          </span>
+                        )}
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                )}
               </div>
             </CardContent>
           </Card>
         )
       })}
-    </section>
+      </section>
+    </TooltipProvider>
   )
 }

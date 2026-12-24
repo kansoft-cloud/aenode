@@ -14,6 +14,7 @@ import type {
   CloudConfig,
   ControllerConfig,
   ControllerItem,
+  ControllerNetworkMetrics,
   ControllerOrderItem,
   IOPointItem,
   IOPointOrderItem,
@@ -93,6 +94,19 @@ export function deleteController(id: string) {
 
 export function disconnectController(id: string) {
   return apiAction(`/api/v1/controllers/${id}/disconnect`, { method: "POST" })
+}
+
+export function resetControllerNetworkMetrics(id: string) {
+  return apiRequest<ControllerNetworkMetrics>(
+    `/api/v1/controllers/${id}/network-metrics/reset`,
+    { method: "POST" }
+  )
+}
+
+export function resetAllControllerNetworkMetrics() {
+  return apiAction(`/api/v1/controllers/network-metrics/reset`, {
+    method: "POST",
+  })
 }
 
 export function syncControllerRuntimeConfig(id: string) {

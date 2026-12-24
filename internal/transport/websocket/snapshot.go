@@ -19,6 +19,7 @@ type nodeSnapshotProvider struct {
 	controllerRepo controller.Repository
 	pointStore     *iopoint.RuntimeStore
 	telemetryStore *controller.TelemetryStore
+	networkMetrics *controller.NetworkMetricsStore
 	cloudStatusFn  func(context.Context) any
 }
 
@@ -38,6 +39,10 @@ func NewSnapshotProvider(
 
 func (p *nodeSnapshotProvider) SetCloudStatusProvider(fn func(context.Context) any) {
 	p.cloudStatusFn = fn
+}
+
+func (p *nodeSnapshotProvider) SetNetworkMetricsStore(store *controller.NetworkMetricsStore) {
+	p.networkMetrics = store
 }
 
 func (p *nodeSnapshotProvider) GetSnapshot(ctx context.Context, topic string) ([]any, bool) {
@@ -112,6 +117,12 @@ func (p *nodeSnapshotProvider) GetSnapshot(ctx context.Context, topic string) ([
 			items = append(items, snap)
 		}
 		return items, true
+
+	case "controller.network":
+		if p.networkMetrics == nil {
+			return nil, false
+		}
+		return []any{p.networkMetrics.GetAggregate()}, true
 	}
 
 	if strings.HasPrefix(topic, "iopoint.controller.") {
@@ -159,6 +170,21 @@ func (p *nodeSnapshotProvider) GetSnapshot(ctx context.Context, topic string) ([
 			return []any{snap}, true
 		}
 		return nil, false
+	}
+
+	if strings.HasPrefix(topic, "controller.network.") {
+		if p.networkMetrics == nil {
+			return nil, false
+		}
+		id := strings.TrimPrefix(topic, "controller.network.")
+		if snap, ok := p.networkMetrics.Get(id); ok {
+			return []any{snap}, true
+		}
+		return []any{controller.ControllerNetworkSnapshot{
+			ControllerID:       id,
+			WarmingUp:          true,
+			WarmupRemainingSec: controller.WarmupSeconds,
+		}}, true
 	}
 
 	return nil, false

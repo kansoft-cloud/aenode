@@ -8,12 +8,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kansoft-cloud/aenode/internal/modules/controller"
 	sysmetrics "github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
 )
 
 // MetricsProvider interface lấy snapshot chỉ số hệ thống.
 type MetricsProvider interface {
 	GetSnapshot() sysmetrics.Snapshot
+}
+
+// NetworkMetricsProvider cung cấp thống kê lưu lượng mạng tổng hợp của các controller.
+type NetworkMetricsProvider interface {
+	GetAggregate() controller.AggregateNetworkSnapshot
 }
 
 // CloudStatusProvider cung cấp trạng thái Cloud Tunnel an toàn cho Overview.
@@ -23,9 +29,10 @@ type CloudStatusProvider interface {
 
 // Service tổng hợp dữ liệu cho màn hình Tổng quan (Overview).
 type Service struct {
-	db            *sql.DB
-	metricsSvc    MetricsProvider
-	cloudProvider CloudStatusProvider
+	db             *sql.DB
+	metricsSvc     MetricsProvider
+	cloudProvider  CloudStatusProvider
+	netMetricsProv NetworkMetricsProvider
 }
 
 // NewService tạo mới Overview Service.
@@ -39,6 +46,11 @@ func NewService(db *sql.DB, metricsSvc MetricsProvider) *Service {
 // SetCloudStatusProvider gắn provider lấy trạng thái Cloud Tunnel cho Overview.
 func (s *Service) SetCloudStatusProvider(p CloudStatusProvider) {
 	s.cloudProvider = p
+}
+
+// SetNetworkMetricsProvider gắn provider lấy thống kê mạng tổng hợp của controller cho Overview.
+func (s *Service) SetNetworkMetricsProvider(p NetworkMetricsProvider) {
+	s.netMetricsProv = p
 }
 
 // GetOverview lấy toàn bộ dữ liệu tổng hợp tức thì.
@@ -85,6 +97,11 @@ func (s *Service) GetOverview(ctx context.Context) (*OverviewData, error) {
 		return nil, fmt.Errorf("query overview kpis: %w", err)
 	}
 	data.KPIs = kpis
+
+	if s.netMetricsProv != nil {
+		agg := s.netMetricsProv.GetAggregate()
+		data.ControllerNetwork = &agg
+	}
 
 	// 3. 24h Activity Chart Points
 	chartPoints, err := s.query24hChart(ctx)

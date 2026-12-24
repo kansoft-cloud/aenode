@@ -20,7 +20,12 @@ import { HealthCard } from "./components/health-card"
 import { KpiGrid } from "./components/kpi-grid"
 import { RecentActivities } from "./components/recent-activities"
 import { fetchOverview } from "./overview-api"
-import type { OverviewCloud, OverviewData, OverviewHealth } from "./types"
+import type {
+  AggregateControllerNetworkMetrics,
+  OverviewCloud,
+  OverviewData,
+  OverviewHealth,
+} from "./types"
 
 const MemoKpiGrid = React.memo(KpiGrid)
 const MemoChart24h = React.memo(Chart24h)
@@ -237,6 +242,20 @@ export function OverviewPage() {
     { skipSnapshot: true }
   )
 
+  useWsTopic(
+    "controller.network",
+    (msg: WsMessage) => {
+      if (msg.type !== "event" && msg.type !== "snapshot") return
+      const payload = msg.payload as AggregateControllerNetworkMetrics | undefined
+      if (!payload) return
+      setData((prev) => ({
+        ...prev,
+        controller_network: payload,
+      }))
+    },
+    { skipSnapshot: true }
+  )
+
   const handleDomainEvent = React.useCallback(
     (msg: WsMessage) => {
       if (msg.type !== "event") return
@@ -337,7 +356,7 @@ export function OverviewPage() {
           </div>
 
           {/* Row 2: 4 KPI Cards (2x2 mobile, 4-across desktop) */}
-          <MemoKpiGrid kpis={data.kpis} />
+          <MemoKpiGrid kpis={data.kpis} controllerNetwork={data.controller_network} />
 
           {/* Row 3: 24h Chart + Recent Activities (stacked mobile, 2-col desktop) */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">

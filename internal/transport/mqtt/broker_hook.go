@@ -67,6 +67,11 @@ func (h *brokerHook) OnConnectAuthenticate(cl *mochi.Client, pk packets.Packet) 
 				remoteAddr:     cl.Net.Remote,
 				isUnpairing:    isUnpairing,
 			})
+			if !isUnpairing && h.b.networkMetrics != nil {
+				if mc, ok := tlsConn.NetConn().(*meteredConn); ok {
+					mc.Bind(ctrlID, h.b.networkMetrics)
+				}
+			}
 			h.b.log.Info("mqtt controller authenticated via mtls", "client_id", cl.ID, "controller_id", ctrlID, "controller_code", ctrlCode, "is_unpairing", isUnpairing)
 			return true
 		}

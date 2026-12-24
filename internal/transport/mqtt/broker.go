@@ -63,6 +63,7 @@ type Broker struct {
 	simCodes       sync.Map // map[string]*simRunner keyed by lower(controllerCode)
 	pointIngester  PointIngester
 	telemetryStore *controller.TelemetryStore
+	networkMetrics *controller.NetworkMetricsStore
 	cancelSweeper  context.CancelFunc
 }
 
@@ -84,6 +85,10 @@ func (b *Broker) SetTelemetryStore(store *controller.TelemetryStore) {
 	b.telemetryStore = store
 }
 
+func (b *Broker) SetNetworkMetricsStore(store *controller.NetworkMetricsStore) {
+	b.networkMetrics = store
+}
+
 func (b *Broker) Start() error {
 	server := mochi.New(&mochi.Options{
 		Logger:       b.log,
@@ -99,7 +104,7 @@ func (b *Broker) Start() error {
 	// 1. Plaintext TCP listener
 	if b.cfg.TCPPort > 0 {
 		tcpAddr := fmt.Sprintf(":%d", b.cfg.TCPPort)
-		tcpListener := listeners.NewTCP(listeners.Config{
+		tcpListener := newMeteredTCPListener(listeners.Config{
 			ID:      "tcp-plaintext",
 			Address: tcpAddr,
 		})
@@ -117,7 +122,7 @@ func (b *Broker) Start() error {
 		}
 
 		tlsAddr := fmt.Sprintf(":%d", b.cfg.TLSPort)
-		tlsListener := listeners.NewTCP(listeners.Config{
+		tlsListener := newMeteredTCPListener(listeners.Config{
 			ID:        "tcp-mtls",
 			Address:   tlsAddr,
 			TLSConfig: tlsCfg,
@@ -186,6 +191,17 @@ func (b *Broker) handleDataMessage(topic string, payload []byte) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	if b.presence != nil {
 		b.presence.RecordHeartbeat(ctrl.ID, ctrl.Code)
+	}
+	if !ctrl.IsOnline {
+		_ = b.ctrlRepo.UpdateOnlineStatus(context.Background(), ctrl.ID, true, now)
+		if b.bus != nil {
+			b.bus.Publish("controller.status", map[string]any{
+				"controller_id":   ctrl.ID,
+				"controller_code": ctrl.Code,
+				"is_online":       true,
+				"last_seen_at":    now,
+			})
+		}
 	}
 
 	if b.pointIngester != nil {

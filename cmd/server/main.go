@@ -224,6 +224,7 @@ func runServer() serverExitAction {
 	autoActions.Register(automation.NewStopSceneActionHandler(sceneRunner))
 
 	controllerTelemetryStore := controller.NewTelemetryStore()
+	controllerNetworkMetrics := controller.NewNetworkMetricsStore()
 	startupGate := automation.NewStartupGate(
 		time.Duration(cfg.StartupControllerWaitTimeoutSec)*time.Second,
 		bus,
@@ -342,6 +343,7 @@ func runServer() serverExitAction {
 	go metricsSvc.Start(metricsCtx)
 	metricsHandler := sysmetrics.NewHandler(metricsSvc)
 	overviewSvc := overview.NewService(db, metricsSvc)
+	overviewSvc.SetNetworkMetricsProvider(controllerNetworkMetrics)
 	overviewHandler := overview.NewHandler(overviewSvc)
 
 	// Reset all controllers online status on startup
@@ -367,6 +369,12 @@ func runServer() serverExitAction {
 		AdminPassword: cfg.MQTTAdminPassword,
 	}, controllerRepo, bus, ca, presenceWorker, log)
 	mqttBroker.SetTelemetryStore(controllerTelemetryStore)
+	mqttBroker.SetNetworkMetricsStore(controllerNetworkMetrics)
+	controllerNetworkMetrics.SetSimulationChecker(mqttBroker.IsSimulating)
+	controllerNetworkMetrics.SetEventPublisher(bus, wsHub)
+	controllerHandler.SetNetworkMetricsStore(controllerNetworkMetrics)
+	snapProvider.SetNetworkMetricsStore(controllerNetworkMetrics)
+	go controllerNetworkMetrics.Start(workerCtx)
 	if err := mqttBroker.Start(); err != nil {
 		log.Error("start mqtt broker failed", "component", "main", "error", err)
 		os.Exit(1)
@@ -530,9 +538,10 @@ func runServer() serverExitAction {
 	}
 
 	router := transporthttp.NewRouter(transporthttp.RouterConfig{
-		JWTSecret:            cfg.JWTSecret,
-		NodeName:             cfg.NodeName,
-		ServerID:             cfg.ServerID,
+		JWTSecret:                cfg.JWTSecret,
+		NodeName:                 cfg.NodeName,
+		ServerID:                 cfg.ServerID,
+		ControllerNetworkMetrics: controllerNetworkMetrics,
 		UserRepo:             userRepo,
 		APIKeyRepo:           apiKeyRepo,
 		AuthHandler:          authHandler,

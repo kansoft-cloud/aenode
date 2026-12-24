@@ -244,7 +244,9 @@
       "online": "online",
       "running": "running",
       "ready": "ready",
-      "emptyScenes": "empty"
+      "emptyScenes": "empty",
+      "networkTotal": "Total used",
+      "networkSampling": "Sampling for 24h estimate..."
     },
     "chart": {
       "title": "24h Operations",
@@ -293,6 +295,14 @@
       "controllerTypes": "Categorize ESP32 and relay boards...",
       "cloud": "Configure Cloud Server tunnel connection",
       "backup": "Export or restore SQLite database snapshots"
+    },
+    "systemNetwork": {
+      "title": "Controller Data Counters",
+      "description": "Reset the in-memory network data counters for all controllers to start a fresh measurement window (e.g., after swapping NB-IoT SIMs).",
+      "resetButton": "Reset all data counters",
+      "confirmTitle": "Reset all controller data counters?",
+      "confirmDescription": "Total usage and sampling duration for all controllers will be reset to 0.",
+      "resetSuccess": "Reset data counters for all controllers"
     },
     "app": {
       "statusInstalled": "Installed",
@@ -792,6 +802,15 @@
       "simulationMode": "Simulation Mode",
       "simulationModeHint": "Run a virtual controller on the node over MQTT without real hardware.",
       "simulationBadge": "Simulated",
+      "network": {
+        "speed": "Network speed (1s)",
+        "totalUsed": "Total used",
+        "estimate24h": "24h estimate (SIM)",
+        "sampling": "Sampling ({sec}s/60s)",
+        "estimateHint": "Estimated L3 carrier usage (including TLS + IP/TCP headers & ACKs) extrapolated to 24h, excluding OTA firmware downloads.",
+        "resetAction": "Reset data counter",
+        "resetSuccess": "Data counter reset"
+      },
       "firmwareUpdate": {
         "button": "Update Firmware",
         "title": "Update Firmware",

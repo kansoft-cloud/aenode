@@ -65,10 +65,24 @@ export interface OverviewCloud {
   server_time?: string
 }
 
+export interface AggregateControllerNetworkMetrics {
+  inbound_bytes_per_sec: number
+  outbound_bytes_per_sec: number
+  total_inbound_bytes: number
+  total_outbound_bytes: number
+  total_bytes: number
+  estimated_24h_bytes: number
+  tracked_controllers: number
+  elapsed_sec: number
+  warming_up: boolean
+  warmup_remaining_sec: number
+}
+
 export interface OverviewData {
   health: OverviewHealth
   cloud: OverviewCloud
   kpis: OverviewKPIs
+  controller_network?: AggregateControllerNetworkMetrics
   chart_24h: OverviewChartPoint[]
   recent_activities: OverviewRecentActivity[]
 }

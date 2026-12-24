@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
@@ -74,26 +73,23 @@ export function DeviceCard({
         </CardAction>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-2.5">
-        <Separator />
-        <div className="flex items-center justify-between gap-2" onClick={stop}>
-          <Badge variant="outline" className="gap-1 font-normal tabular-nums">
-            <Cable className="size-3 shrink-0 text-muted-foreground" />
-            <span>{device.io_point_count} IO</span>
-          </Badge>
+      <CardContent className="flex items-center justify-between gap-2" onClick={stop}>
+        <Badge variant="outline" className="gap-1 font-normal tabular-nums">
+          <Cable className="size-3 shrink-0 text-muted-foreground" />
+          <span>{device.io_point_count} IO</span>
+        </Badge>
 
-          {!reorderMode && onDelete && (
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="destructive"
-              aria-label={t.common.delete}
-              onClick={() => onDelete(device as DeviceItem)}
-            >
-              <Trash2 />
-            </Button>
-          )}
-        </div>
+        {!reorderMode && onDelete && (
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="destructive"
+            aria-label={t.common.delete}
+            onClick={() => onDelete(device as DeviceItem)}
+          >
+            <Trash2 />
+          </Button>
+        )}
       </CardContent>
     </Card>
   )

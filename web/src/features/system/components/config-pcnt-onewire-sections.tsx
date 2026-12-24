@@ -95,13 +95,14 @@ export function PulseCountersConfigSection({
         }
       >
         {items.length === 0 ? (
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={addItem}
-            className="w-full rounded-lg border border-dashed bg-muted/20 px-3 py-3 text-center text-xs text-muted-foreground transition-colors hover:bg-muted/40"
+            className="w-full border-dashed text-xs text-muted-foreground"
           >
             {cfgT.noPcnt}
-          </button>
+          </Button>
         ) : (
           <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
             {items.map((item, idx) => (
@@ -312,13 +313,14 @@ export function OneWireConfigSection({
         }
       >
         {items.length === 0 ? (
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={addItem}
-            className="w-full rounded-lg border border-dashed bg-muted/20 px-3 py-3 text-center text-xs text-muted-foreground transition-colors hover:bg-muted/40"
+            className="w-full border-dashed text-xs text-muted-foreground"
           >
             {cfgT.noOneWire}
-          </button>
+          </Button>
         ) : (
           <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
             {items.map((item, idx) => (

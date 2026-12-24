@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/kansoft-cloud/aenode/internal/platform/response"
 )
@@ -23,9 +22,10 @@ type SceneRepository interface {
 	Update(ctx context.Context, scene *Scene) error
 	Delete(ctx context.Context, id string) error
 	SetRunningState(ctx context.Context, id string, isRunning bool, currentStep int, startedAt *string) error
+	SetRuntimeState(ctx context.Context, id string, state SceneRuntimeState) error
 	ListRunningScenes(ctx context.Context) ([]*Scene, error)
-	FindRulesReferencingScene(ctx context.Context, sceneID string) ([]string, error)
-	GetRuleSceneIDs(ctx context.Context, ruleID string) ([]string, error)
+	FindAutomationsReferencingScene(ctx context.Context, sceneID string) ([]string, error)
+	GetAutomationSceneIDs(ctx context.Context, automationID string) ([]string, error)
 }
 
 type sqliteSceneRepository struct {
@@ -39,7 +39,7 @@ func NewSceneRepository(db *sql.DB) SceneRepository {
 func (r *sqliteSceneRepository) List(ctx context.Context) ([]*Scene, error) {
 	query := `
 		SELECT id, name, actions_json, resume_on_reboot, resume_delay_sec, display_order,
-		       is_running, current_step, started_at, created_at, updated_at
+		       is_running, current_step, started_at, runtime_state_json, created_at, updated_at
 		FROM scenes
 		ORDER BY created_at DESC;
 	`
@@ -83,7 +83,7 @@ func (r *sqliteSceneRepository) ListCursor(ctx context.Context, cursor string, l
 
 	query := fmt.Sprintf(`
 		SELECT id, name, actions_json, resume_on_reboot, resume_delay_sec, display_order,
-		       is_running, current_step, started_at, created_at, updated_at
+		       is_running, current_step, started_at, runtime_state_json, created_at, updated_at
 		FROM scenes
 		%s
 		ORDER BY display_order ASC, id DESC
@@ -116,7 +116,7 @@ func (r *sqliteSceneRepository) ListCursor(ctx context.Context, cursor string, l
 func (r *sqliteSceneRepository) ListOrder(ctx context.Context) ([]*Scene, error) {
 	query := `
 		SELECT id, name, actions_json, resume_on_reboot, resume_delay_sec, display_order,
-		       is_running, current_step, started_at, created_at, updated_at
+		       is_running, current_step, started_at, runtime_state_json, created_at, updated_at
 		FROM scenes
 		ORDER BY display_order ASC, id DESC;
 	`
@@ -217,7 +217,7 @@ func (r *sqliteSceneRepository) UpdateOrder(ctx context.Context, sceneIDs []stri
 func (r *sqliteSceneRepository) GetByID(ctx context.Context, id string) (*Scene, error) {
 	query := `
 		SELECT id, name, actions_json, resume_on_reboot, resume_delay_sec, display_order,
-		       is_running, current_step, started_at, created_at, updated_at
+		       is_running, current_step, started_at, runtime_state_json, created_at, updated_at
 		FROM scenes
 		WHERE id = ?;
 	`
@@ -239,11 +239,20 @@ func (r *sqliteSceneRepository) Create(ctx context.Context, scene *Scene) error 
 		return fmt.Errorf("marshal actions: %w", err)
 	}
 
+	runtimeJSON := "{}"
+	if scene.RuntimeState != nil && (scene.RuntimeState.IsPaused || scene.RuntimeState.RemainingSec != nil || scene.RuntimeState.PausedAt != nil) {
+		b, err := json.Marshal(scene.RuntimeState)
+		if err != nil {
+			return fmt.Errorf("marshal runtime_state: %w", err)
+		}
+		runtimeJSON = string(b)
+	}
+
 	query := `
 		INSERT INTO scenes (
 			id, name, actions_json, resume_on_reboot, resume_delay_sec, display_order,
-			is_running, current_step, started_at, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+			is_running, current_step, started_at, runtime_state_json, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 	`
 	resume := 0
 	if scene.ResumeOnReboot {
@@ -260,7 +269,7 @@ func (r *sqliteSceneRepository) Create(ctx context.Context, scene *Scene) error 
 
 	_, err = r.db.ExecContext(ctx, query,
 		scene.ID, scene.Name, string(actionsJSON), resume, delaySec, scene.DisplayOrder,
-		running, scene.CurrentStep, scene.StartedAt, scene.CreatedAt, scene.UpdatedAt,
+		running, scene.CurrentStep, scene.StartedAt, runtimeJSON, scene.CreatedAt, scene.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("insert scene: %w", err)
@@ -317,18 +326,38 @@ func (r *sqliteSceneRepository) Delete(ctx context.Context, id string) error {
 func (r *sqliteSceneRepository) SetRunningState(ctx context.Context, id string, isRunning bool, currentStep int, startedAt *string) error {
 	query := `
 		UPDATE scenes
-		SET is_running = ?, current_step = ?, started_at = ?, updated_at = ?
+		SET is_running = ?, current_step = ?, started_at = ?, runtime_state_json = '{}'
 		WHERE id = ?;
 	`
 	running := 0
 	if isRunning {
 		running = 1
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
 
-	res, err := r.db.ExecContext(ctx, query, running, currentStep, startedAt, now, id)
+	res, err := r.db.ExecContext(ctx, query, running, currentStep, startedAt, id)
 	if err != nil {
 		return fmt.Errorf("set scene running state: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrSceneNotFound
+	}
+	return nil
+}
+
+func (r *sqliteSceneRepository) SetRuntimeState(ctx context.Context, id string, state SceneRuntimeState) error {
+	runtimeJSON := "{}"
+	if state.IsPaused || state.RemainingSec != nil || state.PausedAt != nil {
+		b, err := json.Marshal(state)
+		if err != nil {
+			return fmt.Errorf("marshal scene runtime state: %w", err)
+		}
+		runtimeJSON = string(b)
+	}
+
+	res, err := r.db.ExecContext(ctx, `UPDATE scenes SET runtime_state_json = ? WHERE id = ?;`, runtimeJSON, id)
+	if err != nil {
+		return fmt.Errorf("set scene runtime state: %w", err)
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
@@ -340,7 +369,7 @@ func (r *sqliteSceneRepository) SetRunningState(ctx context.Context, id string, 
 func (r *sqliteSceneRepository) ListRunningScenes(ctx context.Context) ([]*Scene, error) {
 	query := `
 		SELECT id, name, actions_json, resume_on_reboot, resume_delay_sec, display_order,
-		       is_running, current_step, started_at, created_at, updated_at
+		       is_running, current_step, started_at, runtime_state_json, created_at, updated_at
 		FROM scenes
 		WHERE is_running = 1;
 	`
@@ -368,63 +397,74 @@ func (r *sqliteSceneRepository) ListRunningScenes(ctx context.Context) ([]*Scene
 	return scenes, nil
 }
 
-func (r *sqliteSceneRepository) FindRulesReferencingScene(ctx context.Context, sceneID string) ([]string, error) {
+func collectSceneIDsFromSteps(steps []FlowStep, out map[string]bool) {
+	for _, step := range steps {
+		if (strings.EqualFold(step.Type, ActionTypeRunScene) || strings.EqualFold(step.Type, ActionTypeStopScene)) && step.TargetID != "" {
+			out[step.TargetID] = true
+		}
+		for _, br := range step.Branches {
+			collectSceneIDsFromSteps(br.Steps, out)
+		}
+		collectSceneIDsFromSteps(step.ElseSteps, out)
+	}
+}
+
+func (r *sqliteSceneRepository) FindAutomationsReferencingScene(ctx context.Context, sceneID string) ([]string, error) {
 	query := `
-		SELECT name, actions_json
-		FROM rules
-		WHERE actions_json LIKE '%' || ? || '%';
+		SELECT name, steps_json
+		FROM automations
+		WHERE steps_json LIKE '%' || ? || '%';
 	`
 	rows, err := r.db.QueryContext(ctx, query, sceneID)
 	if err != nil {
-		return nil, fmt.Errorf("find rules referencing scene: %w", err)
+		return nil, fmt.Errorf("find automations referencing scene: %w", err)
 	}
 	defer rows.Close()
 
-	var ruleNames []string
+	var autoNames []string
 	for rows.Next() {
-		var name, actionsJSON string
-		if err := rows.Scan(&name, &actionsJSON); err != nil {
+		var name, stepsJSON string
+		if err := rows.Scan(&name, &stepsJSON); err != nil {
 			return nil, err
 		}
 
-		var actions []Action
-		if err := json.Unmarshal([]byte(actionsJSON), &actions); err != nil {
+		var steps []FlowStep
+		if err := json.Unmarshal([]byte(stepsJSON), &steps); err != nil {
 			continue
 		}
-		for _, act := range actions {
-			if act.Type == ActionTypeRunScene && act.TargetID == sceneID {
-				ruleNames = append(ruleNames, name)
-				break
-			}
+		used := make(map[string]bool)
+		collectSceneIDsFromSteps(steps, used)
+		if used[sceneID] {
+			autoNames = append(autoNames, name)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate referencing rules: %w", err)
+		return nil, fmt.Errorf("iterate referencing automations: %w", err)
 	}
-	return ruleNames, nil
+	return autoNames, nil
 }
 
-func (r *sqliteSceneRepository) GetRuleSceneIDs(ctx context.Context, ruleID string) ([]string, error) {
-	query := `SELECT actions_json FROM rules WHERE id = ?;`
-	var actionsJSON string
-	err := r.db.QueryRowContext(ctx, query, ruleID).Scan(&actionsJSON)
+func (r *sqliteSceneRepository) GetAutomationSceneIDs(ctx context.Context, automationID string) ([]string, error) {
+	query := `SELECT steps_json FROM automations WHERE id = ?;`
+	var stepsJSON string
+	err := r.db.QueryRowContext(ctx, query, automationID).Scan(&stepsJSON)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("get rule actions: %w", err)
+		return nil, fmt.Errorf("get automation steps: %w", err)
 	}
 
-	var actions []Action
-	if err := json.Unmarshal([]byte(actionsJSON), &actions); err != nil {
+	var steps []FlowStep
+	if err := json.Unmarshal([]byte(stepsJSON), &steps); err != nil {
 		return nil, nil
 	}
 
-	var sceneIDs []string
-	for _, act := range actions {
-		if strings.EqualFold(act.Type, ActionTypeRunScene) && act.TargetID != "" {
-			sceneIDs = append(sceneIDs, act.TargetID)
-		}
+	used := make(map[string]bool)
+	collectSceneIDsFromSteps(steps, used)
+	sceneIDs := make([]string, 0, len(used))
+	for id := range used {
+		sceneIDs = append(sceneIDs, id)
 	}
 	return sceneIDs, nil
 }
@@ -433,6 +473,7 @@ func scanScene(scanner rowScanner) (*Scene, error) {
 	var (
 		scene       Scene
 		actionsJSON string
+		runtimeJSON string
 		resumeInt   int
 		runningInt  int
 	)
@@ -447,6 +488,7 @@ func scanScene(scanner rowScanner) (*Scene, error) {
 		&runningInt,
 		&scene.CurrentStep,
 		&scene.StartedAt,
+		&runtimeJSON,
 		&scene.CreatedAt,
 		&scene.UpdatedAt,
 	)
@@ -462,6 +504,19 @@ func scanScene(scanner rowScanner) (*Scene, error) {
 	}
 	if scene.Actions == nil {
 		scene.Actions = []Action{}
+	}
+
+	trimmedRuntime := strings.TrimSpace(runtimeJSON)
+	if trimmedRuntime != "" && trimmedRuntime != "{}" {
+		var rs SceneRuntimeState
+		if err := json.Unmarshal([]byte(trimmedRuntime), &rs); err != nil {
+			return nil, fmt.Errorf("unmarshal runtime_state_json for scene %s: %w", scene.ID, err)
+		}
+		scene.RuntimeState = &rs
+		if scene.IsRunning {
+			scene.IsPaused = rs.IsPaused
+			scene.RemainingSec = rs.RemainingSec
+		}
 	}
 
 	return &scene, nil

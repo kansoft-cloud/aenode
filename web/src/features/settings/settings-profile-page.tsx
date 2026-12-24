@@ -93,7 +93,7 @@ export function SettingsProfilePage() {
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
         <Avatar size="lg">
-          <AvatarFallback className="bg-primary/20 font-semibold text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+          <AvatarFallback className="font-semibold">
             {avatarInitial}
           </AvatarFallback>
         </Avatar>
@@ -110,7 +110,7 @@ export function SettingsProfilePage() {
       <Separator />
 
       <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">{t.settings.profile.infoTitle}</h3>
           <p className="text-sm text-muted-foreground">
             {t.settings.profile.infoDesc}
@@ -154,7 +154,7 @@ export function SettingsProfilePage() {
       <Separator />
 
       <section className="grid gap-4 @xl:grid-cols-[minmax(200px,280px)_1fr] @xl:gap-8">
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">
             {t.settings.profile.passwordTitle}
           </h3>

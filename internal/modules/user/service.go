@@ -54,6 +54,10 @@ type UpdateUserInput struct {
 	Status      string `json:"status"`
 }
 
+type ResetPasswordInput struct {
+	NewPassword string `json:"new_password"`
+}
+
 type Service struct {
 	repo           Repository
 	roleRepo       role.Repository
@@ -247,6 +251,32 @@ func (s *Service) Update(ctx context.Context, id string, input UpdateUserInput) 
 	}
 
 	return s.GetByID(ctx, id)
+}
+
+func (s *Service) ResetPassword(ctx context.Context, id string, newPassword string) (*User, error) {
+	if len(newPassword) < 6 {
+		return nil, ErrInvalidPassword
+	}
+
+	existing, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if s.isSystemUser(existing.Username) {
+		return nil, ErrAdminUserProtected
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	if err := s.repo.UpdatePassword(ctx, id, string(hashed), now); err != nil {
+		return nil, err
+	}
+
+	return s.markSystem(existing), nil
 }
 
 func (s *Service) Delete(ctx context.Context, id string) error {

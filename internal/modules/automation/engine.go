@@ -13,7 +13,7 @@ import (
 )
 
 type TriggerEvent struct {
-	RuleID          string
+	AutomationID    string
 	PointID         string
 	ScheduleIndices []int
 	Value           any
@@ -23,14 +23,19 @@ type TriggerEvent struct {
 	IsManual        bool
 }
 
-type RuleRuntimeState struct {
-	lastConditionMet  bool
+type AutomationRuntimeState struct {
+	triggerLastMet    map[int]bool
 	lastFiredAt       time.Time
 	scheduleLastFired map[int]time.Time
-	lastStatefulMet   []bool
 	isRunning         bool
-	activeStep        int
-	steps             []SceneStepState
+	runID             string
+	runCancel         context.CancelFunc
+	activeStepID      string
+	activeStepLabel   string
+	completedSteps    int
+	totalSteps        int
+	remainingSec      *int
+	stepStates        map[string]SceneStepState
 }
 
 type EngineConfig struct {
@@ -40,27 +45,27 @@ type EngineConfig struct {
 }
 
 type Engine struct {
-	snapshot         atomic.Pointer[RuleSnapshot]
-	stateMu          sync.Mutex
-	ruleStates       map[string]*RuleRuntimeState
-	stateReader      StateReader
-	deviceResolver   DeviceResolver
-	actions          *ActionRegistry
-	logs             *RingBuffer
-	queue            chan TriggerEvent
-	bus              *eventbus.Bus
-	sub              eventbus.Subscription
+	snapshot            atomic.Pointer[AutomationSnapshot]
+	stateMu             sync.Mutex
+	autoStates          map[string]*AutomationRuntimeState
+	stateReader         StateReader
+	deviceResolver      DeviceResolver
+	actions             *ActionRegistry
+	logs                *RingBuffer
+	queue               chan TriggerEvent
+	bus                 *eventbus.Bus
+	sub                 eventbus.Subscription
 	scheduler           *Scheduler
-	onDisableRule       func(ruleID string)
-	onSaveScheduleState func(ruleID string, states map[string]string)
+	onDisableAutomation func(automationID string)
+	onSaveScheduleState func(automationID string, states map[string]string)
 	activityRecorder    ActivityRecorder
 	valueLabelResolver  func(configStr string, val any) string
-	startupGate      *StartupGate
-	maxWorkers       int
-	maxDepth         int
-	workerWg         sync.WaitGroup
-	ctx              context.Context
-	cancel           context.CancelFunc
+	startupGate         *StartupGate
+	maxWorkers          int
+	maxDepth            int
+	workerWg            sync.WaitGroup
+	ctx                 context.Context
+	cancel              context.CancelFunc
 }
 
 func NewEngine(
@@ -80,7 +85,7 @@ func NewEngine(
 	}
 
 	eng := &Engine{
-		ruleStates:  make(map[string]*RuleRuntimeState),
+		autoStates:  make(map[string]*AutomationRuntimeState),
 		stateReader: reader,
 		actions:     actions,
 		logs:        NewRingBuffer(200),
@@ -91,15 +96,15 @@ func NewEngine(
 	}
 
 	eng.scheduler = NewScheduler(eng)
-	eng.snapshot.Store(NewRuleSnapshot())
+	eng.snapshot.Store(NewAutomationSnapshot())
 	return eng
 }
 
-func (e *Engine) SetDisableRuleCallback(cb func(ruleID string)) {
-	e.onDisableRule = cb
+func (e *Engine) SetDisableAutomationCallback(cb func(automationID string)) {
+	e.onDisableAutomation = cb
 }
 
-func (e *Engine) SetSaveScheduleStateCallback(cb func(ruleID string, states map[string]string)) {
+func (e *Engine) SetSaveScheduleStateCallback(cb func(automationID string, states map[string]string)) {
 	e.onSaveScheduleState = cb
 }
 
@@ -119,10 +124,10 @@ func (e *Engine) SetValueLabelResolver(fn func(configStr string, val any) string
 	e.valueLabelResolver = fn
 }
 
-func (e *Engine) GetLastFired(ruleID string) time.Time {
+func (e *Engine) GetLastFired(automationID string) time.Time {
 	e.stateMu.Lock()
 	defer e.stateMu.Unlock()
-	if st, ok := e.ruleStates[ruleID]; ok {
+	if st, ok := e.autoStates[automationID]; ok {
 		return st.lastFiredAt
 	}
 	return time.Time{}
@@ -131,7 +136,6 @@ func (e *Engine) GetLastFired(ruleID string) time.Time {
 func (e *Engine) Start(ctx context.Context) {
 	e.ctx, e.cancel = context.WithCancel(ctx)
 
-	// Subscribe to iopoint.state events from eventbus
 	if e.bus != nil {
 		e.sub = e.bus.Subscribe("iopoint.state", func(ev eventbus.Event) {
 			payload, ok := ev.Payload.(map[string]any)
@@ -190,36 +194,51 @@ func (e *Engine) Enqueue(ev TriggerEvent) bool {
 	case e.queue <- ev:
 		return true
 	default:
-		// Queue is full, drop to protect system memory
 		return false
 	}
 }
 
-func (e *Engine) TriggerRule(ruleID string) bool {
+func (e *Engine) TriggerAutomation(automationID string) bool {
 	return e.Enqueue(TriggerEvent{
-		RuleID:     ruleID,
-		TraceID:    newUUID(),
-		ReportedAt: time.Now().UTC().Format(time.RFC3339),
-		Depth:      0,
-		IsManual:   true,
+		AutomationID: automationID,
+		TraceID:      newUUID(),
+		ReportedAt:   time.Now().UTC().Format(time.RFC3339),
+		Depth:        0,
+		IsManual:     true,
 	})
 }
 
-func (e *Engine) UpdateSnapshot(rules []*Rule) {
+func (e *Engine) StopAutomation(automationID string) bool {
+	if automationID == "" {
+		return false
+	}
 	e.stateMu.Lock()
-	for _, rule := range rules {
-		if rule == nil {
+	st, ok := e.autoStates[automationID]
+	if !ok || !st.isRunning || st.runCancel == nil {
+		e.stateMu.Unlock()
+		return false
+	}
+	cancel := st.runCancel
+	e.stateMu.Unlock()
+	cancel()
+	return true
+}
+
+func (e *Engine) UpdateSnapshot(automations []*Automation) {
+	e.stateMu.Lock()
+	for _, auto := range automations {
+		if auto == nil {
 			continue
 		}
-		if _, ok := e.ruleStates[rule.ID]; !ok && len(rule.ScheduleStates) > 0 {
-			e.ruleStates[rule.ID] = &RuleRuntimeState{
-				scheduleLastFired: parseScheduleStatesMap(rule.ScheduleStates),
+		if _, ok := e.autoStates[auto.ID]; !ok && len(auto.ScheduleStates) > 0 {
+			e.autoStates[auto.ID] = &AutomationRuntimeState{
+				scheduleLastFired: parseScheduleStatesMap(auto.ScheduleStates),
 			}
 		}
 	}
 	e.stateMu.Unlock()
 
-	newSnap := BuildSnapshotWithResolver(context.Background(), rules, e.deviceResolver)
+	newSnap := BuildSnapshotWithResolver(context.Background(), automations, e.deviceResolver)
 	e.snapshot.Store(newSnap)
 }
 
@@ -246,54 +265,53 @@ func (e *Engine) processEvent(ev TriggerEvent) {
 		return
 	}
 
-	if ev.RuleID != "" {
-		if rule, ok := snap.GetRule(ev.RuleID); ok && rule.IsEnabled {
-			e.processRule(rule, ev)
+	if ev.AutomationID != "" {
+		if auto, ok := snap.GetAutomation(ev.AutomationID); ok && auto.IsEnabled {
+			e.processAutomation(auto, ev)
 		}
 		return
 	}
 
-	candidateRules := snap.GetRulesByIOPoint(ev.PointID)
-	if len(candidateRules) == 0 {
+	candidates := snap.GetAutomationsByIOPoint(ev.PointID)
+	if len(candidates) == 0 {
 		return
 	}
 
-	for _, rule := range candidateRules {
-		e.processRule(rule, ev)
+	for _, auto := range candidates {
+		e.processAutomation(auto, ev)
 	}
 }
 
-func (e *Engine) processRule(rule *Rule, ev TriggerEvent) {
+func (e *Engine) processAutomation(auto *Automation, ev TriggerEvent) {
 	start := time.Now()
-
-	isScheduleEvent := len(ev.ScheduleIndices) > 0 && ev.RuleID == rule.ID && ev.PointID == ""
+	isScheduleEvent := len(ev.ScheduleIndices) > 0 && ev.AutomationID == auto.ID && ev.PointID == ""
 
 	if e.startupGate != nil && e.startupGate.IsActive() {
-		ctrls := e.startupGate.CollectRuleControllers(e.ctx, rule)
+		ctrls := e.startupGate.CollectAutomationControllers(e.ctx, auto)
 		if missing := e.startupGate.MissingControllers(ctrls); len(missing) > 0 {
 			if isScheduleEvent {
-				states := e.recordScheduleFired(rule.ID, ev.ScheduleIndices, start)
+				states := e.recordScheduleFired(auto.ID, ev.ScheduleIndices, start)
 				if e.onSaveScheduleState != nil {
-					go e.onSaveScheduleState(rule.ID, states)
+					go e.onSaveScheduleState(auto.ID, states)
 				}
 				e.logs.Add(ExecutionLog{
-					ID:          newUUID(),
-					RuleID:      rule.ID,
-					RuleName:    rule.Name,
-					Status:      "skipped",
-					Reason:      "controller_not_ready",
-					Depth:       ev.Depth,
-					DurationMs:  time.Since(start).Milliseconds(),
-					TriggeredAt: time.Now().UTC().Format(time.RFC3339),
+					ID:             newUUID(),
+					AutomationID:   auto.ID,
+					AutomationName: auto.Name,
+					Status:         "skipped",
+					Reason:         "controller_not_ready",
+					Depth:          ev.Depth,
+					DurationMs:     time.Since(start).Milliseconds(),
+					TriggeredAt:    time.Now().UTC().Format(time.RFC3339),
 				})
-				if ruleHasOnceInIndices(rule, ev.ScheduleIndices) && shouldAutoDisableRuleAfterOnce(rule, states) && e.onDisableRule != nil {
-					go e.onDisableRule(rule.ID)
+				if automationHasOnceInIndices(auto, ev.ScheduleIndices) && shouldAutoDisableAutomationAfterOnce(auto, states) && e.onDisableAutomation != nil {
+					go e.onDisableAutomation(auto.ID)
 				}
 				return
 			}
-			if !e.startupGate.IsRuleWaiting(rule.ID) {
+			if !e.startupGate.IsAutomationWaiting(auto.ID) {
 				e.workerWg.Add(1)
-				go e.waitAndRequeueRule(rule, ev, ctrls)
+				go e.waitAndRequeueAutomation(auto, ev, ctrls)
 			}
 			return
 		}
@@ -302,239 +320,180 @@ func (e *Engine) processRule(rule *Rule, ev TriggerEvent) {
 	// 1. Check Loop Guard (max depth)
 	if ev.Depth >= e.maxDepth {
 		e.logs.Add(ExecutionLog{
-			ID:          newUUID(),
-			RuleID:      rule.ID,
-			RuleName:    rule.Name,
-			Status:      "error",
-			Reason:      "loop_guard_exceeded",
-			Depth:       ev.Depth,
-			DurationMs:  time.Since(start).Milliseconds(),
-			TriggeredAt: time.Now().UTC().Format(time.RFC3339),
+			ID:             newUUID(),
+			AutomationID:   auto.ID,
+			AutomationName: auto.Name,
+			Status:         "error",
+			Reason:         "loop_guard_exceeded",
+			Depth:          ev.Depth,
+			DurationMs:     time.Since(start).Milliseconds(),
+			TriggeredAt:    time.Now().UTC().Format(time.RFC3339),
 		})
 		return
 	}
 
-	isManual := ev.IsManual
-
-	// 2. Evaluate Conditions (AND / OR logic)
-	logic := rule.ConditionLogic
-	if logic == "" {
-		logic = ConditionLogicAnd
-	}
+	// 2. Evaluate Triggers (OR logic)
 	dueSet := make(map[int]bool, len(ev.ScheduleIndices))
 	for _, idx := range ev.ScheduleIndices {
 		dueSet[idx] = true
 	}
 
-	conditionsMet := logic == ConditionLogicAnd
-	matchedChangedCond := false
-	var conditionsSnap []activitylog.ConditionSnapshot
-	if !isManual {
-		if len(rule.Conditions) == 0 {
-			conditionsMet = false
-		}
-		for idx, cond := range rule.Conditions {
-			var cMet bool
-			var actualVal any
-
-			switch cond.Type {
-			case ConditionTypeTimeRange:
-				cMet = EvaluateTimeRange(cond, time.Now())
-				actualVal = time.Now().Format("15:04")
-			case ConditionTypeSchedule:
+	triggeredIDs := make(map[string]bool)
+	triggered := ev.IsManual
+	if !triggered {
+		for idx, trig := range auto.Triggers {
+			matched := false
+			switch trig.Type {
+			case TriggerTypeSchedule:
 				if isScheduleEvent && dueSet[idx] {
-					cMet = true
-					actualVal = time.Now().Format(time.RFC3339)
-				} else {
-					cMet = false
-					actualVal = time.Now().Format("15:04")
+					matched = true
 				}
-			case ConditionTypeDevice:
-				pointID, disabled, err := ResolveConditionPoint(e.ctx, e.deviceResolver, cond)
-				if disabled || err != nil || pointID == "" {
-					cMet = false
-				} else if ev.PointID == pointID {
-					actualVal = ev.Value
-					if cond.Operator == OpChanged {
-						cMet = true
-						matchedChangedCond = true
-					} else {
-						cMet = compareValues(actualVal, cond.Operator, cond.Value)
+			case TriggerTypeDevice:
+				pointID, disabled, err := ResolveConditionPoint(e.ctx, e.deviceResolver, Condition{
+					Type:     ConditionTypeDevice,
+					TargetID: trig.TargetID,
+					PointID:  trig.PointID,
+				})
+				if !disabled && err == nil && pointID != "" && ev.PointID == pointID {
+					if e.evalPointTrigger(auto.ID, idx, trig.Operator, trig.Value, ev.Value) {
+						matched = true
 					}
-				} else if cond.Operator == OpChanged {
-					cMet = false
-				} else if e.stateReader != nil {
-					val, ok := e.stateReader.Get(pointID)
-					if ok && val != nil {
-						actualVal = val
-						cMet = compareValues(actualVal, cond.Operator, cond.Value)
-					} else {
-						cMet = false
-					}
-				} else {
-					cMet = false
 				}
-			default: // ConditionTypeIOPoint
-				if ev.PointID == cond.TargetID {
-					actualVal = ev.Value
-					if cond.Operator == OpChanged {
-						cMet = true
-						matchedChangedCond = true
-					} else {
-						cMet = compareValues(actualVal, cond.Operator, cond.Value)
-					}
-				} else {
-					if cond.Operator == OpChanged {
-						cMet = false
-					} else if e.stateReader != nil {
-						val, ok := e.stateReader.Get(cond.TargetID)
-						if ok && val != nil {
-							actualVal = val
-							cMet = compareValues(actualVal, cond.Operator, cond.Value)
-						} else {
-							cMet = false
-						}
-					} else {
-						cMet = false
+			default: // TriggerTypeIOPoint
+				if trig.TargetID != "" && ev.PointID == trig.TargetID {
+					if e.evalPointTrigger(auto.ID, idx, trig.Operator, trig.Value, ev.Value) {
+						matched = true
 					}
 				}
 			}
-
-			targetName := ""
-			if cond.Type == ConditionTypeDevice {
-				targetName = FormatDeviceTargetName(cond.Device, cond.Target, cond.TargetID)
-			} else if cond.Target != nil {
-				targetName = cond.Target.Name
-			}
-			conditionsSnap = append(conditionsSnap, activitylog.ConditionSnapshot{
-				Type:          cond.Type,
-				TargetID:      cond.TargetID,
-				TargetName:    targetName,
-				Operator:      cond.Operator,
-				ExpectedValue: cond.Value,
-				ActualValue:   actualVal,
-				StartTime:     cond.StartTime,
-				EndTime:       cond.EndTime,
-				Days:          cond.Days,
-				Met:           cMet,
-			})
-			if logic == ConditionLogicOr {
-				if cMet {
-					conditionsMet = true
+			if matched {
+				triggered = true
+				if trig.ID != "" {
+					triggeredIDs[trig.ID] = true
 				}
-			} else if !cMet {
-				conditionsMet = false
-			}
-		}
-	}
-
-	allMet := conditionsMet
-	var statefulMet []bool
-	var pulseIndices []int
-	if isManual {
-		statefulMet, allMet = e.computeStatefulMet(e.ctx, rule, time.Now())
-	} else {
-		statefulMet = make([]bool, len(rule.Conditions))
-		for idx, snap := range conditionsSnap {
-			if !snap.Met {
-				continue
-			}
-			if idx < len(rule.Conditions) && isInstantaneousCondition(rule.Conditions[idx]) {
-				pulseIndices = append(pulseIndices, idx)
-			} else {
-				statefulMet[idx] = true
 			}
 		}
 	}
 
 	if isScheduleEvent {
-		states := e.recordScheduleFired(rule.ID, ev.ScheduleIndices, start)
+		states := e.recordScheduleFired(auto.ID, ev.ScheduleIndices, start)
 		if e.onSaveScheduleState != nil {
-			go e.onSaveScheduleState(rule.ID, states)
+			go e.onSaveScheduleState(auto.ID, states)
 		}
-		if !allMet && ruleHasOnceInIndices(rule, ev.ScheduleIndices) && shouldAutoDisableRuleAfterOnce(rule, states) && e.onDisableRule != nil {
-			go e.onDisableRule(rule.ID)
+		if !triggered && automationHasOnceInIndices(auto, ev.ScheduleIndices) && shouldAutoDisableAutomationAfterOnce(auto, states) && e.onDisableAutomation != nil {
+			go e.onDisableAutomation(auto.ID)
 		}
 	}
 
-	// 3. Edge Tracking & Cooldown Check
-	var shouldFire bool
-	var skipReason string
-	if isManual {
-		shouldFire = true
-	} else {
-		shouldFire, skipReason = e.checkEdgeAndCooldown(rule, allMet, isScheduleEvent || matchedChangedCond)
-	}
-	if !shouldFire {
-		if !isManual {
-			e.recordAndEmitEvaluation(rule, statefulMet, pulseIndices, allMet, skipReason == "cooldown_active")
-		}
-		if skipReason != "" {
-			e.logs.Add(ExecutionLog{
-				ID:          newUUID(),
-				RuleID:      rule.ID,
-				RuleName:    rule.Name,
-				Status:      "skipped",
-				Reason:      skipReason,
-				Depth:       ev.Depth,
-				DurationMs:  time.Since(start).Milliseconds(),
-				TriggeredAt: time.Now().UTC().Format(time.RFC3339),
-			})
-		}
+	if !triggered {
 		return
 	}
 
-	if !isManual {
-		e.setStatefulMetState(rule.ID, statefulMet)
+	// 3. Cooldown & Concurrency Mode Check
+	mode := auto.Mode
+	if mode == "" {
+		mode = ConcurrencyModeSingle
 	}
 
-	// 4. Fire Actions
-	e.fireActions(rule, ev, conditionsSnap, start, ruleEvalMeta{
-		statefulMet:  statefulMet,
-		pulseIndices: pulseIndices,
-		allMet:       allMet,
-	})
-}
-
-func (e *Engine) checkEdgeAndCooldown(rule *Rule, allMet bool, isDiscreteTrigger bool) (bool, string) {
 	e.stateMu.Lock()
-	defer e.stateMu.Unlock()
-
-	state, ok := e.ruleStates[rule.ID]
+	st, ok := e.autoStates[auto.ID]
 	if !ok {
-		state = &RuleRuntimeState{}
-		e.ruleStates[rule.ID] = state
+		st = &AutomationRuntimeState{}
+		e.autoStates[auto.ID] = st
 	}
 
-	if !allMet {
-		state.lastConditionMet = false
-		return false, ""
-	}
-
-	// Edge check for continuous level conditions (e.g. analog sensor > threshold)
-	if !isDiscreteTrigger && state.lastConditionMet {
-		return false, ""
-	}
-
-	// Cooldown check
-	if rule.CooldownSec > 0 && !state.lastFiredAt.IsZero() {
-		elapsed := time.Since(state.lastFiredAt)
-		cooldownDur := time.Duration(rule.CooldownSec) * time.Second
-		if elapsed < cooldownDur {
-			return false, "cooldown_active"
+	if !ev.IsManual && auto.CooldownSec > 0 && !st.lastFiredAt.IsZero() {
+		if time.Since(st.lastFiredAt) < time.Duration(auto.CooldownSec)*time.Second {
+			e.stateMu.Unlock()
+			e.emitAutomationStatus(AutomationStatusEvent{
+				AutomationID: auto.ID,
+				Status:       "cooldown",
+				Timestamp:    time.Now().UTC().Format(time.RFC3339),
+			})
+			e.logs.Add(ExecutionLog{
+				ID:             newUUID(),
+				AutomationID:   auto.ID,
+				AutomationName: auto.Name,
+				Status:         "skipped",
+				Reason:         "cooldown_active",
+				Depth:          ev.Depth,
+				DurationMs:     time.Since(start).Milliseconds(),
+				TriggeredAt:    time.Now().UTC().Format(time.RFC3339),
+			})
+			return
 		}
 	}
 
-	state.lastConditionMet = true
-	state.lastFiredAt = time.Now()
-	return true, ""
+	if st.isRunning {
+		if mode != ConcurrencyModeRestart {
+			e.stateMu.Unlock()
+			e.logs.Add(ExecutionLog{
+				ID:             newUUID(),
+				AutomationID:   auto.ID,
+				AutomationName: auto.Name,
+				Status:         "skipped",
+				Reason:         "already_running",
+				Depth:          ev.Depth,
+				DurationMs:     time.Since(start).Milliseconds(),
+				TriggeredAt:    time.Now().UTC().Format(time.RFC3339),
+			})
+			return
+		}
+		if st.runCancel != nil {
+			st.runCancel()
+		}
+	}
+
+	baseCtx := e.ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	runCtx, runCancel := context.WithCancel(baseCtx)
+	runID := newUUID()
+
+	st.isRunning = true
+	st.runID = runID
+	st.runCancel = runCancel
+	st.lastFiredAt = time.Now()
+	st.activeStepID = ""
+	st.activeStepLabel = ""
+	st.completedSteps = 0
+	st.totalSteps = len(auto.Steps)
+	st.remainingSec = nil
+	st.stepStates = make(map[string]SceneStepState)
+	e.stateMu.Unlock()
+
+	// 4. Execute Workflow
+	e.executeWorkflow(auto, ev, triggeredIDs, start, runID, runCtx, runCancel)
 }
 
-func (e *Engine) waitAndRequeueRule(rule *Rule, ev TriggerEvent, controllerIDs []string) {
+func (e *Engine) evalPointTrigger(automationID string, idx int, op string, expected any, actual any) bool {
+	if op == OpChanged {
+		return true
+	}
+	met := compareValues(actual, op, expected)
+
+	e.stateMu.Lock()
+	st, ok := e.autoStates[automationID]
+	if !ok {
+		st = &AutomationRuntimeState{}
+		e.autoStates[automationID] = st
+	}
+	if st.triggerLastMet == nil {
+		st.triggerLastMet = make(map[int]bool)
+	}
+	prev := st.triggerLastMet[idx]
+	st.triggerLastMet[idx] = met
+	e.stateMu.Unlock()
+
+	return met && !prev
+}
+
+func (e *Engine) waitAndRequeueAutomation(auto *Automation, ev TriggerEvent, controllerIDs []string) {
 	defer e.workerWg.Done()
 
 	start := time.Now()
-	err := e.startupGate.WaitForControllers(e.ctx, "rule", rule.ID, rule.Name, controllerIDs)
+	err := e.startupGate.WaitForControllers(e.ctx, "automation", auto.ID, auto.Name, controllerIDs)
 	if err == nil {
 		e.Enqueue(ev)
 		return
@@ -549,26 +508,26 @@ func (e *Engine) waitAndRequeueRule(rule *Rule, ev TriggerEvent, controllerIDs [
 	errCode := "controller_startup_timeout"
 
 	e.logs.Add(ExecutionLog{
-		ID:          newUUID(),
-		RuleID:      rule.ID,
-		RuleName:    rule.Name,
-		Status:      "error",
-		Reason:      errCode,
-		Depth:       ev.Depth,
-		DurationMs:  durationMs,
-		TriggeredAt: nowStr,
+		ID:             newUUID(),
+		AutomationID:   auto.ID,
+		AutomationName: auto.Name,
+		Status:         "error",
+		Reason:         errCode,
+		Depth:          ev.Depth,
+		DurationMs:     durationMs,
+		TriggeredAt:    nowStr,
 	})
 
 	if e.activityRecorder != nil {
-		ruleID := rule.ID
+		autoID := auto.ID
 		_ = e.activityRecorder.Record(context.Background(), &activitylog.ActivityLog{
 			SourceType:   activitylog.SourceTypeAutomationRule,
-			SourceID:     &ruleID,
-			SourceName:   rule.Name,
+			SourceID:     &autoID,
+			SourceName:   auto.Name,
 			ActionType:   activitylog.ActionTypeRuleFire,
 			TargetType:   activitylog.TargetTypeRule,
-			TargetID:     &ruleID,
-			TargetName:   &rule.Name,
+			TargetID:     &autoID,
+			TargetName:   &auto.Name,
 			Status:       activitylog.StatusFailed,
 			ErrorCode:    &errCode,
 			ErrorMessage: &errStr,

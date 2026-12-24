@@ -85,7 +85,8 @@ func (r *SceneRunner) GetExecutionProgress(sceneID string) (bool, bool, int, *in
 	if rem > 0 {
 		remPtr = &rem
 	}
-	return true, sc.ctrl.IsPaused(), sc.ctrl.currentStep, remPtr
+	step, _ := sc.ctrl.GetStep()
+	return true, sc.ctrl.IsPaused(), step, remPtr
 }
 
 func cloneRunState(src *SceneRunState) *SceneRunState {
@@ -130,6 +131,17 @@ func (r *SceneRunner) ClearLastRun(sceneID string) {
 	delete(r.lastRuns, sceneID)
 }
 
+func (r *SceneRunner) ResetLastRun(sceneID string) {
+	r.mu.Lock()
+	delete(r.lastRuns, sceneID)
+	r.mu.Unlock()
+	r.emitEvent("scene.status", SceneStatusEvent{
+		SceneID:   sceneID,
+		Status:    "reset",
+		Timestamp: time.Now().UTC().Format(time.RFC3339),
+	})
+}
+
 func (r *SceneRunner) PauseScene(ctx context.Context, sceneID string) error {
 	r.mu.Lock()
 	sc, running := r.active[sceneID]
@@ -145,14 +157,15 @@ func (r *SceneRunner) PauseScene(ctx context.Context, sceneID string) error {
 		if rem > 0 {
 			remPtr = &rem
 		}
+		currStep, totalSteps := sc.ctrl.GetStep()
 		r.mu.Lock()
 		var cpSteps []SceneStepState
 		var startedAt string
 		if sc.runState != nil {
 			sc.runState.Status = "paused"
 			sc.runState.RemainingSec = remPtr
-			if sc.ctrl.currentStep >= 0 && sc.ctrl.currentStep < len(sc.runState.Steps) {
-				sc.runState.Steps[sc.ctrl.currentStep].Status = SceneStepPaused
+			if currStep >= 0 && currStep < len(sc.runState.Steps) {
+				sc.runState.Steps[currStep].Status = SceneStepPaused
 			}
 			cpSteps = make([]SceneStepState, len(sc.runState.Steps))
 			copy(cpSteps, sc.runState.Steps)
@@ -163,12 +176,18 @@ func (r *SceneRunner) PauseScene(ctx context.Context, sceneID string) error {
 			SceneID:      sceneID,
 			SceneName:    sc.scene.Name,
 			Status:       "paused",
-			CurrentStep:  sc.ctrl.currentStep,
-			TotalSteps:   sc.ctrl.totalSteps,
+			CurrentStep:  currStep,
+			TotalSteps:   totalSteps,
 			RemainingSec: remPtr,
 			Steps:        cpSteps,
 			StartedAt:    startedAt,
 			Timestamp:    time.Now().UTC().Format(time.RFC3339),
+		})
+		pausedAt := time.Now().UTC().Format(time.RFC3339)
+		_ = r.repo.SetRuntimeState(context.Background(), sceneID, SceneRuntimeState{
+			IsPaused:     true,
+			RemainingSec: remPtr,
+			PausedAt:     &pausedAt,
 		})
 	}
 	return nil
@@ -189,14 +208,15 @@ func (r *SceneRunner) ResumeScene(ctx context.Context, sceneID string) error {
 		if rem > 0 {
 			remPtr = &rem
 		}
+		currStep, totalSteps := sc.ctrl.GetStep()
 		r.mu.Lock()
 		var cpSteps []SceneStepState
 		var startedAt string
 		if sc.runState != nil {
 			sc.runState.Status = "running"
 			sc.runState.RemainingSec = remPtr
-			if sc.ctrl.currentStep >= 0 && sc.ctrl.currentStep < len(sc.runState.Steps) {
-				sc.runState.Steps[sc.ctrl.currentStep].Status = SceneStepRunning
+			if currStep >= 0 && currStep < len(sc.runState.Steps) {
+				sc.runState.Steps[currStep].Status = SceneStepRunning
 			}
 			cpSteps = make([]SceneStepState, len(sc.runState.Steps))
 			copy(cpSteps, sc.runState.Steps)
@@ -207,13 +227,14 @@ func (r *SceneRunner) ResumeScene(ctx context.Context, sceneID string) error {
 			SceneID:      sceneID,
 			SceneName:    sc.scene.Name,
 			Status:       "resumed",
-			CurrentStep:  sc.ctrl.currentStep,
-			TotalSteps:   sc.ctrl.totalSteps,
+			CurrentStep:  currStep,
+			TotalSteps:   totalSteps,
 			RemainingSec: remPtr,
 			Steps:        cpSteps,
 			StartedAt:    startedAt,
 			Timestamp:    time.Now().UTC().Format(time.RFC3339),
 		})
+		_ = r.repo.SetRuntimeState(context.Background(), sceneID, SceneRuntimeState{})
 	}
 	return nil
 }
@@ -241,14 +262,18 @@ func (r *SceneRunner) SkipStep(_ context.Context, sceneID string) error {
 	}
 	sc.stepSkipped = true
 	cancel := sc.stepCancel
+	wasPaused := false
 	if sc.ctrl.IsPaused() {
-		sc.ctrl.Resume()
+		wasPaused = sc.ctrl.Resume()
 		if sc.runState != nil {
 			sc.runState.Status = "running"
 		}
 	}
 	r.mu.Unlock()
 
+	if wasPaused {
+		_ = r.repo.SetRuntimeState(context.Background(), sceneID, SceneRuntimeState{})
+	}
 	if cancel != nil {
 		cancel()
 	}
@@ -262,6 +287,30 @@ func (r *SceneRunner) ResumeRunningScenes(ctx context.Context) error {
 	}
 
 	for _, sc := range runningScenes {
+		if sc.CurrentStep < 0 || sc.CurrentStep >= len(sc.Actions) {
+			_ = r.repo.SetRunningState(ctx, sc.ID, false, 0, nil)
+			continue
+		}
+		if sc.IsPaused {
+			readyCh := make(chan struct{})
+			go func(scene *Scene, ready chan struct{}) {
+				_ = r.triggerSceneWithOptions(context.Background(), scene, scene.CurrentStep, ExecutionContext{
+					AutomationID: "reboot-restore-paused",
+					TriggeredAt:  time.Now(),
+				}, sceneTriggerOptions{
+					startPaused:         true,
+					initialRemainingSec: scene.RemainingSec,
+					preservedStartedAt:  scene.StartedAt,
+					onRegistered:        func() { close(ready) },
+				})
+			}(sc, readyCh)
+			select {
+			case <-readyCh:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			continue
+		}
 		if sc.ResumeOnReboot {
 			go func(scene *Scene) {
 				delay := time.Duration(scene.ResumeDelaySec) * time.Second
@@ -284,8 +333,8 @@ func (r *SceneRunner) ResumeRunningScenes(ctx context.Context) error {
 					}
 				}
 				_ = r.TriggerScene(context.Background(), scene, scene.CurrentStep, ExecutionContext{
-					RuleID:      "reboot-resume",
-					TriggeredAt: time.Now(),
+					AutomationID: "reboot-resume",
+					TriggeredAt:  time.Now(),
 				})
 			}(sc)
 		} else {

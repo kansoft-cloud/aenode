@@ -74,7 +74,7 @@ function SortableStepRow({
   } = useSortable({ id, disabled })
 
   const baseClass =
-    "group/step grid grid-cols-[auto_1fr_auto] items-center gap-2.5 rounded-lg border border-border/60 bg-muted/40 p-3 transition-colors hover:border-primary/45 hover:bg-muted/65 @md:flex @md:flex-wrap @md:gap-3"
+    "group/step grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5 transition-colors hover:border-primary/45 hover:bg-muted/65 @md:flex @md:flex-wrap @md:gap-2"
 
   return (
     <div
@@ -106,7 +106,8 @@ interface SortableStepCardListProps<T> {
   getRowClassName?: (idx: number) => string | undefined
   items: T[]
   onChange: React.Dispatch<React.SetStateAction<T[]>>
-  onCreateItem: () => T
+  onCreateItem?: () => T
+  onAddClick?: () => void
   renderItem: (item: T, idx: number, onRemove: () => void) => React.ReactNode
 }
 
@@ -121,6 +122,7 @@ export function SortableStepCardList<T>({
   items,
   onChange,
   onCreateItem,
+  onAddClick,
   renderItem,
 }: SortableStepCardListProps<T>) {
   const listRef = React.useRef<HTMLDivElement>(null)
@@ -172,10 +174,15 @@ export function SortableStepCardList<T>({
   const addBtn = (
     <Button
       type="button"
-      size="sm"
+      size="xs"
       variant="outline"
       disabled={disabled}
       onClick={() => {
+        if (onAddClick) {
+          onAddClick()
+          return
+        }
+        if (!onCreateItem) return
         setIdState((prev) => ({ ids: [...prev.ids, `step-${prev.seq + 1}`], seq: prev.seq + 1 }))
         onChange((prev) => [...prev, onCreateItem()])
         scrollToBottom()
@@ -228,7 +235,7 @@ export function SortableStepCardList<T>({
           <DragOverlay>
             {activeIdx !== null && items[activeIdx] ? (
               <div className="@container">
-                <div className="grid cursor-grabbing grid-cols-[auto_1fr_auto] items-center gap-2.5 rounded-lg border border-border/60 bg-muted p-3 shadow-lg select-none @md:flex @md:gap-3">
+                <div className="grid cursor-grabbing grid-cols-[auto_1fr_auto] items-center gap-2 rounded-lg border border-border/60 bg-muted px-2.5 py-1.5 shadow-lg select-none @md:flex @md:gap-2">
                   {renderItem(items[activeIdx], activeIdx, () => {})}
                 </div>
               </div>
@@ -256,7 +263,7 @@ export function SortableStepCardList<T>({
 
       <CardContent
         ref={listRef}
-        className="@container flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto py-1"
+        className="@container flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto"
       >
         {headerExtra}
         {listBody}

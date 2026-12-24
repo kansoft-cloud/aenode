@@ -66,3 +66,45 @@ func validateActionConditionOperators(ctx context.Context, devResolver DeviceRes
 	}
 	return nil
 }
+
+func ValidateTriggerOperatorForPoint(ctx context.Context, devResolver DeviceResolver, pointResolver PointMetaResolver, t AutomationTrigger) error {
+	if pointResolver == nil {
+		return nil
+	}
+	tType := strings.ToLower(strings.TrimSpace(t.Type))
+	if tType == TriggerTypeSchedule {
+		return nil
+	}
+	return ValidateConditionOperatorForPoint(ctx, devResolver, pointResolver, Condition{
+		Type:     tType,
+		TargetID: t.TargetID,
+		PointID:  t.PointID,
+		Operator: t.Operator,
+		Value:    t.Value,
+	})
+}
+
+func ValidateFlowStepConditionOperators(ctx context.Context, devResolver DeviceResolver, pointResolver PointMetaResolver, steps []FlowStep) error {
+	for _, step := range steps {
+		if strings.EqualFold(strings.TrimSpace(step.Type), StepTypeIf) {
+			for _, br := range step.Branches {
+				for _, c := range br.Conditions {
+					if err := ValidateConditionOperatorForPoint(ctx, devResolver, pointResolver, c); err != nil {
+						return err
+					}
+				}
+				if err := ValidateFlowStepConditionOperators(ctx, devResolver, pointResolver, br.Steps); err != nil {
+					return err
+				}
+			}
+			if err := ValidateFlowStepConditionOperators(ctx, devResolver, pointResolver, step.ElseSteps); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := validateActionConditionOperators(ctx, devResolver, pointResolver, step.ToAction()); err != nil {
+			return err
+		}
+	}
+	return nil
+}

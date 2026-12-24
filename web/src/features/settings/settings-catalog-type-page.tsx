@@ -134,12 +134,13 @@ export function SettingsCatalogTypePage({ kind }: SettingsCatalogTypePageProps) 
         description: description.trim() || null,
       }
       if (editing) {
-        await updateCatalogType(kind, editing.id, payload)
+        const updated = await updateCatalogType(kind, editing.id, payload)
+        setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)))
       } else {
-        await createCatalogType(kind, payload)
+        const created = await createCatalogType(kind, payload)
+        setItems((prev) => [created, ...prev])
       }
       setSheetOpen(false)
-      void loadItems({ silent: true })
     } finally {
       setSaving(false)
     }
@@ -148,8 +149,8 @@ export function SettingsCatalogTypePage({ kind }: SettingsCatalogTypePageProps) 
   const handleCreatePreset = async (presetName: string) => {
     setCreatingPreset(presetName)
     try {
-      await createCatalogType(kind, { name: presetName })
-      await loadItems({ silent: true })
+      const created = await createCatalogType(kind, { name: presetName })
+      setItems((prev) => [created, ...prev])
     } finally {
       setCreatingPreset(null)
     }

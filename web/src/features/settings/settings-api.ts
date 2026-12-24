@@ -16,6 +16,9 @@ import type {
   CloudBackupStatus,
   CloudConfig,
   RoleItem,
+  SystemUpdateCheck,
+  SystemUpdateProgress,
+  SystemUpdateStatus,
   UserItem,
 } from "./types"
 
@@ -63,6 +66,14 @@ export function updateUser(
 
 export function deleteUser(id: string) {
   return apiAction(`/api/v1/users/${id}`, { method: "DELETE" })
+}
+
+export function resetUserPassword(id: string, newPassword: string) {
+  return apiAction(`/api/v1/users/${id}/password`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ new_password: newPassword }),
+  })
 }
 
 export function listRoles(
@@ -162,8 +173,8 @@ export function updateCatalogTypeOrder(kind: CatalogKind, ids: string[]) {
   })
 }
 
-export function getCloudConfig() {
-  return apiRequest<CloudConfig>("/api/v1/system/cloud-config")
+export function getCloudConfig(signal?: AbortSignal) {
+  return apiRequest<CloudConfig>("/api/v1/system/cloud-config", { signal })
 }
 
 export function saveCloudConfig(input: { node_token: string }) {
@@ -180,9 +191,9 @@ export function unlinkCloudConfig() {
   })
 }
 
-export function getCloudBackupStatus(refresh = false) {
+export function getCloudBackupStatus(refresh = false, signal?: AbortSignal) {
   const qs = refresh ? "?refresh=true" : ""
-  return apiRequest<CloudBackupStatus>(`/api/v1/system/backup/cloud/status${qs}`)
+  return apiRequest<CloudBackupStatus>(`/api/v1/system/backup/cloud/status${qs}`, { signal })
 }
 
 export function updateCloudBackupSettings(autoEnabled: boolean) {
@@ -253,4 +264,22 @@ export async function fetchHealthStartedAt(): Promise<string | null> {
   if (!res.ok) throw new Error(`health ${res.status}`)
   const data = (await res.json()) as { started_at?: string }
   return data.started_at ?? null
+}
+
+export function getSystemUpdateStatus(signal?: AbortSignal) {
+  return apiRequest<SystemUpdateStatus>("/api/v1/system/update/status", { signal })
+}
+
+export function checkSystemUpdate() {
+  return apiRequest<SystemUpdateCheck>("/api/v1/system/update/check", {
+    method: "POST",
+  })
+}
+
+export function applySystemUpdate(force = false) {
+  return apiRequest<SystemUpdateProgress>("/api/v1/system/update/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ force }),
+  })
 }

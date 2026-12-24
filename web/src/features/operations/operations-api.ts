@@ -80,36 +80,43 @@ export function updateZoneOrder(items: ZoneOrderInputItem[]) {
 export function listDeviceZoneOptions(
   search = "",
   cursor?: string,
-  limit = DEFAULT_PAGE_LIMIT
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
 ): Promise<CursorPage<ZoneItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (search.trim()) params.set("search", search.trim())
   if (cursor) params.set("cursor", cursor)
-  return apiCursorRequest<ZoneItem>(`/api/v1/devices/options/zones?${params.toString()}`)
+  return apiCursorRequest<ZoneItem>(`/api/v1/devices/options/zones?${params.toString()}`, {
+    signal,
+  })
 }
 
 export function listZoneParentOptions(
   excludeId?: string,
   search = "",
   cursor?: string,
-  limit = DEFAULT_PAGE_LIMIT
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
 ): Promise<CursorPage<RefItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (excludeId) params.set("exclude_id", excludeId)
   if (search.trim()) params.set("search", search.trim())
   if (cursor) params.set("cursor", cursor)
-  return apiCursorRequest<RefItem>(`/api/v1/zones/options/parents?${params.toString()}`)
+  return apiCursorRequest<RefItem>(`/api/v1/zones/options/parents?${params.toString()}`, {
+    signal,
+  })
 }
 
 export function listZoneTypes(
   search = "",
   cursor?: string,
-  limit = DEFAULT_PAGE_LIMIT
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
 ): Promise<CursorPage<RefItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (search.trim()) params.set("search", search.trim())
   if (cursor) params.set("cursor", cursor)
-  return apiCursorRequest<RefItem>(`/api/v1/zone-types?${params.toString()}`)
+  return apiCursorRequest<RefItem>(`/api/v1/zone-types?${params.toString()}`, { signal })
 }
 
 export function createZoneType(name: string) {
@@ -172,12 +179,13 @@ export function getDevice(id: string, signal?: AbortSignal) {
 export function listDeviceTypes(
   search = "",
   cursor?: string,
-  limit = DEFAULT_PAGE_LIMIT
+  limit = DEFAULT_PAGE_LIMIT,
+  signal?: AbortSignal
 ): Promise<CursorPage<RefItem>> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (search.trim()) params.set("search", search.trim())
   if (cursor) params.set("cursor", cursor)
-  return apiCursorRequest<RefItem>(`/api/v1/device-types?${params.toString()}`)
+  return apiCursorRequest<RefItem>(`/api/v1/device-types?${params.toString()}`, { signal })
 }
 
 export function createDeviceType(name: string) {

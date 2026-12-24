@@ -24,17 +24,30 @@ func remainingSecForWS(d time.Duration) int {
 
 func (h *DelayActionHandler) Execute(ctx context.Context, action Action, execCtx ExecutionContext) error {
 	remaining := action.DelayDuration()
+	if override, ok := getStepRemainingOverride(ctx); ok && override < remaining {
+		remaining = override
+	}
 	if remaining <= 0 {
 		return nil
 	}
 
 	ctrl, _ := ctx.Value(pauseControllerKey).(*PauseController)
+	remCb := getRemainingSecCallback(ctx)
 	lastReportedSec := 0
 
-	if ctrl != nil {
+	reportRemaining := func(sec int) {
+		if ctrl != nil {
+			ctrl.SetRemainingSec(sec)
+		}
+		if remCb != nil {
+			remCb(sec)
+		}
+	}
+
+	if ctrl != nil || remCb != nil {
 		if sec := remainingSecForWS(remaining); sec > 0 {
 			lastReportedSec = sec
-			ctrl.SetRemainingSec(sec)
+			reportRemaining(sec)
 		}
 	}
 
@@ -55,7 +68,7 @@ func (h *DelayActionHandler) Execute(ctx context.Context, action Action, execCtx
 		}
 
 		step := remaining
-		if ctrl != nil && step > time.Second {
+		if (ctrl != nil || remCb != nil) && step > time.Second {
 			step = time.Second
 		}
 
@@ -76,18 +89,18 @@ func (h *DelayActionHandler) Execute(ctx context.Context, action Action, execCtx
 			if remaining < 0 {
 				remaining = 0
 			}
-			if ctrl != nil && remaining > 0 {
+			if (ctrl != nil || remCb != nil) && remaining > 0 {
 				if sec := remainingSecForWS(remaining); sec != lastReportedSec {
 					lastReportedSec = sec
-					ctrl.SetRemainingSec(sec)
+					reportRemaining(sec)
 				}
 			}
 		case <-timer.C:
 			remaining = time.Until(deadline)
-			if ctrl != nil && remaining > 0 {
+			if (ctrl != nil || remCb != nil) && remaining > 0 {
 				if sec := remainingSecForWS(remaining); sec > 0 && sec != lastReportedSec {
 					lastReportedSec = sec
-					ctrl.SetRemainingSec(sec)
+					reportRemaining(sec)
 				}
 			}
 		}

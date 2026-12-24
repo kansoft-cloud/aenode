@@ -8,12 +8,16 @@ export interface NamedRef {
 }
 
 export type ConditionLogic = "and" | "or"
+export type ConcurrencyMode = "single" | "restart"
+export type WaitTimeoutAction = "stop" | "continue"
 
 export interface ScheduleSpec {
   mode: "cron" | "interval" | "once"
   time?: string
   days?: number[]
   interval_sec?: number
+  start_time?: string
+  end_time?: string
   at?: string
 }
 
@@ -24,7 +28,7 @@ export interface ServerTimeInfo {
 }
 
 export interface ConditionItem {
-  type?: "" | "device" | "io_point" | "time_range" | "schedule"
+  type?: "" | "device" | "io_point" | "time_range" | "schedule" | "trigger"
   target_id?: string
   point_id?: string
   target?: NamedRef
@@ -38,7 +42,7 @@ export interface ConditionItem {
 }
 
 export interface ActionItem {
-  type: "" | "device_control" | "iopoint_write" | "delay" | "run_scene" | "wait_for_condition"
+  type: "" | "device_control" | "iopoint_write" | "delay" | "run_scene" | "stop_scene" | "wait_for_condition"
   target_id?: string
   point_id?: string
   target?: NamedRef
@@ -46,35 +50,86 @@ export interface ActionItem {
   scene?: NamedRef
   value?: unknown
   duration_sec?: number
+  continue_on_error?: boolean
+  conditions?: ConditionItem[]
+  condition_logic?: ConditionLogic
+  timeout_action?: WaitTimeoutAction
+}
+
+export interface AutomationTriggerItem {
+  id: string
+  name?: string
+  type: "" | "device" | "io_point" | "schedule"
+  target_id?: string
+  point_id?: string
+  target?: NamedRef
+  device?: NamedRef
+  operator?: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "changed"
+  value?: unknown
+  schedule?: ScheduleSpec
+}
+
+export interface FlowBranchItem {
+  id: string
+  condition_logic?: ConditionLogic
+  conditions: ConditionItem[]
+  steps: FlowStepItem[]
+}
+
+export type FlowStepType =
+  | "device_control"
+  | "iopoint_write"
+  | "run_scene"
+  | "stop_scene"
+  | "delay"
+  | "wait_for_condition"
+  | "if"
+
+export interface FlowStepItem {
+  id: string
+  type: FlowStepType | ""
+  target_id?: string
+  point_id?: string
+  target?: NamedRef
+  device?: NamedRef
+  scene?: NamedRef
+  value?: unknown
+  duration_sec?: number
+  continue_on_error?: boolean
+  conditions?: ConditionItem[]
+  condition_logic?: ConditionLogic
+  timeout_action?: WaitTimeoutAction
+  branches?: FlowBranchItem[]
+  else_steps?: FlowStepItem[]
 }
 
 export type SceneLiveBrief = "running" | "paused"
 
-export interface RuleLiveState {
-  status: "idle" | "running" | "success" | "failed" | "cooldown" | string
-  conditions_met?: boolean[]
-  pulse_indices?: number[]
-  all_met: boolean
-  active_step?: number
-  steps?: SceneStepState[]
-  scene_states?: Record<string, SceneLiveBrief>
+export interface AutomationLiveState {
+  status: "idle" | "running" | "success" | "failed" | "stopped" | "cooldown" | string
+  active_step_id?: string
+  active_step_label?: string
+  completed_steps?: number
+  total_steps?: number
+  remaining_sec?: number
+  step_states?: Record<string, SceneStepState>
   timestamp: string
 }
 
-export interface RuleStatusEventPayload extends RuleLiveState {
-  rule_id: string
+export interface AutomationStatusEventPayload extends AutomationLiveState {
+  automation_id: string
 }
 
-export interface RuleItem {
+export interface AutomationItem {
   id: string
   name: string
   is_enabled: boolean
-  priority: number
+  mode: ConcurrencyMode
   cooldown_sec: number
-  condition_logic?: ConditionLogic
-  conditions: ConditionItem[]
-  actions: ActionItem[]
-  live_state?: RuleLiveState | null
+  display_order?: number
+  triggers: AutomationTriggerItem[]
+  steps: FlowStepItem[]
+  live_state?: AutomationLiveState | null
   created_at: string
   updated_at: string
 }
@@ -122,8 +177,8 @@ export interface SceneItem {
 
 export interface ExecutionLogItem {
   id: string
-  rule_id: string
-  rule_name: string
+  automation_id: string
+  automation_name: string
   status: "fired" | "skipped" | "error" | string
   reason?: string
   duration_ms: number
@@ -182,7 +237,7 @@ export interface StartupStatusSnapshot {
   timeout_sec: number
   remaining_sec: number
   deadline?: string
-  waiting_rules: WaitingItemStatus[]
+  waiting_automations: WaitingItemStatus[]
   waiting_scenes: WaitingItemStatus[]
-  rule_errors?: Record<string, StartupErrorStatus>
+  automation_errors?: Record<string, StartupErrorStatus>
 }

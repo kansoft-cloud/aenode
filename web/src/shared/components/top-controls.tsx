@@ -7,11 +7,7 @@ export function TopControls() {
   const { theme, setTheme } = useTheme()
   const { locale, setLocale, t } = useI18n()
 
-  const isDark =
-    theme === "dark" ||
-    (theme === "system" &&
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches)
+  const isDark = theme === "dark"
 
   return (
     <div className="flex items-center gap-1">

@@ -67,11 +67,11 @@ export function KpiGrid({ kpis }: KpiGridProps) {
                 <span className="text-xs font-medium text-muted-foreground">
                   {item.label}
                 </span>
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Icon className="size-4" />
                 </div>
               </div>
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-2xl font-bold tabular-nums">
                     {item.data.active}
@@ -82,7 +82,7 @@ export function KpiGrid({ kpis }: KpiGridProps) {
                 </div>
                 <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full bg-primary/80 transition-all duration-300 dark:bg-emerald-400"
+                    className="h-full rounded-full bg-primary transition-all duration-300"
                     style={{ width: `${ratio}%` }}
                   />
                 </div>

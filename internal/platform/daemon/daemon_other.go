@@ -23,3 +23,19 @@ func installService() error {
 func uninstallService() error {
 	return fmt.Errorf("uninstall is not supported on this OS")
 }
+
+func IsServiceRunning() bool {
+	return false
+}
+
+func RunMode() string {
+	return "foreground"
+}
+
+func IsSupervisedService() bool {
+	return false
+}
+
+func ReexecNewBinary(_ string) error {
+	return fmt.Errorf("reexec is not supported on this OS")
+}

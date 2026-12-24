@@ -38,7 +38,7 @@ func setupTestDB(t *testing.T) *sql.DB {
 		is_enabled INTEGER NOT NULL DEFAULT 1
 	);
 
-	CREATE TABLE rules (
+	CREATE TABLE automations (
 		id TEXT PRIMARY KEY,
 		is_enabled INTEGER NOT NULL DEFAULT 1
 	);
@@ -85,8 +85,8 @@ func TestOverviewService_GetOverview(t *testing.T) {
 	// Seed devices: 3 total, 2 enabled
 	_, _ = db.Exec(`INSERT INTO devices (id, is_enabled) VALUES ('d1', 1), ('d2', 1), ('d3', 0);`)
 
-	// Seed rules: 2 total, 1 enabled
-	_, _ = db.Exec(`INSERT INTO rules (id, is_enabled) VALUES ('r1', 1), ('r2', 0);`)
+	// Seed automations: 2 total, 1 enabled
+	_, _ = db.Exec(`INSERT INTO automations (id, is_enabled) VALUES ('r1', 1), ('r2', 0);`)
 
 	// Seed scenes: 2 total, 1 active
 	_, _ = db.Exec(`INSERT INTO scenes (id, is_running) VALUES ('s1', 1), ('s2', 0);`)

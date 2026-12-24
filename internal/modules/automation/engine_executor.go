@@ -2,7 +2,10 @@ package automation
 
 import (
 	"context"
-	"slices"
+	"errors"
+	"fmt"
+	"maps"
+	"strings"
 	"time"
 
 	"github.com/kansoft-cloud/aenode/internal/modules/activitylog"
@@ -12,208 +15,267 @@ type ActivityRecorder interface {
 	Record(ctx context.Context, log *activitylog.ActivityLog) error
 }
 
-type ruleEvalMeta struct {
-	statefulMet  []bool
-	pulseIndices []int
-	allMet       bool
-}
-
-func (e *Engine) fireActions(
-	rule *Rule,
+func (e *Engine) executeWorkflow(
+	auto *Automation,
 	ev TriggerEvent,
-	conditionsSnap []activitylog.ConditionSnapshot,
+	triggeredIDs map[string]bool,
 	start time.Time,
-	evalMeta ruleEvalMeta,
+	runID string,
+	runCtx context.Context,
+	runCancel context.CancelFunc,
 ) {
+	defer runCancel()
+
 	execCtx := ExecutionContext{
-		RuleID:      rule.ID,
-		TraceID:     ev.TraceID,
-		Depth:       ev.Depth + 1,
-		TriggeredAt: time.Now(),
+		AutomationID: auto.ID,
+		TraceID:      ev.TraceID,
+		Depth:        ev.Depth + 1,
+		TriggeredAt:  time.Now(),
 	}
 
-	steps := make([]SceneStepState, len(rule.Actions))
-	for i := range steps {
-		steps[i] = SceneStepState{Step: i, Status: SceneStepPending}
-	}
-
+	stepStates := make(map[string]SceneStepState)
 	var actionsSnap []activitylog.ActionSnapshot
-	var actionErr error
-	var actionErrCode string
-	for idx, action := range rule.Actions {
-		steps[idx].Status = SceneStepRunning
-		runningSteps := slices.Clone(steps)
-		e.stateMu.Lock()
-		state, ok := e.ruleStates[rule.ID]
-		if !ok {
-			state = &RuleRuntimeState{}
-			e.ruleStates[rule.ID] = state
-		}
-		state.isRunning = true
-		state.activeStep = idx
-		state.steps = runningSteps
-		e.stateMu.Unlock()
+	var firstErr error
+	var firstErrCode string
+	completedTopSteps := 0
+	totalTopSteps := len(auto.Steps)
 
-		var pulse []int
-		if idx == 0 {
-			pulse = evalMeta.pulseIndices
-		}
-		e.emitRuleStatus(RuleStatusEvent{
-			RuleID:        rule.ID,
-			Status:        "running",
-			ConditionsMet: evalMeta.statefulMet,
-			PulseIndices:  pulse,
-			AllMet:        evalMeta.allMet,
-			ActiveStep:    idx,
-			Steps:         runningSteps,
-			Timestamp:     time.Now().UTC().Format(time.RFC3339),
-		})
-
-		actStart := time.Now()
-		targetName := ""
-		if action.Type == ActionTypeDeviceControl {
-			targetName = FormatDeviceTargetName(action.Device, action.Target, action.TargetID)
-		} else if action.Target != nil {
-			targetName = action.Target.Name
-		} else if action.Scene != nil {
-			targetName = action.Scene.Name
-		}
-		actVal := action.Value
-		if action.Type == ActionTypeDelay && action.DurationSec > 0 && actVal == nil {
-			actVal = action.DurationSec
-		}
-		var valueLabel string
-		if e.valueLabelResolver != nil && action.Target != nil && action.Target.Config != "" {
-			valueLabel = e.valueLabelResolver(action.Target.Config, actVal)
-		}
-
-		handler, err := e.actions.Get(action.Type)
-		if err != nil {
-			actionErr = err
-			actionErrCode = "handler_not_found"
-			steps[idx].Status = SceneStepFailed
-			steps[idx].ErrorCode = actionErrCode
-			steps[idx].ErrorMessage = err.Error()
-			steps[idx].TargetName = targetName
-			actionsSnap = append(actionsSnap, activitylog.ActionSnapshot{
-				Type:         action.Type,
-				TargetID:     action.TargetID,
-				TargetName:   targetName,
-				Value:        actVal,
-				ValueLabel:   valueLabel,
-				Status:       activitylog.StatusFailed,
-				ErrorCode:    actionErrCode,
-				ErrorMessage: err.Error(),
-				DurationMs:   time.Since(actStart).Milliseconds(),
-			})
-			if !action.ContinueOnError {
-				break
+	var execSteps func(steps []FlowStep, isTopLevel bool) error
+	execSteps = func(steps []FlowStep, isTopLevel bool) error {
+		for _, step := range steps {
+			if runCtx.Err() != nil {
+				return runCtx.Err()
 			}
-			continue
-		}
 
-		if err := handler.Execute(e.ctx, action, execCtx); err != nil {
-			actionErr = err
-			actionErrCode = activitylog.ClassifyErrorCode(err)
-			steps[idx].Status = SceneStepFailed
-			steps[idx].ErrorCode = actionErrCode
-			steps[idx].ErrorMessage = err.Error()
-			steps[idx].TargetName = targetName
-			actionsSnap = append(actionsSnap, activitylog.ActionSnapshot{
-				Type:         action.Type,
-				TargetID:     action.TargetID,
-				TargetName:   targetName,
-				Value:        actVal,
-				ValueLabel:   valueLabel,
-				Status:       activitylog.StatusFailed,
-				ErrorCode:    actionErrCode,
-				ErrorMessage: err.Error(),
-				DurationMs:   time.Since(actStart).Milliseconds(),
-			})
-			if !action.ContinueOnError {
-				break
+			if strings.EqualFold(step.Type, StepTypeIf) {
+				stepStates[step.ID] = SceneStepState{Status: SceneStepRunning}
+				e.updateRunProgress(auto.ID, runID, step.ID, "IF", completedTopSteps, totalTopSteps, nil, stepStates)
+
+				var matchedSteps []FlowStep
+				matched := false
+				for _, br := range step.Branches {
+					if e.evaluateBranchConditions(runCtx, br, triggeredIDs) {
+						matchedSteps = br.Steps
+						matched = true
+						break
+					}
+				}
+				if !matched && len(step.ElseSteps) > 0 {
+					matchedSteps = step.ElseSteps
+					matched = true
+				}
+
+				var branchErr error
+				if matched && len(matchedSteps) > 0 {
+					branchErr = execSteps(matchedSteps, false)
+				}
+
+				if errors.Is(branchErr, context.Canceled) || runCtx.Err() != nil {
+					stepStates[step.ID] = SceneStepState{Status: SceneStepStopped}
+					return context.Canceled
+				}
+				if branchErr != nil {
+					stepStates[step.ID] = SceneStepState{Status: SceneStepFailed}
+					return branchErr
+				}
+
+				stepStates[step.ID] = SceneStepState{Status: SceneStepSuccess}
+				if isTopLevel {
+					completedTopSteps++
+				}
+				continue
 			}
-		} else {
-			steps[idx].Status = SceneStepSuccess
-			actionsSnap = append(actionsSnap, activitylog.ActionSnapshot{
-				Type:       action.Type,
-				TargetID:   action.TargetID,
+
+			act := step.ToAction()
+			targetName := formatStepTargetName(act)
+			var valueLabel string
+			if e.valueLabelResolver != nil && act.Target != nil && act.Target.Config != "" {
+				valueLabel = e.valueLabelResolver(act.Target.Config, act.Value)
+			}
+			actVal := act.Value
+			if act.Type == ActionTypeDelay && act.DurationSec > 0 && actVal == nil {
+				actVal = act.DurationSec
+			}
+
+			stepStates[step.ID] = SceneStepState{
+				Status:     SceneStepRunning,
 				TargetName: targetName,
-				Value:      actVal,
-				ValueLabel: valueLabel,
-				Status:     activitylog.StatusSuccess,
-				DurationMs: time.Since(actStart).Milliseconds(),
+			}
+			e.updateRunProgress(auto.ID, runID, step.ID, targetName, completedTopSteps, totalTopSteps, nil, stepStates)
+
+			actStart := time.Now()
+			handler, err := e.actions.Get(act.Type)
+			if err != nil {
+				errCode := "handler_not_found"
+				if firstErr == nil {
+					firstErr = err
+					firstErrCode = errCode
+				}
+				stepStates[step.ID] = SceneStepState{
+					Status:       SceneStepFailed,
+					ErrorCode:    errCode,
+					ErrorMessage: err.Error(),
+					TargetName:   targetName,
+				}
+				actionsSnap = append(actionsSnap, activitylog.ActionSnapshot{
+					Type:         act.Type,
+					TargetID:     act.TargetID,
+					TargetName:   targetName,
+					Value:        actVal,
+					ValueLabel:   valueLabel,
+					Status:       activitylog.StatusFailed,
+					ErrorCode:    errCode,
+					ErrorMessage: err.Error(),
+					DurationMs:   time.Since(actStart).Milliseconds(),
+				})
+				if !act.ContinueOnError {
+					return err
+				}
+				if isTopLevel {
+					completedTopSteps++
+				}
+				continue
+			}
+
+			stepCtx := WithRemainingSecCallback(runCtx, func(sec int) {
+				rem := sec
+				e.updateRunProgress(auto.ID, runID, step.ID, targetName, completedTopSteps, totalTopSteps, &rem, stepStates)
 			})
+
+			err = handler.Execute(stepCtx, act, execCtx)
+			if errors.Is(err, context.Canceled) || runCtx.Err() != nil {
+				stepStates[step.ID] = SceneStepState{
+					Status:     SceneStepStopped,
+					TargetName: targetName,
+				}
+				return context.Canceled
+			}
+			if err != nil {
+				errCode := activitylog.ClassifyErrorCode(err)
+				if firstErr == nil {
+					firstErr = err
+					firstErrCode = errCode
+				}
+				stepStates[step.ID] = SceneStepState{
+					Status:       SceneStepFailed,
+					ErrorCode:    errCode,
+					ErrorMessage: err.Error(),
+					TargetName:   targetName,
+				}
+				actionsSnap = append(actionsSnap, activitylog.ActionSnapshot{
+					Type:         act.Type,
+					TargetID:     act.TargetID,
+					TargetName:   targetName,
+					Value:        actVal,
+					ValueLabel:   valueLabel,
+					Status:       activitylog.StatusFailed,
+					ErrorCode:    errCode,
+					ErrorMessage: err.Error(),
+					DurationMs:   time.Since(actStart).Milliseconds(),
+				})
+				if !act.ContinueOnError {
+					return err
+				}
+			} else {
+				stepStates[step.ID] = SceneStepState{
+					Status:     SceneStepSuccess,
+					TargetName: targetName,
+				}
+				actionsSnap = append(actionsSnap, activitylog.ActionSnapshot{
+					Type:       act.Type,
+					TargetID:   act.TargetID,
+					TargetName: targetName,
+					Value:      actVal,
+					ValueLabel: valueLabel,
+					Status:     activitylog.StatusSuccess,
+					DurationMs: time.Since(actStart).Milliseconds(),
+				})
+			}
+
+			if isTopLevel {
+				completedTopSteps++
+			}
 		}
+		return nil
 	}
 
+	execErr := execSteps(auto.Steps, true)
+	isStopped := errors.Is(execErr, context.Canceled) || runCtx.Err() != nil
+
+	// Check if a newer run (via Restart mode) already replaced this runID.
 	e.stateMu.Lock()
-	if state, ok := e.ruleStates[rule.ID]; ok {
-		state.isRunning = false
-		state.activeStep = 0
-		state.steps = nil
+	st, ok := e.autoStates[auto.ID]
+	if !ok || st.runID != runID {
+		e.stateMu.Unlock()
+		return
 	}
+	st.isRunning = false
+	st.runCancel = nil
+	st.activeStepID = ""
+	st.activeStepLabel = ""
+	st.remainingSec = nil
+	st.completedSteps = completedTopSteps
+	st.stepStates = maps.Clone(stepStates)
 	e.stateMu.Unlock()
 
 	finalStatus := "success"
-	if actionErr != nil {
+	if isStopped {
+		finalStatus = "stopped"
+	} else if firstErr != nil {
 		finalStatus = "failed"
 	}
-	var finalPulse []int
-	if len(rule.Actions) == 0 {
-		finalPulse = evalMeta.pulseIndices
-	}
-	e.emitRuleStatus(RuleStatusEvent{
-		RuleID:        rule.ID,
-		Status:        finalStatus,
-		ConditionsMet: evalMeta.statefulMet,
-		PulseIndices:  finalPulse,
-		AllMet:        evalMeta.allMet,
-		Steps:         slices.Clone(steps),
-		Timestamp:     time.Now().UTC().Format(time.RFC3339),
+
+	e.emitAutomationStatus(AutomationStatusEvent{
+		AutomationID:   auto.ID,
+		Status:         finalStatus,
+		CompletedSteps: completedTopSteps,
+		TotalSteps:     totalTopSteps,
+		StepStates:     maps.Clone(stepStates),
+		Timestamp:      time.Now().UTC().Format(time.RFC3339),
 	})
 
-	// Record Execution Log
-	status := "fired"
+	logStatus := "fired"
 	reason := ""
-	if actionErr != nil {
-		status = "error"
-		reason = actionErrCode
+	if isStopped {
+		logStatus = "skipped"
+		reason = "stopped"
+	} else if firstErr != nil {
+		logStatus = "error"
+		reason = firstErrCode
 	}
 
 	e.logs.Add(ExecutionLog{
-		ID:          newUUID(),
-		RuleID:      rule.ID,
-		RuleName:    rule.Name,
-		Status:      status,
-		Reason:      reason,
-		Depth:       ev.Depth,
-		DurationMs:  time.Since(start).Milliseconds(),
-		TriggeredAt: time.Now().UTC().Format(time.RFC3339),
+		ID:             newUUID(),
+		AutomationID:   auto.ID,
+		AutomationName: auto.Name,
+		Status:         logStatus,
+		Reason:         reason,
+		Depth:          ev.Depth,
+		DurationMs:     time.Since(start).Milliseconds(),
+		TriggeredAt:    time.Now().UTC().Format(time.RFC3339),
 	})
 
-	if e.activityRecorder != nil {
+	if e.activityRecorder != nil && !isStopped {
 		actStatus := activitylog.StatusSuccess
 		var errCode *string
 		var errMsg *string
-		if actionErr != nil {
+		if firstErr != nil {
 			actStatus = activitylog.StatusFailed
-			c := actionErrCode
+			c := firstErrCode
 			errCode = &c
-			m := actionErr.Error()
+			m := firstErr.Error()
 			errMsg = &m
 		}
 		_ = e.activityRecorder.Record(e.ctx, &activitylog.ActivityLog{
 			SourceType: activitylog.SourceTypeAutomationRule,
-			SourceID:   &rule.ID,
-			SourceName: rule.Name,
+			SourceID:   &auto.ID,
+			SourceName: auto.Name,
 			ActionType: activitylog.ActionTypeRuleFire,
 			TargetType: activitylog.TargetTypeRule,
-			TargetID:   &rule.ID,
-			TargetName: &rule.Name,
+			TargetID:   &auto.ID,
+			TargetName: &auto.Name,
 			Details: &activitylog.ActivityDetails{
-				Conditions: conditionsSnap,
-				Actions:    actionsSnap,
+				Actions: actionsSnap,
 			},
 			Status:       actStatus,
 			ErrorCode:    errCode,
@@ -223,11 +285,123 @@ func (e *Engine) fireActions(
 		})
 	}
 
-	// Auto-disable if a once schedule condition fired and the rule has no remaining triggers
-	if ruleHasOnceInIndices(rule, ev.ScheduleIndices) {
-		states := e.exportRuleScheduleStates(rule.ID)
-		if shouldAutoDisableRuleAfterOnce(rule, states) && e.onDisableRule != nil {
-			go e.onDisableRule(rule.ID)
+	if !isStopped && automationHasOnceInIndices(auto, ev.ScheduleIndices) {
+		states := e.exportAutomationScheduleStates(auto.ID)
+		if shouldAutoDisableAutomationAfterOnce(auto, states) && e.onDisableAutomation != nil {
+			go e.onDisableAutomation(auto.ID)
 		}
+	}
+}
+
+func (e *Engine) updateRunProgress(
+	automationID string,
+	runID string,
+	activeStepID string,
+	activeStepLabel string,
+	completed int,
+	total int,
+	remainingSec *int,
+	stepStates map[string]SceneStepState,
+) {
+	e.stateMu.Lock()
+	st, ok := e.autoStates[automationID]
+	if !ok || st.runID != runID {
+		e.stateMu.Unlock()
+		return
+	}
+	st.activeStepID = activeStepID
+	st.activeStepLabel = activeStepLabel
+	st.completedSteps = completed
+	st.totalSteps = total
+	st.remainingSec = remainingSec
+	st.stepStates = maps.Clone(stepStates)
+	e.stateMu.Unlock()
+
+	e.emitAutomationStatus(AutomationStatusEvent{
+		AutomationID:    automationID,
+		Status:          "running",
+		ActiveStepID:    activeStepID,
+		ActiveStepLabel: activeStepLabel,
+		CompletedSteps:  completed,
+		TotalSteps:      total,
+		RemainingSec:    remainingSec,
+		StepStates:      maps.Clone(stepStates),
+		Timestamp:       time.Now().UTC().Format(time.RFC3339),
+	})
+}
+
+func (e *Engine) evaluateBranchConditions(ctx context.Context, br FlowBranch, triggeredIDs map[string]bool) bool {
+	if len(br.Conditions) == 0 {
+		return false
+	}
+	logic := strings.ToLower(strings.TrimSpace(br.ConditionLogic))
+	if logic == "" {
+		logic = ConditionLogicAnd
+	}
+
+	allMet := logic == ConditionLogicAnd
+	now := time.Now()
+	for _, cond := range br.Conditions {
+		var cMet bool
+		switch strings.ToLower(strings.TrimSpace(cond.Type)) {
+		case ConditionTypeTrigger:
+			cMet = cond.TargetID != "" && triggeredIDs[cond.TargetID]
+		case ConditionTypeTimeRange:
+			cMet = EvaluateTimeRange(cond, now)
+		case ConditionTypeDevice:
+			pointID, disabled, err := ResolveConditionPoint(ctx, e.deviceResolver, cond)
+			if !disabled && err == nil && pointID != "" && e.stateReader != nil {
+				if val, ok := e.stateReader.Get(pointID); ok && val != nil {
+					if strings.EqualFold(cond.Operator, OpChanged) {
+						cMet = true
+					} else {
+						cMet = compareValues(val, cond.Operator, cond.Value)
+					}
+				}
+			}
+		default: // ConditionTypeIOPoint
+			if cond.TargetID != "" && e.stateReader != nil {
+				if val, ok := e.stateReader.Get(cond.TargetID); ok && val != nil {
+					if strings.EqualFold(cond.Operator, OpChanged) {
+						cMet = true
+					} else {
+						cMet = compareValues(val, cond.Operator, cond.Value)
+					}
+				}
+			}
+		}
+
+		if logic == ConditionLogicOr {
+			if cMet {
+				return true
+			}
+		} else if !cMet {
+			allMet = false
+		}
+	}
+	return allMet
+}
+
+func formatStepTargetName(act Action) string {
+	switch act.Type {
+	case ActionTypeDeviceControl:
+		return FormatDeviceTargetName(act.Device, act.Target, act.TargetID)
+	case ActionTypeDelay:
+		if act.DurationSec > 0 {
+			return fmt.Sprintf("Delay %gs", act.DurationSec)
+		}
+		return "Delay"
+	case ActionTypeWaitForCondition:
+		return "Wait for condition"
+	case ActionTypeRunScene, ActionTypeStopScene:
+		if act.Scene != nil && act.Scene.Name != "" {
+			return act.Scene.Name
+		}
+		return act.TargetID
+	default:
+		if act.Target != nil && act.Target.Name != "" {
+			return act.Target.Name
+		}
+		return act.TargetID
 	}
 }

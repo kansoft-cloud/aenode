@@ -9,10 +9,12 @@ import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -29,6 +31,7 @@ import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { ListRowsSkeleton, TableSkeleton } from "@/shared/components/skeletons"
 import { StatusBadge } from "@/shared/components/status-badge"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { formatDateTimeFull, formatDateTimeShort } from "@/shared/lib/format"
 import { clearAutomationLogs, listAutomationLogs } from "../automations-api"
 import type { ExecutionLogItem } from "../types"
@@ -68,27 +71,25 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
   const activeFilterCount =
     (debouncedSearch !== "" ? 1 : 0) + (statusFilter !== "all" ? 1 : 0)
 
-  React.useEffect(() => {
-    let active = true
-    const run = async () => {
-      try {
-        const page = await listAutomationLogs(currentCursor, undefined, {
+  useDeferredEffect(async (signal) => {
+    try {
+      const page = await listAutomationLogs(
+        currentCursor,
+        undefined,
+        {
           search: debouncedSearch || undefined,
           status: statusFilter === "all" ? undefined : statusFilter,
-        })
-        if (!active) return
-        setLogs(page.items)
-        setNextCursor(page.next_cursor)
-        setHasMore(page.has_more)
-      } catch (err) {
-        if (active) toast.error(tErrorRef.current(err))
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void run()
-    return () => {
-      active = false
+        },
+        signal
+      )
+      if (signal.aborted) return
+      setLogs(page.items)
+      setNextCursor(page.next_cursor)
+      setHasMore(page.has_more)
+    } catch (err) {
+      if (!signal.aborted) toast.error(tErrorRef.current(err))
+    } finally {
+      if (!signal.aborted) setLoading(false)
     }
   }, [currentCursor, debouncedSearch, statusFilter, refreshTick])
 
@@ -119,7 +120,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
       <Button
         type="button"
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={cursorStack.length === 0 || loading}
         onClick={() => {
           setLoading(true)
@@ -134,7 +135,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
       <Button
         type="button"
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={!hasMore || !nextCursor || loading}
         onClick={() => {
           if (!nextCursor) return
@@ -164,19 +165,21 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
           </div>
 
           <Select value={statusFilter} onValueChange={updateStatus}>
-            <SelectTrigger size="sm" className="w-44">
+            <SelectTrigger className="w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
-              <SelectItem value="fired">{t.system.logs.statuses.fired}</SelectItem>
-              <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
-              <SelectItem value="error">{t.system.logs.statuses.error}</SelectItem>
+              <SelectGroup>
+                <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
+                <SelectItem value="fired">{t.system.logs.statuses.fired}</SelectItem>
+                <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
+                <SelectItem value="error">{t.system.logs.statuses.error}</SelectItem>
+              </SelectGroup>
             </SelectContent>
           </Select>
 
           {activeFilterCount > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+            <Button type="button" variant="ghost" size="default" onClick={resetFilters}>
               <RotateCcw data-icon="inline-start" />
               <span>{t.system.logs.resetFilters}</span>
             </Button>
@@ -188,7 +191,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="default"
             onClick={() => setFilterSheetOpen(true)}
           >
             <Filter data-icon="inline-start" />
@@ -200,7 +203,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
             )}
           </Button>
           {activeFilterCount > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+            <Button type="button" variant="ghost" size="default" onClick={resetFilters}>
               <RotateCcw data-icon="inline-start" />
               <span>{t.system.logs.resetFilters}</span>
             </Button>
@@ -211,14 +214,18 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="default"
             disabled={loading}
             onClick={() => {
               setLoading(true)
               setRefreshTick((n) => n + 1)
             }}
           >
-            <RefreshCw data-icon="inline-start" className={loading ? "animate-spin" : ""} />
+            {loading ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RefreshCw data-icon="inline-start" />
+            )}
             <span>{t.system.logs.refresh}</span>
           </Button>
 
@@ -226,7 +233,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
             <Button
               type="button"
               variant="destructive"
-              size="sm"
+              size="default"
               onClick={() => setClearOpen(true)}
             >
               <Trash2 data-icon="inline-start" />
@@ -261,7 +268,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
               >
                 <CardContent className="flex flex-col gap-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 truncate text-sm font-medium">{log.rule_name}</span>
+                    <span className="min-w-0 truncate text-sm font-medium">{log.automation_name}</span>
                     <StatusBadge
                       tone={statusTone(log.status)}
                       label={renderStatusLabel(log.status)}
@@ -309,7 +316,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
                       <TableCell className="pl-4 text-xs text-muted-foreground tabular-nums">
                         {formatDateTimeShort(log.triggered_at, locale)}
                       </TableCell>
-                      <TableCell className="font-medium">{log.rule_name}</TableCell>
+                      <TableCell className="font-medium">{log.automation_name}</TableCell>
                       <TableCell className="max-w-md truncate text-muted-foreground">
                         {log.reason ? tErrorCode(log.reason, log.reason) : "—"}
                       </TableCell>
@@ -371,10 +378,12 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
-                <SelectItem value="fired">{t.system.logs.statuses.fired}</SelectItem>
-                <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
-                <SelectItem value="error">{t.system.logs.statuses.error}</SelectItem>
+                <SelectGroup>
+                  <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
+                  <SelectItem value="fired">{t.system.logs.statuses.fired}</SelectItem>
+                  <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
+                  <SelectItem value="error">{t.system.logs.statuses.error}</SelectItem>
+                </SelectGroup>
               </SelectContent>
             </Select>
           </Field>
@@ -403,7 +412,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
             <DetailList>
               <DetailRow
                 label={t.system.logs.rule}
-                value={selected.rule_name}
+                value={selected.automation_name}
                 valueClassName="font-medium"
               />
               <DetailRow

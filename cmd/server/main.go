@@ -34,17 +34,27 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/modules/system/backup"
 	"github.com/kansoft-cloud/aenode/internal/modules/system/cloud"
 	sysmetrics "github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
+	sysupdate "github.com/kansoft-cloud/aenode/internal/modules/system/update"
 	"github.com/kansoft-cloud/aenode/internal/modules/user"
 	"github.com/kansoft-cloud/aenode/internal/modules/zone"
+	"github.com/kansoft-cloud/aenode/internal/platform/daemon"
 	"github.com/kansoft-cloud/aenode/internal/platform/eventbus"
 	"github.com/kansoft-cloud/aenode/internal/platform/pki"
-	"github.com/kansoft-cloud/aenode/internal/platform/daemon"
+	"github.com/kansoft-cloud/aenode/internal/updater"
 	"github.com/kansoft-cloud/aenode/internal/version"
 	transporthttp "github.com/kansoft-cloud/aenode/internal/transport/http"
 	transportmqtt "github.com/kansoft-cloud/aenode/internal/transport/mqtt"
 	"github.com/kansoft-cloud/aenode/internal/transport/tunnel"
 	transportws "github.com/kansoft-cloud/aenode/internal/transport/websocket"
 	"github.com/google/uuid"
+)
+
+type serverExitAction int
+
+const (
+	actionExit serverExitAction = iota
+	actionRestartInProcess
+	actionRestartNewBinary
 )
 
 func main() {
@@ -56,11 +66,36 @@ func main() {
 		return
 	}
 
-	for runServer() {
+	if exePath, err := updater.ResolveExecutable(); err == nil {
+		updater.CleanupOldBinary(exePath)
+	}
+
+	for {
+		action := runServer()
+		switch action {
+		case actionRestartInProcess:
+			continue
+		case actionRestartNewBinary:
+			if daemon.IsSupervisedService() {
+				return
+			}
+			exePath, err := updater.ResolveExecutable()
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "resolve executable for restart failed: %v\n", err)
+				os.Exit(1)
+			}
+			if err := daemon.ReexecNewBinary(exePath); err != nil {
+				fmt.Fprintf(os.Stderr, "reexec new binary failed: %v\n", err)
+				os.Exit(1)
+			}
+			return
+		default:
+			return
+		}
 	}
 }
 
-func runServer() bool {
+func runServer() serverExitAction {
 	cfg := config.Load()
 
 	// 1. Logger with ANSI colored terminal & daily rotating file
@@ -188,6 +223,7 @@ func runServer() bool {
 	sceneRunner := automation.NewSceneRunner(sceneRepo, autoActions, bus, 5)
 	sceneRunner.SetActivityRecorder(actSvc)
 	autoActions.Register(automation.NewRunSceneActionHandler(sceneRepo, sceneRunner))
+	autoActions.Register(automation.NewStopSceneActionHandler(sceneRunner))
 
 	controllerTelemetryStore := controller.NewTelemetryStore()
 	startupGate := automation.NewStartupGate(
@@ -241,24 +277,24 @@ func runServer() bool {
 	deviceSvc.SetOnDeviceChanged(func(ctx context.Context) {
 		_ = autoSvc.ReloadSnapshot(ctx)
 	})
-	autoEngine.SetSaveScheduleStateCallback(func(ruleID string, states map[string]string) {
-		if err := autoRepo.UpdateScheduleStates(context.Background(), ruleID, states); err != nil {
-			log.Warn("save schedule state failed", "component", "automation", "rule_id", ruleID, "error", err)
+	autoEngine.SetSaveScheduleStateCallback(func(autoID string, states map[string]string) {
+		if err := autoRepo.UpdateScheduleStates(context.Background(), autoID, states); err != nil {
+			log.Warn("save schedule state failed", "component", "automation", "automation_id", autoID, "error", err)
 		}
 	})
-	autoEngine.SetDisableRuleCallback(func(ruleID string) {
-		if err := autoRepo.SetEnabled(context.Background(), ruleID, false); err != nil {
-			log.Warn("disable one-shot rule failed", "component", "automation", "rule_id", ruleID, "error", err)
+	autoEngine.SetDisableAutomationCallback(func(autoID string) {
+		if err := autoRepo.SetEnabled(context.Background(), autoID, false); err != nil {
+			log.Warn("disable one-shot automation failed", "component", "automation", "automation_id", autoID, "error", err)
 		} else {
 			_ = autoSvc.ReloadSnapshot(context.Background())
-			log.Info("disabled one-shot rule after firing", "component", "automation", "rule_id", ruleID)
+			log.Info("disabled one-shot automation after firing", "component", "automation", "automation_id", autoID)
 		}
 	})
 
 	if err := autoSvc.ReloadSnapshot(context.Background()); err != nil {
-		log.Warn("load automation rules into memory failed", "component", "main", "error", err)
+		log.Warn("load automations into memory failed", "component", "main", "error", err)
 	} else {
-		log.Info("loaded automation rules into memory", "component", "main")
+		log.Info("loaded automations into memory", "component", "main")
 		autoSvc.ReconcileSchedulesOnBoot(context.Background())
 	}
 
@@ -457,6 +493,17 @@ func runServer() bool {
 	backupWorker.Start()
 	defer backupWorker.Stop()
 
+	updateRestartCh := make(chan struct{}, 1)
+	updateSvc := sysupdate.NewService(updater.NewClient(), bus, log, func() {
+		log.Info("scheduling server restart after system update", "component", "system_update")
+		select {
+		case updateRestartCh <- struct{}{}:
+		default:
+		}
+	})
+	updateHandler := sysupdate.NewHandler(updateSvc)
+	updateHandler.SetAuditRecorder(auditSvc)
+
 	// 13. Router
 	cloudTokenVerifier := func(tokenHash string) bool {
 		if tokenHash == "" {
@@ -508,6 +555,7 @@ func runServer() bool {
 		SystemMetricsHandler: metricsHandler,
 		CloudConfigHandler:   cloudHandler,
 		BackupHandler:        backupHandler,
+		SystemUpdateHandler:  updateHandler,
 		OverviewHandler:      overviewHandler,
 		WSHandler:            wsHandler,
 		CloudTokenVerifier:   cloudTokenVerifier,
@@ -569,7 +617,7 @@ func runServer() bool {
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(quit)
 
-	restart := false
+	action := actionExit
 	select {
 	case err := <-serverErrCh:
 		log.Error("http server failed", "component", "main", "error", err)
@@ -578,7 +626,10 @@ func runServer() bool {
 		log.Info("received shutdown signal", "component", "main", "signal", sig.String())
 	case <-restartCh:
 		log.Info("restarting node server after backup restore", "component", "main")
-		restart = true
+		action = actionRestartInProcess
+	case <-updateRestartCh:
+		log.Info("restarting node server after system update", "component", "main")
+		action = actionRestartNewBinary
 	}
 
 	discoveryCancel()
@@ -598,7 +649,7 @@ func runServer() bool {
 		log.Info("server shutdown completed", "component", "main")
 	}
 
-	return restart
+	return action
 }
 
 type overviewCloudAdapter struct {

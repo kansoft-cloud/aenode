@@ -7,11 +7,30 @@ import (
 	"time"
 )
 
+type remainingSecCallbackKeyType struct{}
+
+var remainingSecCallbackKey = remainingSecCallbackKeyType{}
+
+func WithRemainingSecCallback(ctx context.Context, fn func(int)) context.Context {
+	if fn == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, remainingSecCallbackKey, fn)
+}
+
+func getRemainingSecCallback(ctx context.Context) func(int) {
+	if ctx == nil {
+		return nil
+	}
+	fn, _ := ctx.Value(remainingSecCallbackKey).(func(int))
+	return fn
+}
+
 type ExecutionContext struct {
-	RuleID      string
-	TraceID     string
-	Depth       int
-	TriggeredAt time.Time
+	AutomationID string
+	TraceID      string
+	Depth        int
+	TriggeredAt  time.Time
 }
 
 type ActionHandler interface {

@@ -21,6 +21,7 @@ import { CSS } from "@dnd-kit/utilities"
 import { ArrowUpDown, Layers, Plus, Search } from "lucide-react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -131,12 +132,11 @@ export function ZonesPage() {
   }, [parentId, trailState])
 
   // Reconstruct breadcrumb trail on F5 / deep link / browser Forward when not in local trail.
-  React.useEffect(() => {
+  useDeferredEffect((signal) => {
     if (!parentId || breadcrumbs.length > 0) return
-    const controller = new AbortController()
-    void getZone(parentId, controller.signal)
+    void getZone(parentId, signal)
       .then((zone) => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         setTrailState({
           forParentId: parentId,
           items:
@@ -146,14 +146,14 @@ export function ZonesPage() {
         })
       })
       .catch(() => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         setSearchParams({}, { replace: true })
       })
-    return () => controller.abort()
   }, [parentId, breadcrumbs.length, setSearchParams])
 
   const {
     items: zones,
+    setItems: setZones,
     loading,
     loadingMore,
     hasMore,
@@ -215,20 +215,27 @@ export function ZonesPage() {
     try {
       const newParentId = zoneParent || null
       if (editingZone) {
-        await updateZone(editingZone.id, {
+        const updated = await updateZone(editingZone.id, {
           name: zoneName.trim(),
           parent_id: newParentId,
           type_id: zoneType || null,
         })
+        if (!isFiltering && (updated.parent_id ?? null) !== (parentId || null)) {
+          setZones((prev) => prev.filter((z) => z.id !== updated.id))
+        } else {
+          setZones((prev) => prev.map((z) => (z.id === updated.id ? updated : z)))
+        }
       } else {
-        await createZone({
+        const created = await createZone({
           name: zoneName.trim(),
           parent_id: newParentId ?? undefined,
           type_id: zoneType || undefined,
         })
+        if (isFiltering || (created.parent_id ?? null) === (parentId || null)) {
+          setZones((prev) => [created, ...prev])
+        }
       }
       setZoneSheetOpen(false)
-      void reloadZones({ silent: true })
     } catch (err) {
       toast.error(tError(err))
     } finally {
@@ -369,14 +376,16 @@ export function ZonesPage() {
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   disabled={reorderMode}
-                  className="cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                  className="h-auto p-0 font-normal text-inherit"
                   onClick={() => handleNavigateBreadcrumb()}
                 >
                   {t.nav.zones}
-                </button>
+                </Button>
               </BreadcrumbLink>
             </BreadcrumbItem>
             {breadcrumbs.map((crumb, idx) => {
@@ -389,14 +398,16 @@ export function ZonesPage() {
                       <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
                     ) : (
                       <BreadcrumbLink asChild>
-                        <button
+                        <Button
                           type="button"
+                          variant="link"
+                          size="sm"
                           disabled={reorderMode}
-                          className="cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                          className="h-auto p-0 font-normal text-inherit"
                           onClick={() => handleNavigateBreadcrumb(crumb.id)}
                         >
                           {crumb.name}
-                        </button>
+                        </Button>
                       </BreadcrumbLink>
                     )}
                   </BreadcrumbItem>
@@ -509,8 +520,8 @@ export function ZonesPage() {
                   setSelectedParentItem(item)
                   setZoneParent(item?.id ?? "")
                 }}
-                fetchPage={(q, cursor) =>
-                  listZoneParentOptions(editingZone?.id, q, cursor)
+                fetchPage={(q, cursor, signal) =>
+                  listZoneParentOptions(editingZone?.id, q, cursor, undefined, signal)
                 }
                 fetchDeps={[editingZone?.id ?? ""]}
                 enabled={zoneSheetOpen}
@@ -525,7 +536,7 @@ export function ZonesPage() {
                 onChange={setZoneType}
                 selectedItem={selectedTypeItem}
                 onSelectItem={setSelectedTypeItem}
-                fetchPage={(q, cursor) => listZoneTypes(q, cursor)}
+                fetchPage={(q, cursor, signal) => listZoneTypes(q, cursor, undefined, signal)}
                 enabled={zoneSheetOpen}
                 defaultLabel={t.operations.manage.noType}
                 onCreate={(name) => createZoneType(name)}

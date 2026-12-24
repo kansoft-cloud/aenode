@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Separator } from "@/components/ui/separator"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
 import type { AsyncComboboxOption } from "@/shared/components/async-combobox"
@@ -17,7 +16,7 @@ import { StatusBadge } from "@/shared/components/status-badge"
 import { useCursorList } from "@/shared/hooks/use-cursor-list"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
 import { hasPermission, isFullAccess } from "@/shared/lib/permissions"
-import { createRole, createUser, deleteRole, deleteUser, listRoles, listUsers, updateRole, updateUser } from "../settings-api"
+import { createRole, createUser, deleteRole, deleteUser, listRoles, listUsers, resetUserPassword, updateRole, updateUser } from "../settings-api"
 import type { RoleItem, UserItem } from "../types"
 import { RoleFormSheet, UserFormSheet, UserRoleDeleteSheets } from "./users-roles-sheets"
 
@@ -63,7 +62,8 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
     reload: reloadUsers,
   } = useCursorList(
     (cursor, signal) => listUsers(cursor, undefined, signal, debouncedUserSearch),
-    [debouncedUserSearch]
+    [debouncedUserSearch],
+    showUsers
   )
 
   const {
@@ -73,17 +73,13 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
     loadingMore: loadingMoreRoles,
     hasMore: hasMoreRoles,
     loadMore: loadMoreRoles,
-    reload: reloadRoles,
   } = useCursorList(
     (cursor, signal) => listRoles(cursor, undefined, signal, debouncedRoleSearch),
-    [debouncedRoleSearch]
+    [debouncedRoleSearch],
+    showRoles
   )
 
-  const loading = loadingUsers || loadingRoles
-
-  const loadAll = React.useCallback(async () => {
-    await Promise.all([reloadUsers({ silent: true }), reloadRoles({ silent: true })])
-  }, [reloadUsers, reloadRoles])
+  const loading = (showUsers && loadingUsers) || (showRoles && loadingRoles)
 
   const openUserSheet = (u?: UserItem) => {
     setUserSheetOpen(true)
@@ -120,26 +116,51 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
       return
     }
     if (editingUser?.is_system) return
+    if ((!editingUser && password.length < 6) || (editingUser && password.length > 0 && password.length < 6)) {
+      toast.error(t.errors.invalid_password)
+      return
+    }
+    const trimmedDisplayName = displayName.trim()
+    const profileChanged = editingUser
+      ? normalizedUsername !== editingUser.username ||
+        trimmedDisplayName !== editingUser.display_name ||
+        userRole.id !== editingUser.role_id ||
+        userStatus !== editingUser.status
+      : true
+    const passwordChanged = password.length > 0
+    if (editingUser && !profileChanged && !passwordChanged) {
+      setUserSheetOpen(false)
+      return
+    }
     setSavingUser(true)
     try {
       if (editingUser) {
-        await updateUser(editingUser.id, {
-          username: normalizedUsername,
-          display_name: displayName.trim(),
-          role_id: userRole.id,
-          status: userStatus,
-        })
+        if (profileChanged) {
+          const updated = await updateUser(editingUser.id, {
+            username: normalizedUsername,
+            display_name: trimmedDisplayName,
+            role_id: userRole.id,
+            status: userStatus,
+          })
+          setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)))
+          setEditingUser(updated)
+        }
+        if (passwordChanged) {
+          await resetUserPassword(editingUser.id, password)
+          toast.success(t.settings.profile.passwordChanged)
+        }
       } else {
-        await createUser({
+        const created = await createUser({
           username: normalizedUsername,
           password,
-          display_name: displayName.trim(),
+          display_name: trimmedDisplayName,
           role_id: userRole.id,
           status: userStatus,
         })
+        setUsers((prev) => [created, ...prev])
       }
+      setPassword("")
       setUserSheetOpen(false)
-      void loadAll()
     } catch (err) {
       toast.error(tError(err))
     } finally {
@@ -186,12 +207,16 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
         permissions: cleanPerms,
       }
       if (editingRole) {
-        await updateRole(editingRole.id, payload)
+        const updated = await updateRole(editingRole.id, payload)
+        setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+        setUsers((prev) =>
+          prev.map((u) => (u.role_id === updated.id ? { ...u, role: updated } : u))
+        )
       } else {
-        await createRole(payload)
+        const created = await createRole(payload)
+        setRoles((prev) => [created, ...prev])
       }
       setRoleSheetOpen(false)
-      void loadAll()
     } catch (err) {
       toast.error(tError(err))
     } finally {
@@ -202,8 +227,8 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
   if (loading) {
     return (
       <div className="flex flex-col gap-6">
-        <CardGridSkeleton minWidth={240} count={3} compact />
-        <CardGridSkeleton minWidth={240} count={3} compact />
+        {showUsers && <CardGridSkeleton minWidth={240} count={3} compact />}
+        {showRoles && <CardGridSkeleton minWidth={240} count={3} compact />}
       </div>
     )
   }
@@ -259,13 +284,7 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
                       <Avatar size="lg">
-                        <AvatarFallback
-                          className={
-                            isActive
-                              ? "bg-emerald-600/20 font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                              : "bg-muted font-semibold text-muted-foreground"
-                          }
-                        >
+                        <AvatarFallback className="font-semibold">
                           {initial}
                         </AvatarFallback>
                       </Avatar>
@@ -290,34 +309,31 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                           : t.settings.users.disabled
                       }
                       className={`mt-1 size-2.5 shrink-0 rounded-full ${
-                        isActive ? "bg-emerald-600 dark:bg-emerald-500" : "bg-muted-foreground/40"
+                        isActive ? "bg-primary" : "bg-muted-foreground/40"
                       }`}
                     />
                   </div>
                 </CardHeader>
 
-                <CardContent className="flex flex-col gap-2.5">
-                  <Separator />
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge variant="outline" className="max-w-full truncate font-normal">
-                      {u.role?.name ?? "-"}
-                    </Badge>
-                    {!u.is_system && canManageUsers && (
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="destructive"
-                        aria-label={t.common.delete}
-                        className="shrink-0"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setDeleteUserTarget(u)
-                        }}
-                      >
-                        <Trash2 />
-                      </Button>
-                    )}
-                  </div>
+                <CardContent className="flex items-center justify-between gap-2">
+                  <Badge variant="outline" className="max-w-full truncate font-normal">
+                    {u.role?.name ?? "-"}
+                  </Badge>
+                  {!u.is_system && canManageUsers && (
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="destructive"
+                      aria-label={t.common.delete}
+                      className="shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDeleteUserTarget(u)
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             )
@@ -383,30 +399,27 @@ export function UsersRolesTab({ section }: { section?: "users" | "roles" }) {
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="flex flex-col gap-2.5">
-                <Separator />
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="outline" className="font-normal tabular-nums">
-                    {isFullAccess(r.permissions)
-                      ? t.settings.roles.fullAccess
-                      : `${Object.keys(r.permissions ?? {}).length} ${t.settings.roles.permissions.toLowerCase()}`}
-                  </Badge>
-                  {!r.is_system && canManageUsers && (
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="destructive"
-                      aria-label={t.common.delete}
-                      className="shrink-0"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setDeleteRoleTarget(r)
-                      }}
-                    >
-                      <Trash2 />
-                    </Button>
-                  )}
-                </div>
+              <CardContent className="flex items-center justify-between gap-2">
+                <Badge variant="outline" className="font-normal tabular-nums">
+                  {isFullAccess(r.permissions)
+                    ? t.settings.roles.fullAccess
+                    : `${Object.keys(r.permissions ?? {}).length} ${t.settings.roles.permissions.toLowerCase()}`}
+                </Badge>
+                {!r.is_system && canManageUsers && (
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="destructive"
+                    aria-label={t.common.delete}
+                    className="shrink-0"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setDeleteRoleTarget(r)
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}

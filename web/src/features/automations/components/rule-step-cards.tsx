@@ -254,11 +254,11 @@ export function RuleConditionsCard({
 
         return (
           <>
-            <div className="relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-600/22 text-sky-800 dark:bg-sky-500/22 dark:text-sky-300 @md:size-11">
+            <div className="relative order-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground @md:size-11">
               {condHighlight && (
-                <span aria-hidden className="step-icon-ring step-icon-ring-sky" />
+                <span aria-hidden className="step-icon-ring" />
               )}
-              <span className="absolute -top-1.5 -right-1.5 z-20 flex size-4.5 items-center justify-center rounded-full bg-sky-700 text-[10px] font-bold text-white tabular-nums ring-2 ring-background dark:bg-sky-500">
+              <span className="absolute -top-1.5 -right-1.5 z-20 flex size-4.5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums ring-2 ring-background">
                 {idx + 1}
               </span>
               {isSchedule ? (

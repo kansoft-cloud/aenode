@@ -154,6 +154,8 @@ func TestIsVirtualInterfaceName(t *testing.T) {
 		{"docker0", true},
 		{"veth1234", true},
 		{"br-abc123", true},
+		{"bridge0", true},
+		{"bridge100", true},
 		{"virbr0", true},
 		{"tailscale0", true},
 		{"wg0", true},

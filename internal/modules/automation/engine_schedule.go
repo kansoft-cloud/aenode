@@ -30,56 +30,59 @@ func exportScheduleStatesMap(m map[int]time.Time) map[string]string {
 	return out
 }
 
-func (e *Engine) GetScheduleLastFired(ruleID string, idx int) time.Time {
+func (e *Engine) GetScheduleLastFired(automationID string, idx int) time.Time {
 	e.stateMu.Lock()
 	defer e.stateMu.Unlock()
-	st, ok := e.ruleStates[ruleID]
+	st, ok := e.autoStates[automationID]
 	if !ok || st.scheduleLastFired == nil {
 		return time.Time{}
 	}
 	return st.scheduleLastFired[idx]
 }
 
-func (e *Engine) ResetScheduleState(ruleID string, states map[string]string) {
-	if ruleID == "" {
+func (e *Engine) ResetScheduleState(automationID string, states map[string]string) {
+	if automationID == "" {
 		return
 	}
 	e.stateMu.Lock()
-	st, ok := e.ruleStates[ruleID]
+	st, ok := e.autoStates[automationID]
 	if !ok {
-		st = &RuleRuntimeState{}
-		e.ruleStates[ruleID] = st
+		st = &AutomationRuntimeState{}
+		e.autoStates[automationID] = st
 	}
 	st.scheduleLastFired = parseScheduleStatesMap(states)
 	e.stateMu.Unlock()
 
 	if e.scheduler != nil {
-		e.scheduler.ResetRule(ruleID)
+		e.scheduler.ResetAutomation(automationID)
 	}
 }
 
-func (e *Engine) ClearRuleState(ruleID string) {
-	if ruleID == "" {
+func (e *Engine) ClearAutomationState(automationID string) {
+	if automationID == "" {
 		return
 	}
 	e.stateMu.Lock()
-	delete(e.ruleStates, ruleID)
+	if st, ok := e.autoStates[automationID]; ok && st.runCancel != nil {
+		st.runCancel()
+	}
+	delete(e.autoStates, automationID)
 	e.stateMu.Unlock()
 
 	if e.scheduler != nil {
-		e.scheduler.ResetRule(ruleID)
+		e.scheduler.ResetAutomation(automationID)
 	}
 }
 
-func (e *Engine) recordScheduleFired(ruleID string, indices []int, firedAt time.Time) map[string]string {
+func (e *Engine) recordScheduleFired(automationID string, indices []int, firedAt time.Time) map[string]string {
 	if len(indices) == 0 {
 		return nil
 	}
 	e.stateMu.Lock()
-	st, ok := e.ruleStates[ruleID]
+	st, ok := e.autoStates[automationID]
 	if !ok {
-		st = &RuleRuntimeState{}
-		e.ruleStates[ruleID] = st
+		st = &AutomationRuntimeState{}
+		e.autoStates[automationID] = st
 	}
 	if st.scheduleLastFired == nil {
 		st.scheduleLastFired = make(map[int]time.Time)
@@ -92,47 +95,28 @@ func (e *Engine) recordScheduleFired(ruleID string, indices []int, firedAt time.
 	return exported
 }
 
-func (e *Engine) exportRuleScheduleStates(ruleID string) map[string]string {
+func (e *Engine) exportAutomationScheduleStates(automationID string) map[string]string {
 	e.stateMu.Lock()
 	defer e.stateMu.Unlock()
-	st, ok := e.ruleStates[ruleID]
+	st, ok := e.autoStates[automationID]
 	if !ok || st.scheduleLastFired == nil {
 		return map[string]string{}
 	}
 	return exportScheduleStatesMap(st.scheduleLastFired)
 }
 
-func shouldAutoDisableRuleAfterOnce(rule *Rule, states map[string]string) bool {
-	if rule == nil || len(rule.Conditions) == 0 {
+// shouldAutoDisableAutomationAfterOnce returns true only when every trigger is a once-like schedule
+// and all of them have fired or passed.
+func shouldAutoDisableAutomationAfterOnce(auto *Automation, states map[string]string) bool {
+	if auto == nil || len(auto.Triggers) == 0 {
 		return false
 	}
-	logic := strings.ToLower(strings.TrimSpace(rule.ConditionLogic))
-	if logic == "" {
-		logic = ConditionLogicAnd
-	}
-
-	if logic == ConditionLogicAnd {
-		for idx, cond := range rule.Conditions {
-			if cond.Type != ConditionTypeSchedule {
-				continue
-			}
-			spec, err := getConditionScheduleSpec(cond)
-			if err == nil && strings.ToLower(strings.TrimSpace(spec.Mode)) == ScheduleModeOnce {
-				if states[strconv.Itoa(idx)] != "" {
-					return true
-				}
-			}
-		}
-		return false
-	}
-
-	// ConditionLogicOr: only disable the rule when every condition is a once schedule and all have fired/passed.
-	for idx, cond := range rule.Conditions {
-		if cond.Type != ConditionTypeSchedule {
+	for idx, trig := range auto.Triggers {
+		if trig.Type != TriggerTypeSchedule {
 			return false
 		}
-		spec, err := getConditionScheduleSpec(cond)
-		if err != nil || strings.ToLower(strings.TrimSpace(spec.Mode)) != ScheduleModeOnce {
+		spec, err := getTriggerScheduleSpec(trig)
+		if err != nil || !isOnceLikeSchedule(spec) {
 			return false
 		}
 		if states[strconv.Itoa(idx)] == "" {
@@ -142,45 +126,45 @@ func shouldAutoDisableRuleAfterOnce(rule *Rule, states map[string]string) bool {
 	return true
 }
 
-func ruleHasOnceInIndices(rule *Rule, indices []int) bool {
-	if rule == nil {
+func automationHasOnceInIndices(auto *Automation, indices []int) bool {
+	if auto == nil {
 		return false
 	}
 	for _, idx := range indices {
-		if idx < 0 || idx >= len(rule.Conditions) {
+		if idx < 0 || idx >= len(auto.Triggers) {
 			continue
 		}
-		cond := rule.Conditions[idx]
-		if cond.Type != ConditionTypeSchedule {
+		trig := auto.Triggers[idx]
+		if trig.Type != TriggerTypeSchedule {
 			continue
 		}
-		if spec, err := getConditionScheduleSpec(cond); err == nil && strings.ToLower(strings.TrimSpace(spec.Mode)) == ScheduleModeOnce {
+		if spec, err := getTriggerScheduleSpec(trig); err == nil && isOnceLikeSchedule(spec) {
 			return true
 		}
 	}
 	return false
 }
 
-func (e *Engine) handleMissedOnce(rule *Rule, idx int, now time.Time, reason string) {
-	if rule == nil {
+func (e *Engine) handleMissedOnce(auto *Automation, idx int, now time.Time, reason string) {
+	if auto == nil {
 		return
 	}
-	states := e.recordScheduleFired(rule.ID, []int{idx}, now)
+	states := e.recordScheduleFired(auto.ID, []int{idx}, now)
 	if e.onSaveScheduleState != nil {
-		go e.onSaveScheduleState(rule.ID, states)
+		go e.onSaveScheduleState(auto.ID, states)
 	}
 	e.logs.Add(ExecutionLog{
-		ID:          newUUID(),
-		RuleID:      rule.ID,
-		RuleName:    rule.Name,
-		Status:      "skipped",
-		Reason:      reason,
-		Depth:       0,
-		DurationMs:  0,
-		TriggeredAt: now.UTC().Format(time.RFC3339),
+		ID:             newUUID(),
+		AutomationID:   auto.ID,
+		AutomationName: auto.Name,
+		Status:         "skipped",
+		Reason:         reason,
+		Depth:          0,
+		DurationMs:     0,
+		TriggeredAt:    now.UTC().Format(time.RFC3339),
 	})
-	if shouldAutoDisableRuleAfterOnce(rule, states) && e.onDisableRule != nil {
-		go e.onDisableRule(rule.ID)
+	if shouldAutoDisableAutomationAfterOnce(auto, states) && e.onDisableAutomation != nil {
+		go e.onDisableAutomation(auto.ID)
 	}
 }
 
@@ -196,53 +180,52 @@ func (e *Engine) ReconcileSchedulesOnBoot(now time.Time) (map[string]map[string]
 	updatedStates := make(map[string]map[string]string)
 	var toDisable []string
 
-	for _, rule := range snap.GetScheduleRules() {
-		if rule == nil || !rule.IsEnabled {
+	for _, auto := range snap.GetScheduleAutomations() {
+		if auto == nil || !auto.IsEnabled {
 			continue
 		}
 
 		e.stateMu.Lock()
-		st, ok := e.ruleStates[rule.ID]
+		st, ok := e.autoStates[auto.ID]
 		if !ok {
-			st = &RuleRuntimeState{
-				scheduleLastFired: parseScheduleStatesMap(rule.ScheduleStates),
+			st = &AutomationRuntimeState{
+				scheduleLastFired: parseScheduleStatesMap(auto.ScheduleStates),
 			}
-			e.ruleStates[rule.ID] = st
+			e.autoStates[auto.ID] = st
 		} else if st.scheduleLastFired == nil {
 			st.scheduleLastFired = make(map[int]time.Time)
 		}
 
 		changed := false
-		for idx, cond := range rule.Conditions {
-			if cond.Type != ConditionTypeSchedule {
+		for idx, trig := range auto.Triggers {
+			if trig.Type != TriggerTypeSchedule {
 				continue
 			}
-			spec, err := getConditionScheduleSpec(cond)
+			spec, err := getTriggerScheduleSpec(trig)
 			if err != nil {
 				continue
 			}
 			mode := strings.ToLower(strings.TrimSpace(spec.Mode))
 			lastFired := st.scheduleLastFired[idx]
 
-			switch mode {
-			case ScheduleModeOnce:
+			if isOnceLikeSchedule(spec) {
 				if lastFired.IsZero() && strings.TrimSpace(spec.At) != "" {
 					if atTime, err := time.Parse(time.RFC3339, spec.At); err == nil && atTime.Before(now) {
 						st.scheduleLastFired[idx] = now
 						changed = true
 						e.logs.Add(ExecutionLog{
-							ID:          newUUID(),
-							RuleID:      rule.ID,
-							RuleName:    rule.Name,
-							Status:      "skipped",
-							Reason:      "missed_schedule_on_boot",
-							Depth:       0,
-							DurationMs:  0,
-							TriggeredAt: now.UTC().Format(time.RFC3339),
+							ID:             newUUID(),
+							AutomationID:   auto.ID,
+							AutomationName: auto.Name,
+							Status:         "skipped",
+							Reason:         "missed_schedule_on_boot",
+							Depth:          0,
+							DurationMs:     0,
+							TriggeredAt:    now.UTC().Format(time.RFC3339),
 						})
 					}
 				}
-			case ScheduleModeInterval:
+			} else if mode == ScheduleModeInterval {
 				if spec.IntervalSec > 0 && (lastFired.IsZero() || now.Sub(lastFired) >= time.Duration(spec.IntervalSec)*time.Second) {
 					st.scheduleLastFired[idx] = now
 					changed = true
@@ -257,9 +240,9 @@ func (e *Engine) ReconcileSchedulesOnBoot(now time.Time) (map[string]map[string]
 		e.stateMu.Unlock()
 
 		if changed {
-			updatedStates[rule.ID] = exported
-			if shouldAutoDisableRuleAfterOnce(rule, exported) {
-				toDisable = append(toDisable, rule.ID)
+			updatedStates[auto.ID] = exported
+			if shouldAutoDisableAutomationAfterOnce(auto, exported) {
+				toDisable = append(toDisable, auto.ID)
 			}
 		}
 	}

@@ -2,6 +2,7 @@ import type { StatusTone } from "@/shared/components/status-badge"
 import { getIOPointDisplayInfo } from "@/shared/lib/io-point-display"
 import type {
   ActionItem,
+  AutomationTriggerItem,
   ConditionItem,
   NamedRef,
   SceneItem,
@@ -99,6 +100,15 @@ export function applySceneStatusEvent(
         last_run: nextRun,
       }
     }
+    case "reset":
+      return {
+        ...scene,
+        is_running: false,
+        is_paused: false,
+        current_step: 0,
+        remaining_sec: undefined,
+        last_run: null,
+      }
     default:
       return scene
   }
@@ -213,6 +223,10 @@ export function formatActionSummary(
   if (a.type === "run_scene") {
     return s.runScene.replace("{{name}}", a.scene?.name || a.target_id || "Scene")
   }
+  if (a.type === "stop_scene") {
+    const stopLabel = t.automations?.workflows?.stepTypes?.stop_scene ?? "Stop scene"
+    return `${stopLabel}: ${a.scene?.name || a.target_id || "Scene"}`
+  }
   const target =
     a.type === "device_control"
       ? formatDeviceLabel(a.device, a.target, a.target_id, a.point_id)
@@ -253,8 +267,23 @@ function formatWeekdayList(
 export function formatConditionSummary(
   c: ConditionItem,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  t: any
+  t: any,
+  triggers?: AutomationTriggerItem[]
 ): string {
+  if (c.type === "trigger") {
+    const idx = triggers?.findIndex((tr) => tr.id === c.target_id) ?? -1
+    const matched = idx >= 0 ? triggers?.[idx] : undefined
+    const fallbackName =
+      idx >= 0
+        ? (t.automations?.workflows?.triggerDefaultName ?? "Trigger {{n}}").replace(
+            "{{n}}",
+            String(idx + 1)
+          )
+        : c.target?.name || c.target_id || ""
+    const trigName = matched?.name?.trim() || fallbackName
+    const prefix = t.automations?.rules?.conditionTypes?.trigger ?? "Triggered by"
+    return trigName ? `${prefix}: ${trigName}` : prefix
+  }
   if (c.type === "schedule") {
     const spec = (c.schedule ??
       (c.value && typeof c.value === "object" ? c.value : undefined)) as

@@ -1,8 +1,15 @@
 import * as React from "react"
+import { Eye, EyeOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import {
   Select,
   SelectContent,
@@ -76,6 +83,10 @@ export function UserFormSheet({
   const { t } = useI18n()
   const isSystemUser = Boolean(editingUser?.is_system)
   const readOnly = !canManage || isSystemUser
+  const [visibleForKey, setVisibleForKey] = React.useState<string | null>(null)
+  const passwordKey = open ? (editingUser?.id ?? "__new__") : null
+  const showPassword = visibleForKey !== null && visibleForKey === passwordKey
+
   return (
     <ResponsiveSheet
       open={open}
@@ -98,16 +109,35 @@ export function UserFormSheet({
               required
             />
           </Field>
-          {!editingUser && (
+          {(!editingUser || !readOnly) && (
             <Field>
-              <FormFieldLabel required={!readOnly}>{t.settings.users.password}</FormFieldLabel>
-              <Input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={readOnly}
-                required
-              />
+              <FormFieldLabel required={!editingUser && !readOnly}>
+                {editingUser ? t.settings.users.newPassword : t.settings.users.password}
+              </FormFieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  type={showPassword ? "text" : "password"}
+                  minLength={6}
+                  autoComplete="new-password"
+                  placeholder={editingUser ? t.settings.users.passwordPlaceholder : undefined}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={readOnly}
+                  required={!editingUser}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    type="button"
+                    size="icon-xs"
+                    onClick={() =>
+                      setVisibleForKey((prev) => (prev === passwordKey ? null : passwordKey))
+                    }
+                    aria-label={showPassword ? t.login.hidePassword : t.login.showPassword}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
             </Field>
           )}
           <Field>
@@ -128,8 +158,8 @@ export function UserFormSheet({
                 <AsyncCombobox
                   value={userRole}
                   onChange={setUserRole}
-                  fetchPage={(search, cursor) =>
-                    listRoles(cursor, undefined, undefined, search)
+                  fetchPage={(search, cursor, signal) =>
+                    listRoles(cursor, undefined, signal, search)
                   }
                   enabled={open}
                   placeholder={t.session.role}

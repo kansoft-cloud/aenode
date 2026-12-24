@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 
-const GRID_CLASS: Record<220 | 240 | 280, string> = {
+const GRID_CLASS: Record<180 | 220 | 240 | 280, string> = {
+  180: "grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] sm:gap-3",
   220: "grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-2.5",
   240: "grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-2.5",
   280: "grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3",
@@ -23,17 +24,38 @@ export function CardGridSkeleton({
   className,
 }: {
   count?: number
-  minWidth?: 220 | 240 | 280
+  minWidth?: 180 | 220 | 240 | 280
   compact?: boolean
   className?: string
 }) {
+  if (minWidth === 180) {
+    return (
+      <div className={cn(GRID_CLASS[minWidth], className)}>
+        {Array.from({ length: count }).map((_, i) => (
+          <Card key={i} size="sm" className="min-h-[128px] justify-between">
+            <div className="flex flex-1 flex-col justify-between gap-3 px-3">
+              <div className="flex min-h-10 items-center justify-between gap-2">
+                <Skeleton className="size-10 shrink-0 rounded-xl" />
+                <Skeleton className="h-6 w-11 shrink-0 rounded-full" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+    )
+  }
+
   return (
     <div className={cn(GRID_CLASS[minWidth], className)}>
       {Array.from({ length: count }).map((_, i) => (
         <Card key={i} size="sm" className="justify-between">
           <CardHeader className="gap-2">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-1/2" />
               </div>
@@ -74,7 +96,7 @@ export function ListRowsSkeleton({
           )}
         >
           <Skeleton className={cn("shrink-0 rounded-lg", compact ? "size-8" : "size-9")} />
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <Skeleton className="h-3.5 w-2/5" />
             <Skeleton className="h-3 w-3/5" />
           </div>
@@ -132,7 +154,7 @@ export function FormFieldsSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div className="flex flex-col gap-4">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="space-y-2">
+        <div key={i} className="flex flex-col gap-2">
           <Skeleton className="h-3.5 w-28" />
           <Skeleton className={i === rows - 1 && rows >= 3 ? "h-32 w-full" : "h-9 w-full"} />
         </div>
@@ -181,13 +203,13 @@ export function FormDetailSkeleton({
 
 export function OverviewSkeleton() {
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div className="flex flex-col gap-4 lg:gap-5">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
         <Card className="lg:col-span-6 xl:col-span-5">
           <CardContent className="flex h-36 flex-col justify-between gap-3 py-4">
             <div className="flex items-center gap-4">
               <Skeleton className="size-16 shrink-0 rounded-full" />
-              <div className="flex-1 space-y-1.5">
+              <div className="flex flex-1 flex-col gap-1.5">
                 <Skeleton className="h-3.5 w-24" />
                 <Skeleton className="h-5 w-36" />
                 <Skeleton className="h-5 w-20 rounded-full" />
@@ -207,7 +229,7 @@ export function OverviewSkeleton() {
               {Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <Skeleton className="size-14 shrink-0 rounded-full" />
-                  <div className="flex-1 space-y-1.5">
+                  <div className="flex flex-1 flex-col gap-1.5">
                     <Skeleton className="h-4 w-12" />
                     <Skeleton className="h-3 w-20" />
                   </div>

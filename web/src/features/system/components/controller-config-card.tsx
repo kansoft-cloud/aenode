@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/tooltip"
 import { useAuth } from "@/features/auth/auth-context"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { FormFieldsSkeleton } from "@/shared/components/skeletons"
 import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
 import { hasPermission } from "@/shared/lib/permissions"
@@ -50,6 +51,7 @@ import { type PointRequestTarget } from "./config-io-sections"
 
 interface ControllerConfigCardProps {
   controllerId: string
+  active?: boolean
   isOnline?: boolean
   headerTabs?: React.ReactNode
 }
@@ -77,6 +79,7 @@ function getApplyBadgeMeta(
 
 export function ControllerConfigCard({
   controllerId,
+  active = true,
   isOnline = false,
   headerTabs,
 }: ControllerConfigCardProps) {
@@ -103,13 +106,12 @@ export function ControllerConfigCard({
   const [jsonDraft, setJsonDraft] = React.useState("")
   const [createPointTarget, setCreatePointTarget] = React.useState<PointRequestTarget | null>(null)
 
-  React.useEffect(() => {
-    let active = true
+  useDeferredEffect((signal) => {
     void Promise.all([
-      getControllerConfig(controllerId).catch(() => null),
-      listBoardProfiles().catch(() => [] as BoardProfileTemplate[]),
+      getControllerConfig(controllerId, signal).catch(() => null),
+      listBoardProfiles(signal).catch(() => [] as BoardProfileTemplate[]),
     ]).then(([cfg, profs]) => {
-      if (!active) return
+      if (signal.aborted) return
       setProfiles(profs)
       if (cfg) {
         const parsed = parseControllerUIConfig(cfg.config_json, cfg.board_profile || "custom")
@@ -133,13 +135,10 @@ export function ControllerConfigCard({
       }
       setLoading(false)
     })
-    return () => {
-      active = false
-    }
   }, [controllerId])
 
   useWsTopic(
-    "controller.config",
+    active ? "controller.config" : "",
     React.useCallback(
       (msg: WsMessage) => {
         if (msg.type !== "event" && msg.type !== "snapshot") return
@@ -157,7 +156,8 @@ export function ControllerConfigCard({
         setApplyError(payload.apply_error || null)
       },
       [controllerId]
-    )
+    ),
+    { skipSnapshot: true }
   )
 
   const handleSaveConfig = async (
@@ -270,7 +270,7 @@ export function ControllerConfigCard({
               {saving ? <Spinner data-icon="inline-start" /> : <Save data-icon="inline-start" />}
               <span>{cfgT.save}</span>
               {isDirty && !saving && (
-                <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
               )}
             </Button>
 
@@ -300,7 +300,7 @@ export function ControllerConfigCard({
                     <TooltipTrigger asChild>
                       <span
                         aria-label={cfgT.boardProfile}
-                        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"
                       >
                         <Cpu className="size-4" />
                       </span>

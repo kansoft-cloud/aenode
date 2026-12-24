@@ -20,18 +20,23 @@ func (c *DeviceUsageChecker) IsDeviceInUse(ctx context.Context, deviceID string)
 	if c == nil || c.db == nil || deviceID == "" {
 		return false, nil
 	}
-	rules, scenes, err := c.loadAllDefinitions(ctx)
+	autos, scenes, err := c.loadAllDefinitions(ctx)
 	if err != nil {
 		return false, err
 	}
-	for _, conds := range rules.conditions {
-		for _, cond := range conds {
-			if strings.EqualFold(cond.Type, ConditionTypeDevice) && cond.TargetID == deviceID {
+	for _, trigs := range autos.triggers {
+		for _, trig := range trigs {
+			if strings.EqualFold(trig.Type, TriggerTypeDevice) && trig.TargetID == deviceID {
 				return true, nil
 			}
 		}
 	}
-	for _, acts := range append(rules.actions, scenes...) {
+	for _, steps := range autos.steps {
+		if stepTreeUsesDevice(steps, deviceID) {
+			return true, nil
+		}
+	}
+	for _, acts := range scenes {
 		for _, act := range acts {
 			if strings.EqualFold(act.Type, ActionTypeDeviceControl) && act.TargetID == deviceID {
 				return true, nil
@@ -46,6 +51,33 @@ func (c *DeviceUsageChecker) IsDeviceInUse(ctx context.Context, deviceID string)
 	return false, nil
 }
 
+func stepTreeUsesDevice(steps []FlowStep, deviceID string) bool {
+	for _, step := range steps {
+		if strings.EqualFold(step.Type, ActionTypeDeviceControl) && step.TargetID == deviceID {
+			return true
+		}
+		for _, cond := range step.Conditions {
+			if strings.EqualFold(cond.Type, ConditionTypeDevice) && cond.TargetID == deviceID {
+				return true
+			}
+		}
+		for _, br := range step.Branches {
+			for _, cond := range br.Conditions {
+				if strings.EqualFold(cond.Type, ConditionTypeDevice) && cond.TargetID == deviceID {
+					return true
+				}
+			}
+			if stepTreeUsesDevice(br.Steps, deviceID) {
+				return true
+			}
+		}
+		if stepTreeUsesDevice(step.ElseSteps, deviceID) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *DeviceUsageChecker) IsDevicePointInUse(
 	ctx context.Context,
 	deviceID, pointID string,
@@ -54,7 +86,7 @@ func (c *DeviceUsageChecker) IsDevicePointInUse(
 	if c == nil || c.db == nil || deviceID == "" || pointID == "" {
 		return false, nil
 	}
-	rules, scenes, err := c.loadAllDefinitions(ctx)
+	autos, scenes, err := c.loadAllDefinitions(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -75,14 +107,19 @@ func (c *DeviceUsageChecker) IsDevicePointInUse(
 		return !hasFeedback && isPrimaryCmd
 	}
 
-	for _, conds := range rules.conditions {
-		for _, cond := range conds {
-			if checkCond(cond) {
+	for _, trigs := range autos.triggers {
+		for _, trig := range trigs {
+			if checkCond(Condition{Type: trig.Type, TargetID: trig.TargetID, PointID: trig.PointID}) {
 				return true, nil
 			}
 		}
 	}
-	for _, acts := range append(rules.actions, scenes...) {
+	for _, steps := range autos.steps {
+		if stepTreeUsesDevicePoint(steps, deviceID, pointID, isPrimaryCmd, checkCond) {
+			return true, nil
+		}
+	}
+	for _, acts := range scenes {
 		for _, act := range acts {
 			if strings.EqualFold(act.Type, ActionTypeDeviceControl) && act.TargetID == deviceID {
 				if act.PointID != "" {
@@ -101,6 +138,44 @@ func (c *DeviceUsageChecker) IsDevicePointInUse(
 		}
 	}
 	return false, nil
+}
+
+func stepTreeUsesDevicePoint(
+	steps []FlowStep,
+	deviceID, pointID string,
+	isPrimaryCmd bool,
+	checkCond func(Condition) bool,
+) bool {
+	for _, step := range steps {
+		if strings.EqualFold(step.Type, ActionTypeDeviceControl) && step.TargetID == deviceID {
+			if step.PointID != "" {
+				if step.PointID == pointID {
+					return true
+				}
+			} else if isPrimaryCmd {
+				return true
+			}
+		}
+		for _, cond := range step.Conditions {
+			if checkCond(cond) {
+				return true
+			}
+		}
+		for _, br := range step.Branches {
+			for _, cond := range br.Conditions {
+				if checkCond(cond) {
+					return true
+				}
+			}
+			if stepTreeUsesDevicePoint(br.Steps, deviceID, pointID, isPrimaryCmd, checkCond) {
+				return true
+			}
+		}
+		if stepTreeUsesDevicePoint(step.ElseSteps, deviceID, pointID, isPrimaryCmd, checkCond) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *DeviceUsageChecker) IsDevicePrimaryClearBlocked(
@@ -124,53 +199,53 @@ func (c *DeviceUsageChecker) IsDevicePrimaryClearBlocked(
 	return false, nil
 }
 
-type ruleDefs struct {
-	conditions [][]Condition
-	actions    [][]Action
+type automationDefs struct {
+	triggers [][]AutomationTrigger
+	steps    [][]FlowStep
 }
 
-func (c *DeviceUsageChecker) loadAllDefinitions(ctx context.Context) (ruleDefs, [][]Action, error) {
-	var rd ruleDefs
-	rows, err := c.db.QueryContext(ctx, "SELECT conditions_json, actions_json FROM rules")
+func (c *DeviceUsageChecker) loadAllDefinitions(ctx context.Context) (automationDefs, [][]Action, error) {
+	var defs automationDefs
+	rows, err := c.db.QueryContext(ctx, "SELECT triggers_json, steps_json FROM automations")
 	if err != nil {
-		return rd, nil, err
+		return defs, nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var cJSON, aJSON string
-		if err := rows.Scan(&cJSON, &aJSON); err != nil {
-			return rd, nil, err
+		var tJSON, sJSON string
+		if err := rows.Scan(&tJSON, &sJSON); err != nil {
+			return defs, nil, err
 		}
-		var conds []Condition
-		if err := json.Unmarshal([]byte(cJSON), &conds); err == nil {
-			rd.conditions = append(rd.conditions, conds)
+		var trigs []AutomationTrigger
+		if err := json.Unmarshal([]byte(tJSON), &trigs); err == nil {
+			defs.triggers = append(defs.triggers, trigs)
 		}
-		var acts []Action
-		if err := json.Unmarshal([]byte(aJSON), &acts); err == nil {
-			rd.actions = append(rd.actions, acts)
+		var steps []FlowStep
+		if err := json.Unmarshal([]byte(sJSON), &steps); err == nil {
+			defs.steps = append(defs.steps, steps)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return rd, nil, err
+		return defs, nil, err
 	}
 
 	var sceneActs [][]Action
 	sRows, err := c.db.QueryContext(ctx, "SELECT actions_json FROM scenes")
 	if err != nil {
-		return rd, nil, err
+		return defs, nil, err
 	}
 	defer sRows.Close()
 	for sRows.Next() {
 		var aJSON string
 		if err := sRows.Scan(&aJSON); err != nil {
-			return rd, nil, err
+			return defs, nil, err
 		}
 		var acts []Action
 		if err := json.Unmarshal([]byte(aJSON), &acts); err == nil {
 			sceneActs = append(sceneActs, acts)
 		}
 	}
-	return rd, sceneActs, sRows.Err()
+	return defs, sceneActs, sRows.Err()
 }
 
 type deviceLookupRow struct {
@@ -179,8 +254,8 @@ type deviceLookupRow struct {
 	primaryCommandID  string
 }
 
-func enrichAutomationRelations(ctx context.Context, db *sql.DB, rules []*Rule, scenes []*Scene) error {
-	if db == nil || (len(rules) == 0 && len(scenes) == 0) {
+func enrichAutomationRelations(ctx context.Context, db *sql.DB, automations []*Automation, scenes []*Scene) error {
+	if db == nil || (len(automations) == 0 && len(scenes) == 0) {
 		return nil
 	}
 
@@ -203,7 +278,7 @@ func enrichAutomationRelations(ctx context.Context, db *sql.DB, rules []*Rule, s
 	}
 	collectAct := func(a Action) {
 		if a.TargetID != "" {
-			if strings.EqualFold(a.Type, ActionTypeRunScene) {
+			if strings.EqualFold(a.Type, ActionTypeRunScene) || strings.EqualFold(a.Type, ActionTypeStopScene) {
 				sceneIDs[a.TargetID] = true
 			} else if strings.EqualFold(a.Type, ActionTypeIOWrite) {
 				pointIDs[a.TargetID] = true
@@ -218,17 +293,31 @@ func enrichAutomationRelations(ctx context.Context, db *sql.DB, rules []*Rule, s
 			collectCond(cond)
 		}
 	}
+	var collectSteps func(steps []FlowStep)
+	collectSteps = func(steps []FlowStep) {
+		for _, step := range steps {
+			if strings.EqualFold(step.Type, StepTypeIf) {
+				for _, br := range step.Branches {
+					for _, c := range br.Conditions {
+						collectCond(c)
+					}
+					collectSteps(br.Steps)
+				}
+				collectSteps(step.ElseSteps)
+				continue
+			}
+			collectAct(step.ToAction())
+		}
+	}
 
-	for _, r := range rules {
-		if r == nil {
+	for _, auto := range automations {
+		if auto == nil {
 			continue
 		}
-		for _, c := range r.Conditions {
-			collectCond(c)
+		for _, trig := range auto.Triggers {
+			collectCond(Condition{Type: trig.Type, TargetID: trig.TargetID, PointID: trig.PointID})
 		}
-		for _, a := range r.Actions {
-			collectAct(a)
-		}
+		collectSteps(auto.Steps)
 	}
 	for _, s := range scenes {
 		if s == nil {
@@ -297,7 +386,7 @@ func enrichAutomationRelations(ctx context.Context, db *sql.DB, rules []*Rule, s
 
 	applyAct := func(act *Action) {
 		if act.TargetID != "" {
-			if strings.EqualFold(act.Type, ActionTypeRunScene) {
+			if strings.EqualFold(act.Type, ActionTypeRunScene) || strings.EqualFold(act.Type, ActionTypeStopScene) {
 				name := act.TargetID
 				if n, ok := sceneNames[act.TargetID]; ok && n != "" {
 					name = n
@@ -326,16 +415,43 @@ func enrichAutomationRelations(ctx context.Context, db *sql.DB, rules []*Rule, s
 		}
 	}
 
-	for _, r := range rules {
-		if r == nil {
+	var applySteps func(steps []FlowStep)
+	applySteps = func(steps []FlowStep) {
+		for i := range steps {
+			if strings.EqualFold(steps[i].Type, StepTypeIf) {
+				for j := range steps[i].Branches {
+					for k := range steps[i].Branches[j].Conditions {
+						applyCond(&steps[i].Branches[j].Conditions[k])
+					}
+					applySteps(steps[i].Branches[j].Steps)
+				}
+				applySteps(steps[i].ElseSteps)
+				continue
+			}
+			act := steps[i].ToAction()
+			applyAct(&act)
+			steps[i].Device = act.Device
+			steps[i].Target = act.Target
+			steps[i].Scene = act.Scene
+			steps[i].Conditions = act.Conditions
+		}
+	}
+
+	for _, auto := range automations {
+		if auto == nil {
 			continue
 		}
-		for i := range r.Conditions {
-			applyCond(&r.Conditions[i])
+		for i := range auto.Triggers {
+			c := Condition{
+				Type:     auto.Triggers[i].Type,
+				TargetID: auto.Triggers[i].TargetID,
+				PointID:  auto.Triggers[i].PointID,
+			}
+			applyCond(&c)
+			auto.Triggers[i].Device = c.Device
+			auto.Triggers[i].Target = c.Target
 		}
-		for i := range r.Actions {
-			applyAct(&r.Actions[i])
-		}
+		applySteps(auto.Steps)
 	}
 	for _, s := range scenes {
 		if s == nil {

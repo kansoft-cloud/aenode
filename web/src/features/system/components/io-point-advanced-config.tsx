@@ -80,7 +80,7 @@ export function IoPointAdvancedConfig({
 
   if (form.role === "status") {
     return (
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2">
         <FormFieldLabel required>{ioT.sectionStatusMappings}</FormFieldLabel>
         {form.statusMappings.map((item, idx) => (
           <div key={item.id} className="flex items-center gap-2">
@@ -183,7 +183,7 @@ export function IoPointAdvancedConfig({
       <FieldGroup className="gap-3">
         {form.dataType === "boolean" ? (
           <Field orientation="horizontal" className="justify-between py-1">
-            <div className="space-y-0.5">
+            <div className="flex flex-col gap-0.5">
               <FieldLabel>{ioT.switchLogicMode}</FieldLabel>
               <FieldDescription>{ioT.switchLogicDescription}</FieldDescription>
             </div>
@@ -402,7 +402,7 @@ export function IoPointAdvancedConfig({
 
   if (form.role === "select_control") {
     return (
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2">
         <FormFieldLabel required>{ioT.sectionControlOptions}</FormFieldLabel>
         {form.selectOptions.map((opt, idx) => (
           <div key={opt.id} className="flex items-center gap-2">

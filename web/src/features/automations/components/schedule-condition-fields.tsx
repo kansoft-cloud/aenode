@@ -19,7 +19,7 @@ import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import type { ScheduleSpec, ServerTimeInfo } from "../types"
 
-const WEEKDAY_KEYS = [1, 2, 3, 4, 5, 6, 7] as const
+export const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
 
 export const TOGGLE_ITEM_SELECTED_CLASS =
   "bg-background data-[state=on]:border-primary! data-[state=on]:bg-primary! data-[state=on]:text-primary-foreground! data-[state=on]:hover:bg-primary/90!"
@@ -29,7 +29,7 @@ export function WeekdayToggleGroup({
   onChange,
 }: {
   days?: number[]
-  onChange: (nextDays: number[] | undefined) => void
+  onChange: (nextDays: number[]) => void
 }) {
   const { t } = useI18n()
   const value = React.useMemo(() => (days ?? []).map(String), [days])
@@ -46,11 +46,11 @@ export function WeekdayToggleGroup({
           .map((v) => Number(v))
           .filter((n) => Number.isInteger(n) && n >= 1 && n <= 7)
           .sort((a, b) => a - b)
-        onChange(sorted.length > 0 ? sorted : undefined)
+        onChange(sorted)
       }}
       className="flex-wrap"
     >
-      {WEEKDAY_KEYS.map((d) => (
+      {ALL_WEEKDAYS.map((d) => (
         <ToggleGroupItem
           key={d}
           value={String(d)}
@@ -203,7 +203,11 @@ export function ScheduleConditionFields({
               onChange({ mode: "once", at: defaultOnceAt(serverTime) })
               return
             }
-            onChange({ mode: "cron", time: schedule.time || "08:00", days: schedule.days })
+            onChange({
+              mode: "cron",
+              time: schedule.time || "08:00",
+              days: schedule.days ?? [...ALL_WEEKDAYS],
+            })
           }}
         >
           <SelectTrigger className="w-fit min-w-36">
@@ -336,19 +340,17 @@ export function ScheduleConditionFields({
       </div>
 
       {mode === "cron" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <WeekdayToggleGroup
-            days={schedule.days}
-            onChange={(nextDays) =>
-              onChange({ ...schedule, mode: "cron", days: nextDays })
-            }
-          />
-          {(!schedule.days || schedule.days.length === 0) && (
-            <span className="text-xs text-muted-foreground">
-              {t.automations.rules.everyDay}
-            </span>
-          )}
-        </div>
+        <WeekdayToggleGroup
+          days={schedule.days}
+          onChange={(nextDays) =>
+            onChange({
+              ...schedule,
+              mode: "cron",
+              days: nextDays,
+              at: nextDays.length === 0 ? undefined : schedule.at,
+            })
+          }
+        />
       )}
     </div>
   )

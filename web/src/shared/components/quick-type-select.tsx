@@ -28,7 +28,7 @@ interface QuickTypeSelectProps {
   items?: TypeOption[]
   selectedItem?: TypeOption | null
   onSelectItem?: (item: TypeOption | null) => void
-  fetchPage?: (search: string, cursor?: string) => Promise<CursorPage<TypeOption>>
+  fetchPage?: (search: string, cursor?: string, signal?: AbortSignal) => Promise<CursorPage<TypeOption>>
   enabled?: boolean
   defaultLabel: string
   onCreate: (name: string) => Promise<TypeOption>

@@ -2,11 +2,14 @@ package middleware
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/kansoft-cloud/aenode/internal/logger"
@@ -33,9 +36,10 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 func RequestLogger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		isStaticAsset := (r.Method == http.MethodGet || r.Method == http.MethodHead) && strings.HasPrefix(r.URL.Path, "/assets/")
 
 		var reqBodyBytes []byte
-		if r.Body != nil && r.ContentLength != 0 {
+		if !isStaticAsset && r.Body != nil && r.ContentLength != 0 {
 			limitReader := io.LimitReader(r.Body, 8192)
 			data, err := io.ReadAll(limitReader)
 			if err == nil && len(data) > 0 {
@@ -46,14 +50,23 @@ func RequestLogger(next http.Handler) http.Handler {
 
 		ww := chimiddleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		var respBuf boundedBuffer
-		respBuf.limit = 8192
-		ww.Tee(&respBuf)
+		if !isStaticAsset {
+			respBuf.limit = 8192
+			ww.Tee(&respBuf)
+		}
 
 		next.ServeHTTP(ww, r)
 
+		clientCanceled := errors.Is(r.Context().Err(), context.Canceled)
 		status := ww.Status()
-		if status == 0 {
+		if clientCanceled && (status == 0 || status >= 500) {
+			status = 499
+		} else if status == 0 {
 			status = http.StatusOK
+		}
+
+		if isStaticAsset && status < 400 {
+			return
 		}
 
 		// Skip health check logging when healthy
@@ -75,7 +88,7 @@ func RequestLogger(next http.Handler) http.Handler {
 			attrs = append(attrs, "via", "tunnel", "tunnel_id", tunnelID)
 		}
 
-		if status >= 400 {
+		if status >= 400 && status != 499 {
 			respBytes := respBuf.buf.Bytes()
 			errReason := extractErrorReason(respBytes, status)
 			attrs = append(attrs, "error", errReason)
@@ -91,6 +104,8 @@ func RequestLogger(next http.Handler) http.Handler {
 		}
 
 		switch {
+		case status == 499:
+			slog.Debug("http request canceled by client", attrs...)
 		case status >= 500:
 			slog.Error("http request", attrs...)
 		case status >= 400:

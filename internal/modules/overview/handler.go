@@ -1,6 +1,8 @@
 package overview
 
 import (
+	"context"
+	"errors"
 	"net/http"
 
 	"github.com/kansoft-cloud/aenode/internal/platform/response"
@@ -20,6 +22,10 @@ func NewHandler(svc *Service) *Handler {
 func (h *Handler) GetOverview(w http.ResponseWriter, r *http.Request) {
 	data, err := h.svc.GetOverview(r.Context())
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			w.WriteHeader(499)
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, "overview_query_failed", err.Error())
 		return
 	}

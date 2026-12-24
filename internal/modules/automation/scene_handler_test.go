@@ -100,7 +100,7 @@ func TestSceneHandler_InUsePrevention(t *testing.T) {
 	defer db.Close()
 
 	sceneRepo := NewSceneRepository(db)
-	ruleRepo := NewRepository(db)
+	autoRepo := NewRepository(db)
 	service := NewSceneService(sceneRepo, nil)
 	handler := NewSceneHandler(service)
 
@@ -118,21 +118,21 @@ func TestSceneHandler_InUsePrevention(t *testing.T) {
 	}
 	_ = sceneRepo.Create(context.Background(), scene)
 
-	// Create rule referencing scene
-	rule := &Rule{
-		ID:        "rule-referencing",
-		Name:      "Daily Rule",
+	// Create automation referencing scene
+	auto := &Automation{
+		ID:        "auto-referencing",
+		Name:      "Daily Automation",
 		IsEnabled: true,
-		Conditions: []Condition{
-			{Type: ConditionTypeSchedule},
+		Triggers: []AutomationTrigger{
+			{ID: "t1", Type: TriggerTypeSchedule},
 		},
-		Actions: []Action{
-			{Type: ActionTypeRunScene, TargetID: "scene-locked"},
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeRunScene, TargetID: "scene-locked"},
 		},
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-	_ = ruleRepo.Create(context.Background(), rule)
+	_ = autoRepo.Create(context.Background(), auto)
 
 	// Try to delete scene -> should fail with 400
 	req := httptest.NewRequest("DELETE", "/scenes/scene-locked", nil)
@@ -291,7 +291,7 @@ func TestSceneHandler_ListAvailableScenes(t *testing.T) {
 	defer db.Close()
 
 	sceneRepo := NewSceneRepository(db)
-	ruleRepo := NewRepository(db)
+	autoRepo := NewRepository(db)
 	service := NewSceneService(sceneRepo, nil)
 	handler := NewSceneHandler(service)
 
@@ -317,17 +317,17 @@ func TestSceneHandler_ListAvailableScenes(t *testing.T) {
 	_ = sceneRepo.Create(context.Background(), sceneB)
 	_ = sceneRepo.Create(context.Background(), sceneC)
 
-	// Create Rule 1 which runs scene-a
-	rule1 := &Rule{
-		ID:         "rule-1",
-		Name:       "Rule 1",
-		IsEnabled:  true,
-		Conditions: []Condition{},
-		Actions:    []Action{{Type: ActionTypeRunScene, TargetID: "scene-a"}},
-		CreatedAt:  now,
-		UpdatedAt:  now,
+	// Create Automation 1 which runs scene-a
+	auto1 := &Automation{
+		ID:        "auto-1",
+		Name:      "Automation 1",
+		IsEnabled: true,
+		Triggers:  []AutomationTrigger{},
+		Steps:     []FlowStep{{ID: "s1", Type: ActionTypeRunScene, TargetID: "scene-a"}},
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
-	_ = ruleRepo.Create(context.Background(), rule1)
+	_ = autoRepo.Create(context.Background(), auto1)
 
 	// 1. Without filters: should return all 3 scenes
 	req1 := httptest.NewRequest("GET", "/scenes/available", nil)
@@ -345,8 +345,8 @@ func TestSceneHandler_ListAvailableScenes(t *testing.T) {
 		t.Fatalf("expected 3 scenes, got %d", len(res1.Data))
 	}
 
-	// 2. Filter by rule_id=rule-1: should exclude scene-a (already used in rule-1)
-	req2 := httptest.NewRequest("GET", "/scenes/available?rule_id=rule-1", nil)
+	// 2. Filter by automation_id=auto-1: should exclude scene-a (already used in auto-1)
+	req2 := httptest.NewRequest("GET", "/scenes/available?automation_id=auto-1", nil)
 	w2 := httptest.NewRecorder()
 	r.ServeHTTP(w2, req2)
 	var res2 struct {
@@ -359,7 +359,7 @@ func TestSceneHandler_ListAvailableScenes(t *testing.T) {
 	}
 	for _, sc := range res2.Data {
 		if sc.ID == "scene-a" {
-			t.Fatalf("scene-a should have been excluded for rule-1")
+			t.Fatalf("scene-a should have been excluded for auto-1")
 		}
 	}
 

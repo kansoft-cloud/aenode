@@ -7,8 +7,9 @@ const (
 	SourceTypeAutomationRule = "automation_rule"
 	SourceTypeScene          = "scene"
 
-	ActionTypePointWrite   = "point_write"
-	ActionTypeRuleFire     = "rule_fire"
+	ActionTypePointWrite    = "point_write"
+	ActionTypePointSimulate = "point_simulate"
+	ActionTypeRuleFire      = "rule_fire"
 	ActionTypeSceneExecute = "scene_execute"
 
 	TargetTypeIOPoint = "io_point"

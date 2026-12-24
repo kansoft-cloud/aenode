@@ -244,15 +244,17 @@ export function RS485SlaveSheet({
                       }
                     >
                       <CollapsibleTrigger asChild>
-                        <button
+                        <Button
                           type="button"
-                          className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                          variant="ghost"
+                          size="xs"
+                          className="px-0 text-[11px] text-muted-foreground hover:bg-transparent hover:text-foreground"
                         >
                           <ChevronDown
                             className={`size-3 transition-transform ${isAdvOpen ? "rotate-180" : ""}`}
                           />
                           <span>{cfgT.advancedOptions}</span>
-                        </button>
+                        </Button>
                       </CollapsibleTrigger>
                       <CollapsibleContent className="pt-2">
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">

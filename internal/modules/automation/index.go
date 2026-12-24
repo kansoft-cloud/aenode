@@ -3,123 +3,100 @@ package automation
 import (
 	"context"
 	"sort"
+	"strings"
 )
 
-type RuleSnapshot struct {
-	byIOPoint     map[string][]*Rule
-	scheduleRules []*Rule
-	allRules      map[string]*Rule
+type AutomationSnapshot struct {
+	byIOPoint           map[string][]*Automation
+	scheduleAutomations []*Automation
+	allAutomations      map[string]*Automation
 }
 
-func NewRuleSnapshot() *RuleSnapshot {
-	return &RuleSnapshot{
-		byIOPoint:     make(map[string][]*Rule),
-		scheduleRules: make([]*Rule, 0),
-		allRules:      make(map[string]*Rule),
+func NewAutomationSnapshot() *AutomationSnapshot {
+	return &AutomationSnapshot{
+		byIOPoint:           make(map[string][]*Automation),
+		scheduleAutomations: make([]*Automation, 0),
+		allAutomations:      make(map[string]*Automation),
 	}
 }
 
-func BuildSnapshot(rules []*Rule) *RuleSnapshot {
-	return BuildSnapshotWithResolver(context.Background(), rules, nil)
+func BuildSnapshot(automations []*Automation) *AutomationSnapshot {
+	return BuildSnapshotWithResolver(context.Background(), automations, nil)
 }
 
-func BuildSnapshotWithResolver(ctx context.Context, rules []*Rule, resolver DeviceResolver) *RuleSnapshot {
-	snap := NewRuleSnapshot()
+func BuildSnapshotWithResolver(ctx context.Context, automations []*Automation, resolver DeviceResolver) *AutomationSnapshot {
+	snap := NewAutomationSnapshot()
 
-	for _, rule := range rules {
-		snap.allRules[rule.ID] = rule
-		if !rule.IsEnabled {
+	for _, auto := range automations {
+		if auto == nil {
+			continue
+		}
+		snap.allAutomations[auto.ID] = auto
+		if !auto.IsEnabled {
 			continue
 		}
 
 		pointSeen := make(map[string]bool)
 		hasSchedule := false
-		for _, cond := range rule.Conditions {
-			if cond.Type == ConditionTypeSchedule {
+
+		for _, trig := range auto.Triggers {
+			tType := strings.ToLower(strings.TrimSpace(trig.Type))
+			switch tType {
+			case TriggerTypeSchedule:
 				hasSchedule = true
-				break
-			}
-		}
-
-		logic := rule.ConditionLogic
-		if logic == "" {
-			logic = ConditionLogicAnd
-		}
-		skipIOPointIndex := logic == ConditionLogicAnd && hasSchedule
-
-		for _, cond := range rule.Conditions {
-			cType := cond.Type
-			if cType == "" || cType == ConditionTypeIOPoint {
-				if !skipIOPointIndex && cond.TargetID != "" && !pointSeen[cond.TargetID] {
-					pointSeen[cond.TargetID] = true
-					snap.byIOPoint[cond.TargetID] = append(snap.byIOPoint[cond.TargetID], rule)
+			case TriggerTypeIOPoint, TriggerTypeIOPointChange, "":
+				if trig.TargetID != "" && !pointSeen[trig.TargetID] {
+					pointSeen[trig.TargetID] = true
+					snap.byIOPoint[trig.TargetID] = append(snap.byIOPoint[trig.TargetID], auto)
 				}
-			} else if cType == ConditionTypeDevice {
-				if !skipIOPointIndex {
-					pointID, err := ResolveConditionPointForIndex(ctx, resolver, cond)
-					if err == nil && pointID != "" && !pointSeen[pointID] {
-						pointSeen[pointID] = true
-						snap.byIOPoint[pointID] = append(snap.byIOPoint[pointID], rule)
-					}
+			case TriggerTypeDevice:
+				pointID, err := ResolveConditionPointForIndex(ctx, resolver, Condition{
+					Type:     ConditionTypeDevice,
+					TargetID: trig.TargetID,
+					PointID:  trig.PointID,
+				})
+				if err == nil && pointID != "" && !pointSeen[pointID] {
+					pointSeen[pointID] = true
+					snap.byIOPoint[pointID] = append(snap.byIOPoint[pointID], auto)
 				}
 			}
 		}
+
 		if hasSchedule {
-			snap.scheduleRules = append(snap.scheduleRules, rule)
+			snap.scheduleAutomations = append(snap.scheduleAutomations, auto)
 		}
 	}
 
-	// Sort rules by Priority descending (higher priority runs first)
-	for _, pointRules := range snap.byIOPoint {
-		sort.Slice(pointRules, func(i, j int) bool {
-			return pointRules[i].Priority > pointRules[j].Priority
+	for _, list := range snap.byIOPoint {
+		sort.Slice(list, func(i, j int) bool {
+			return list[i].DisplayOrder < list[j].DisplayOrder
 		})
 	}
-
-	sort.Slice(snap.scheduleRules, func(i, j int) bool {
-		return snap.scheduleRules[i].Priority > snap.scheduleRules[j].Priority
+	sort.Slice(snap.scheduleAutomations, func(i, j int) bool {
+		return snap.scheduleAutomations[i].DisplayOrder < snap.scheduleAutomations[j].DisplayOrder
 	})
 
 	return snap
 }
 
-func (s *RuleSnapshot) GetRulesByIOPoint(pointID string) []*Rule {
+func (s *AutomationSnapshot) GetAutomationsByIOPoint(pointID string) []*Automation {
 	if s == nil || s.byIOPoint == nil {
 		return nil
 	}
 	return s.byIOPoint[pointID]
 }
 
-func (s *RuleSnapshot) GetScheduleRules() []*Rule {
-	if s == nil || s.scheduleRules == nil {
+func (s *AutomationSnapshot) GetScheduleAutomations() []*Automation {
+	if s == nil || s.scheduleAutomations == nil {
 		return nil
 	}
-	return s.scheduleRules
+	return s.scheduleAutomations
 }
 
-func (s *RuleSnapshot) GetRule(ruleID string) (*Rule, bool) {
-	if s == nil || s.allRules == nil {
+func (s *AutomationSnapshot) GetAutomation(id string) (*Automation, bool) {
+	if s == nil || s.allAutomations == nil {
 		return nil, false
 	}
-	r, ok := s.allRules[ruleID]
-	return r, ok
-}
-
-func (s *RuleSnapshot) GetTimeRangeRules() []*Rule {
-	if s == nil || len(s.allRules) == 0 {
-		return nil
-	}
-	var out []*Rule
-	for _, r := range s.allRules {
-		if r == nil || !r.IsEnabled {
-			continue
-		}
-		for _, c := range r.Conditions {
-			if c.Type == ConditionTypeTimeRange {
-				out = append(out, r)
-				break
-			}
-		}
-	}
-	return out
+	a, ok := s.allAutomations[id]
+	return a, ok
 }

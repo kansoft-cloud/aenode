@@ -9,11 +9,22 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { AuthProvider } from "@/features/auth/auth-context"
 import { I18nProvider } from "@/i18n"
-import { AppErrorBoundary } from "@/shared/components/app-error-boundary"
+import {
+  AppErrorBoundary,
+  tryReloadOnceForChunkError,
+} from "@/shared/components/app-error-boundary"
+import { initPwa } from "@/shared/lib/pwa"
+
+window.addEventListener("vite:preloadError", (event) => {
+  if (tryReloadOnceForChunkError()) {
+    event.preventDefault()
+  }
+})
 
 if (import.meta.env.PROD) {
   initNativeFeel()
 }
+initPwa()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -68,6 +68,7 @@ aenode
 | `aenode status` | Kiểm tra trạng thái service hiện tại |
 | `aenode install` | Tạo lại symlink `/usr/local/bin/aenode` (macOS/Linux) hoặc User `PATH` (Windows) |
 | `aenode uninstall` | Dừng service, gỡ symlink/`PATH` và xóa cấu hình service (giữ nguyên `data/`) |
+| `aenode update` | Kiểm tra và cập nhật `aenode` (`--check`, `-y`, `--version <tag>`, `--force`) |
 | `aenode --help` | Hiển thị danh sách lệnh |
 
 > Nếu đã chạy `aenode uninstall`, chạy lại `./aenode/aenode install` (macOS/Linux) hoặc `.\aenode\aenode.exe install` (Windows) để khôi phục lệnh `aenode`.

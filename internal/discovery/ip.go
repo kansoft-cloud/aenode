@@ -83,7 +83,7 @@ func extractIPv4(addr net.Addr) net.IP {
 }
 
 var virtualIfacePrefixes = []string{
-	"utun", "tun", "tap", "docker", "veth", "br-", "virbr", "lo", "loopback",
+	"utun", "tun", "tap", "docker", "veth", "br-", "bridge", "virbr", "lo", "loopback",
 	"awdl", "llw", "anpi",
 	"tailscale", "wg", "zt", "zerotier",
 	"vmnet", "vmware", "vboxnet", "virtualbox", "vethernet", "hyper-v", "wsl",

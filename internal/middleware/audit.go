@@ -149,6 +149,7 @@ func shouldSkipAuditPath(path string) bool {
 func shouldSkipAuditPattern(pattern string) bool {
 	skipSuffixes := []string{
 		"/write",
+		"/simulate",
 		"/trigger",
 		"/pause",
 		"/resume",
@@ -180,8 +181,8 @@ func resolveAuditTarget(pattern, method string) (resourceType, action string) {
 		resourceType = "io_point"
 	case strings.HasPrefix(pattern, "/api/v1/devices"), strings.HasPrefix(pattern, "/api/v1/device-types"):
 		resourceType = "device"
-	case strings.HasPrefix(pattern, "/api/v1/automation/rules"):
-		resourceType = "rule"
+	case strings.HasPrefix(pattern, "/api/v1/automations"):
+		resourceType = "automation"
 	case strings.HasPrefix(pattern, "/api/v1/automation/scenes"):
 		resourceType = "scene"
 	case strings.HasPrefix(pattern, "/api/v1/automation/logs"):

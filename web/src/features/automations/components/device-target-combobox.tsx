@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { isNearScrollBottom, useCursorList } from "@/shared/hooks/use-cursor-list"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import {
   getAutomationDevice,
   searchAutomationDevices,
@@ -112,19 +113,15 @@ export function DeviceTargetPicker({
     )
   }, [deviceId, fetchedSelected, initialDevices, items])
 
-  React.useEffect(() => {
+  useDeferredEffect((signal) => {
     if (!deviceId || knownSelected) return
-    let cancelled = false
-    void getAutomationDevice(deviceId, purpose)
+    void getAutomationDevice(deviceId, purpose, signal)
       .then((dev) => {
-        if (cancelled) return
+        if (signal.aborted) return
         setFetchedSelected(dev)
         onHydrateDevice?.(dev)
       })
       .catch(() => {})
-    return () => {
-      cancelled = true
-    }
   }, [deviceId, knownSelected, onHydrateDevice, purpose])
 
   const selectedDevice = React.useMemo<AutomationDeviceOption | null>(() => {
@@ -188,7 +185,7 @@ export function DeviceTargetPicker({
             placeholder={t.automations.rules.selectDevice}
             className="w-full min-w-0 [&_input]:truncate [&_input]:text-sm"
           />
-          <ComboboxContent className="w-max max-w-[min(22rem,90vw)]">
+          <ComboboxContent className="pointer-events-auto w-max max-w-[min(22rem,90vw)]">
             {loading && displayItems.length === 0 ? (
               <div className="flex items-center justify-center py-3">
                 <Spinner />

@@ -15,13 +15,14 @@ func TestScheduler_Tick(t *testing.T) {
 
 	thursday0630 := time.Date(2026, 10, 15, 6, 30, 0, 0, time.UTC)
 
-	rule := &Rule{
-		ID:        "sched-rule-1",
+	auto := &Automation{
+		ID:        "sched-auto-1",
 		Name:      "Morning Routine",
 		IsEnabled: true,
-		Conditions: []Condition{
+		Triggers: []AutomationTrigger{
 			{
-				Type: ConditionTypeSchedule,
+				ID:   "t1",
+				Type: TriggerTypeSchedule,
 				Value: ScheduleSpec{
 					Mode: ScheduleModeCron,
 					Time: "06:30",
@@ -30,15 +31,15 @@ func TestScheduler_Tick(t *testing.T) {
 			},
 		},
 	}
-	engine.UpdateSnapshot([]*Rule{rule})
+	engine.UpdateSnapshot([]*Automation{auto})
 
 	// 1. Tick at matching time
 	scheduler.tick(thursday0630)
 
 	select {
 	case ev := <-engine.queue:
-		if ev.RuleID != "sched-rule-1" {
-			t.Errorf("expected rule ID sched-rule-1, got %s", ev.RuleID)
+		if ev.AutomationID != "sched-auto-1" {
+			t.Errorf("expected automation ID sched-auto-1, got %s", ev.AutomationID)
 		}
 		if len(ev.ScheduleIndices) != 1 || ev.ScheduleIndices[0] != 0 {
 			t.Errorf("expected ScheduleIndices [0], got %v", ev.ScheduleIndices)
@@ -67,7 +68,7 @@ func TestScheduler_Tick(t *testing.T) {
 	}
 }
 
-func TestEngine_TriggerRuleManual(t *testing.T) {
+func TestEngine_TriggerAutomationManual(t *testing.T) {
 	reader := &mockStateReader{states: map[string]any{}}
 	actions := NewActionRegistry()
 	mockHandler := &mockActionHandler{}
@@ -79,24 +80,22 @@ func TestEngine_TriggerRuleManual(t *testing.T) {
 	engine.Start(ctx)
 	defer engine.Stop()
 
-	rule := &Rule{
-		ID:        "manual-rule-1",
-		Name:      "Manual Rule",
+	auto := &Automation{
+		ID:        "manual-auto-1",
+		Name:      "Manual Automation",
 		IsEnabled: true,
-		Conditions: []Condition{
-			{
-				Type: ConditionTypeSchedule,
-			},
+		Triggers: []AutomationTrigger{
+			{ID: "t1", Type: TriggerTypeSchedule},
 		},
-		Actions: []Action{
-			{Type: ActionTypeIOWrite, TargetID: "light_1", Value: true},
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeIOWrite, TargetID: "light_1", Value: true},
 		},
 	}
-	engine.UpdateSnapshot([]*Rule{rule})
+	engine.UpdateSnapshot([]*Automation{auto})
 
-	ok := engine.TriggerRule("manual-rule-1")
+	ok := engine.TriggerAutomation("manual-auto-1")
 	if !ok {
-		t.Fatalf("expected TriggerRule to return true")
+		t.Fatalf("expected TriggerAutomation to return true")
 	}
 
 	time.Sleep(50 * time.Millisecond)
@@ -107,7 +106,7 @@ func TestEngine_TriggerRuleManual(t *testing.T) {
 	}
 }
 
-func TestEngine_TriggerRuleManual_IOPoint(t *testing.T) {
+func TestEngine_TriggerAutomationManual_IOPoint(t *testing.T) {
 	reader := &mockStateReader{states: map[string]any{"sensor_1": "MANUAL"}}
 	actions := NewActionRegistry()
 	mockHandler := &mockActionHandler{}
@@ -119,29 +118,28 @@ func TestEngine_TriggerRuleManual_IOPoint(t *testing.T) {
 	engine.Start(ctx)
 	defer engine.Stop()
 
-	// Rule requires sensor_1 == "AUTO", but physical state is "MANUAL"
-	rule := &Rule{
-		ID:        "manual-rule-iopoint",
-		Name:      "Manual IO Point Rule",
+	auto := &Automation{
+		ID:        "manual-auto-iopoint",
+		Name:      "Manual IO Point Automation",
 		IsEnabled: true,
-		Conditions: []Condition{
+		Triggers: []AutomationTrigger{
 			{
-				Type:     ConditionTypeIOPoint,
+				ID:       "t1",
+				Type:     TriggerTypeIOPoint,
 				TargetID: "sensor_1",
 				Operator: OpEq,
 				Value:    "AUTO",
 			},
 		},
-		Actions: []Action{
-			{Type: ActionTypeIOWrite, TargetID: "fan_1", Value: true},
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeIOWrite, TargetID: "fan_1", Value: true},
 		},
 	}
-	engine.UpdateSnapshot([]*Rule{rule})
+	engine.UpdateSnapshot([]*Automation{auto})
 
-	// Manual trigger should still execute the actions!
-	ok := engine.TriggerRule("manual-rule-iopoint")
+	ok := engine.TriggerAutomation("manual-auto-iopoint")
 	if !ok {
-		t.Fatalf("expected TriggerRule to return true")
+		t.Fatalf("expected TriggerAutomation to return true")
 	}
 
 	time.Sleep(50 * time.Millisecond)

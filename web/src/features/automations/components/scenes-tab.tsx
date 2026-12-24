@@ -32,7 +32,7 @@ import { InfiniteScrollSentinel } from "@/shared/components/infinite-scroll-sent
 import { CardGridSkeleton } from "@/shared/components/skeletons"
 import { useCursorList } from "@/shared/hooks/use-cursor-list"
 import { hasPermission } from "@/shared/lib/permissions"
-import { useWsTopic, type WsMessage } from "@/shared/lib/ws-client"
+import { useWsTopic, wsClient, type WsMessage } from "@/shared/lib/ws-client"
 import {
   deleteScene,
   getScene,
@@ -73,7 +73,7 @@ function SortableSceneCard({ scene }: { scene: SceneItem }) {
   )
 }
 
-export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean }) {
+export function ScenesTab() {
   const { t, tError } = useI18n()
   const { user } = useAuth()
   const perms = user?.role?.permissions
@@ -84,6 +84,7 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
   const [search, setSearch] = React.useState("")
   const [deleteTarget, setDeleteTarget] = React.useState<SceneItem | null>(null)
   const [triggerTarget, setTriggerTarget] = React.useState<SceneItem | null>(null)
+  const [stopTarget, setStopTarget] = React.useState<SceneItem | null>(null)
   const [skipTarget, setSkipTarget] = React.useState<SceneItem | null>(null)
   const [isReordering, setIsReordering] = React.useState(false)
   const [loadingReorder, setLoadingReorder] = React.useState(false)
@@ -175,16 +176,19 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
         })
       },
       [setItems]
-    )
+    ),
+    { skipSnapshot: true }
   )
 
   const runAction = React.useCallback(
     async (sceneId: string, action: () => Promise<unknown>) => {
       try {
         await action()
-        const updated = await getScene(sceneId).catch(() => null)
-        if (updated) {
-          setItems((prev) => prev.map((sc) => (sc.id === sceneId ? updated : sc)))
+        if (wsClient.getStatus() !== "connected") {
+          const updated = await getScene(sceneId).catch(() => null)
+          if (updated) {
+            setItems((prev) => prev.map((sc) => (sc.id === sceneId ? updated : sc)))
+          }
         }
       } catch (err) {
         toast.error(tError(err))
@@ -265,7 +269,7 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
               </Button>
             )}
 
-            {showAddButton && canManage && (
+            {canManage && (
               <Button
                 type="button"
                 onClick={() =>
@@ -351,7 +355,7 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
                 onPause={canOperate ? (item) => void runAction(item.id, () => pauseScene(item.id)) : undefined}
                 onResume={canOperate ? (item) => void runAction(item.id, () => resumeScene(item.id)) : undefined}
                 onSkipStep={canOperate ? setSkipTarget : undefined}
-                onStop={canOperate ? (item) => void runAction(item.id, () => stopScene(item.id)) : undefined}
+                onStop={canOperate ? setStopTarget : undefined}
                 onDelete={canManage ? setDeleteTarget : undefined}
               />
             ))}
@@ -405,6 +409,24 @@ export function ScenesTab({ showAddButton = true }: { showAddButton?: boolean })
             : ""
         }
         confirmLabel={t.automations.scenes.nextStep}
+      />
+
+      <ConfirmSheet
+        open={stopTarget !== null}
+        onClose={() => setStopTarget(null)}
+        onConfirm={() => {
+          if (!stopTarget) return
+          const id = stopTarget.id
+          setStopTarget(null)
+          void runAction(id, () => stopScene(id))
+        }}
+        title={t.automations.scenes.stopConfirmTitle}
+        description={
+          stopTarget
+            ? t.automations.scenes.stopConfirmDesc.replace("{{name}}", stopTarget.name)
+            : ""
+        }
+        confirmLabel={t.automations.scenes.stop}
       />
 
       <ConfirmSheet

@@ -1,14 +1,8 @@
-import * as React from "react"
 import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { FormFieldLabel } from "@/shared/components/form-field"
 import { Input } from "@/components/ui/input"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -18,6 +12,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useI18n } from "@/i18n"
+import { cn } from "@/lib/utils"
+import {
+  IO_STATUS_COLORS,
+  getIOAlarmSeverityStyle,
+  getIOStatusColorStyle,
+} from "@/shared/lib/io-point-display"
 import {
   allowedAlarmModes,
   inputModeForDataType,
@@ -27,16 +27,6 @@ import {
   type AlarmMode,
   type IOFormState,
 } from "../lib/io-point-rules"
-
-const STATUS_COLORS = ["green", "gray", "yellow", "red", "blue"] as const
-
-const COLOR_DOT_CLASS: Record<string, string> = {
-  green: "bg-emerald-600",
-  gray: "bg-muted-foreground",
-  yellow: "bg-amber-500",
-  red: "bg-destructive",
-  blue: "bg-blue-600",
-}
 
 export function IoPointAlarmConfig({
   form,
@@ -195,9 +185,17 @@ export function IoPointAlarmConfig({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="info">{ioT.severities.info}</SelectItem>
-                <SelectItem value="warning">{ioT.severities.warning}</SelectItem>
-                <SelectItem value="critical">{ioT.severities.critical}</SelectItem>
+                {(["info", "warning", "critical"] as const).map((sev) => (
+                  <SelectItem key={sev} value={sev}>
+                    <span
+                      className={cn(
+                        "size-2.5 shrink-0 rounded-full",
+                        getIOAlarmSeverityStyle(sev).dot
+                      )}
+                    />
+                    <span>{ioT.severities[sev]}</span>
+                  </SelectItem>
+                ))}
               </SelectGroup>
             </SelectContent>
           </Select>
@@ -258,7 +256,7 @@ export function IoPointAlarmConfig({
       </div>
 
       {form.alarmMode === "enum" && (
-        <div className="space-y-2 pt-1">
+        <div className="flex flex-col gap-2 pt-1">
           <FormFieldLabel required>{ioT.sectionAlarmMappings}</FormFieldLabel>
           {form.alarmEnumMappings.map((item, idx) => (
             <div key={item.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
@@ -307,9 +305,17 @@ export function IoPointAlarmConfig({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="info">{ioT.severities.info}</SelectItem>
-                    <SelectItem value="warning">{ioT.severities.warning}</SelectItem>
-                    <SelectItem value="critical">{ioT.severities.critical}</SelectItem>
+                    {(["info", "warning", "critical"] as const).map((sev) => (
+                      <SelectItem key={sev} value={sev}>
+                        <span
+                          className={cn(
+                            "size-2.5 shrink-0 rounded-full",
+                            getIOAlarmSeverityStyle(sev).dot
+                          )}
+                        />
+                        <span>{ioT.severities[sev]}</span>
+                      </SelectItem>
+                    ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -372,47 +378,21 @@ export function StatusColorPicker({
   colorNames: Record<string, string>
   onChange: (color: string) => void
 }) {
-  const [open, setOpen] = React.useState(false)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="shrink-0"
-          aria-label={label}
-        >
-          <span
-            className={`size-3.5 rounded-full ${COLOR_DOT_CLASS[value] ?? COLOR_DOT_CLASS.gray}`}
-          />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="pointer-events-auto w-auto p-2"
-      >
-        <div className="flex items-center gap-2">
-          {STATUS_COLORS.map((c) => {
-            const active = value === c
-            return (
-              <button
-                key={c}
-                type="button"
-                aria-label={colorNames[c] ?? c}
-                title={colorNames[c] ?? c}
-                onClick={() => {
-                  onChange(c)
-                  setOpen(false)
-                }}
-                className={`size-6 rounded-full transition-transform active:scale-95 ${COLOR_DOT_CLASS[c]} ${
-                  active ? "ring-2 ring-foreground ring-offset-2 ring-offset-popover" : ""
-                }`}
-              />
-            )
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <Select value={value || "gray"} onValueChange={onChange}>
+      <SelectTrigger size="sm" aria-label={label} className="w-28 shrink-0 sm:w-32">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {IO_STATUS_COLORS.map((c) => (
+            <SelectItem key={c} value={c}>
+              <span className={cn("size-2.5 shrink-0 rounded-full", getIOStatusColorStyle(c).dot)} />
+              <span className="truncate">{colorNames[c] ?? c}</span>
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }

@@ -123,19 +123,20 @@ func TestBuildSnapshotWithDeviceResolverAndUsageChecker(t *testing.T) {
 
 	ctx := context.Background()
 	repo := NewRepository(db)
-	rule := &Rule{
-		ID:        "rule-dev-1",
+	auto := &Automation{
+		ID:        "auto-dev-1",
 		Name:      "Auto Fan",
 		IsEnabled: true,
-		Conditions: []Condition{
-			{Type: ConditionTypeDevice, TargetID: "dev-1", Operator: OpEq, Value: true},
+		Mode:      ConcurrencyModeSingle,
+		Triggers: []AutomationTrigger{
+			{ID: "t1", Type: TriggerTypeDevice, TargetID: "dev-1", Operator: OpEq, Value: true},
 		},
-		Actions: []Action{
-			{Type: ActionTypeDeviceControl, TargetID: "dev-2", PointID: "pt-sec", Value: false},
+		Steps: []FlowStep{
+			{ID: "s1", Type: ActionTypeDeviceControl, TargetID: "dev-2", PointID: "pt-sec", Value: false},
 		},
 	}
-	if err := repo.Create(ctx, rule); err != nil {
-		t.Fatalf("create rule: %v", err)
+	if err := repo.Create(ctx, auto); err != nil {
+		t.Fatalf("create automation: %v", err)
 	}
 
 	resolver := &stubDeviceResolver{
@@ -143,9 +144,9 @@ func TestBuildSnapshotWithDeviceResolverAndUsageChecker(t *testing.T) {
 			"dev-1": {ID: "dev-1", Name: "Sensor", IsEnabled: true, PrimaryFeedbackIOPointID: "pt-fb-1"},
 		},
 	}
-	snap := BuildSnapshotWithResolver(ctx, []*Rule{rule}, resolver)
-	if rules := snap.GetRulesByIOPoint("pt-fb-1"); len(rules) != 1 || rules[0].ID != "rule-dev-1" {
-		t.Fatalf("expected rule indexed under pt-fb-1, got %+v", rules)
+	snap := BuildSnapshotWithResolver(ctx, []*Automation{auto}, resolver)
+	if autos := snap.GetAutomationsByIOPoint("pt-fb-1"); len(autos) != 1 || autos[0].ID != "auto-dev-1" {
+		t.Fatalf("expected automation indexed under pt-fb-1, got %+v", autos)
 	}
 
 	checker := NewDeviceUsageChecker(db)

@@ -13,10 +13,12 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -27,6 +29,7 @@ import {
 } from "@/components/ui/table"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useI18n } from "@/i18n"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { EmptyState } from "@/shared/components/empty-state"
 import { ResponsiveSheet } from "@/shared/components/responsive-sheet"
 import { ListRowsSkeleton, TableSkeleton } from "@/shared/components/skeletons"
@@ -87,28 +90,26 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
     (statusFilter !== "all" ? 1 : 0) +
     (timeRange !== "all" ? 1 : 0)
 
-  React.useEffect(() => {
-    let active = true
-    const run = async () => {
-      try {
-        const res = await listActivityLogs(currentCursor, undefined, {
+  useDeferredEffect(async (signal) => {
+    try {
+      const res = await listActivityLogs(
+        currentCursor,
+        undefined,
+        {
           sourceType: sourceFilter === "all" ? undefined : sourceFilter,
           status: statusFilter === "all" ? undefined : statusFilter,
           fromDate: computeFromDate(timeRange),
-        })
-        if (!active) return
-        setItems(res.items)
-        setNextCursor(res.next_cursor)
-        setHasMore(res.has_more)
-      } catch (err) {
-        if (active) toast.error(tErrorRef.current(err))
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void run()
-    return () => {
-      active = false
+        },
+        signal
+      )
+      if (signal.aborted) return
+      setItems(res.items)
+      setNextCursor(res.next_cursor)
+      setHasMore(res.has_more)
+    } catch (err) {
+      if (!signal.aborted) toast.error(tErrorRef.current(err))
+    } finally {
+      if (!signal.aborted) setLoading(false)
     }
   }, [currentCursor, sourceFilter, statusFilter, timeRange, refreshTick])
 
@@ -157,7 +158,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
       <Button
         type="button"
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={cursorStack.length === 0 || loading}
         onClick={() => {
           setLoading(true)
@@ -172,7 +173,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
       <Button
         type="button"
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={!hasMore || !nextCursor || loading}
         onClick={() => {
           if (!nextCursor) return
@@ -189,7 +190,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
     <Button
       type="button"
       variant="outline"
-      size="sm"
+      size="default"
       onClick={isMobile ? () => setFilterOpen(true) : undefined}
     >
       <Filter data-icon="inline-start" />
@@ -211,10 +212,12 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t.system.logs.allSources}</SelectItem>
-            <SelectItem value="automation_rule">{t.system.logs.sources.automation_rule}</SelectItem>
-            <SelectItem value="scene">{t.system.logs.sources.scene}</SelectItem>
-            <SelectItem value="manual">{t.system.logs.sources.manual}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="all">{t.system.logs.allSources}</SelectItem>
+              <SelectItem value="automation_rule">{t.system.logs.sources.automation_rule}</SelectItem>
+              <SelectItem value="scene">{t.system.logs.sources.scene}</SelectItem>
+              <SelectItem value="manual">{t.system.logs.sources.manual}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -226,11 +229,13 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
-            <SelectItem value="success">{t.system.logs.statuses.success}</SelectItem>
-            <SelectItem value="failed">{t.system.logs.statuses.failed}</SelectItem>
-            <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
-            <SelectItem value="stopped">{t.system.logs.statuses.stopped}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="all">{t.system.logs.allStatuses}</SelectItem>
+              <SelectItem value="success">{t.system.logs.statuses.success}</SelectItem>
+              <SelectItem value="failed">{t.system.logs.statuses.failed}</SelectItem>
+              <SelectItem value="skipped">{t.system.logs.statuses.skipped}</SelectItem>
+              <SelectItem value="stopped">{t.system.logs.statuses.stopped}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -242,10 +247,12 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t.system.logs.timeRanges.all}</SelectItem>
-            <SelectItem value="today">{t.system.logs.timeRanges.today}</SelectItem>
-            <SelectItem value="7d">{t.system.logs.timeRanges["7d"]}</SelectItem>
-            <SelectItem value="30d">{t.system.logs.timeRanges["30d"]}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="all">{t.system.logs.timeRanges.all}</SelectItem>
+              <SelectItem value="today">{t.system.logs.timeRanges.today}</SelectItem>
+              <SelectItem value="7d">{t.system.logs.timeRanges["7d"]}</SelectItem>
+              <SelectItem value="30d">{t.system.logs.timeRanges["30d"]}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -273,7 +280,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
                           <Button
                             type="button"
                             variant="ghost"
-                            size="xs"
+                            size="sm"
                             onClick={resetFilters}
                           >
                             <RotateCcw data-icon="inline-start" />
@@ -288,7 +295,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
               )}
 
               {activeFilterCount > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+                <Button type="button" variant="ghost" size="default" onClick={resetFilters}>
                   <RotateCcw data-icon="inline-start" />
                   <span>{t.system.logs.resetFilters}</span>
                 </Button>
@@ -298,7 +305,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="default"
               className="sm:hidden"
               disabled={loading}
               onClick={() => {
@@ -306,7 +313,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
                 setRefreshTick((n) => n + 1)
               }}
             >
-              <RefreshCw data-icon="inline-start" className={loading ? "animate-spin" : ""} />
+              {loading ? <Spinner data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
               <span>{t.system.logs.refresh}</span>
             </Button>
           </div>
@@ -315,7 +322,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="default"
           className="hidden sm:inline-flex"
           disabled={loading}
           onClick={() => {
@@ -323,7 +330,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
             setRefreshTick((n) => n + 1)
           }}
         >
-          <RefreshCw data-icon="inline-start" className={loading ? "animate-spin" : ""} />
+          {loading ? <Spinner data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
           <span>{t.system.logs.refresh}</span>
         </Button>
       </div>
@@ -344,7 +351,7 @@ export function ActivityLogsTab({ headerTabs }: { headerTabs?: React.ReactNode }
         <>
           {/* Mobile List */}
           <div className="flex min-h-0 flex-1 flex-col gap-2.5 md:hidden">
-            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-0.5">
               {items.map((item) => (
                 <Card
                   key={item.id}

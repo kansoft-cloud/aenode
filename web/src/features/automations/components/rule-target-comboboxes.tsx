@@ -10,6 +10,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
+import { useDeferredEffect } from "@/shared/hooks/use-deferred-effect"
 import { isNearScrollBottom, useCursorList } from "@/shared/hooks/use-cursor-list"
 import {
   getIOPoint,
@@ -91,19 +92,15 @@ export function IOPointCombobox({
     )
   }, [fetchedSelected, initialItems, items, value])
 
-  React.useEffect(() => {
+  useDeferredEffect((signal) => {
     if (!value || knownSelected) return
-    let cancelled = false
-    void getIOPoint(value)
+    void getIOPoint(value, signal)
       .then((pt) => {
-        if (cancelled) return
+        if (signal.aborted) return
         setFetchedSelected(pt)
         onHydrate?.(pt)
       })
       .catch(() => {})
-    return () => {
-      cancelled = true
-    }
   }, [knownSelected, onHydrate, value])
 
   const selectedItem = React.useMemo<SimpleIOPoint | null>(() => {
@@ -156,7 +153,7 @@ export function IOPointCombobox({
         placeholder={t.common.search}
         className="w-full min-w-0 [&_input]:truncate [&_input]:text-sm"
       />
-      <ComboboxContent className="w-max max-w-[min(22rem,90vw)]">
+      <ComboboxContent className="pointer-events-auto w-max max-w-[min(22rem,90vw)]">
         {loading && displayItems.length === 0 ? (
           <div className="flex items-center justify-center py-3">
             <Spinner />
@@ -217,7 +214,7 @@ export function SceneCombobox({
     useCursorList(
       (cursor, signal) =>
         listAvailableScenes({
-          ruleId,
+          automationId: ruleId,
           sceneId,
           search: debouncedQuery.trim(),
           cursor,
@@ -290,7 +287,7 @@ export function SceneCombobox({
         aria-label={ariaLabel}
         className="w-full min-w-0 [&_input]:truncate [&_input]:text-sm"
       />
-      <ComboboxContent className="w-max max-w-[min(22rem,90vw)]">
+      <ComboboxContent className="pointer-events-auto w-max max-w-[min(22rem,90vw)]">
         {loading && displayItems.length === 0 ? (
           <div className="flex items-center justify-center py-3">
             <Spinner />

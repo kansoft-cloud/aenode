@@ -293,13 +293,14 @@ export function RS485ConfigSection({
 
             <div className="mt-2.5">
               {slaves.length === 0 ? (
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={addSlave}
-                  className="w-full rounded-lg border border-dashed bg-muted/20 px-3 py-3 text-center text-xs text-muted-foreground transition-colors hover:bg-muted/40"
+                  className="w-full border-dashed text-xs text-muted-foreground"
                 >
                   {cfgT.noSlaves}
-                </button>
+                </Button>
               ) : (
                 <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
                   {slaves.map((slave, sIdx) => (

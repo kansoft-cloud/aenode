@@ -14,8 +14,11 @@ import (
 	"time"
 
 	"github.com/kansoft-cloud/aenode/internal/database"
+	"github.com/kansoft-cloud/aenode/internal/middleware"
+	"github.com/kansoft-cloud/aenode/internal/modules/activitylog"
 	"github.com/kansoft-cloud/aenode/internal/modules/controller"
 	"github.com/kansoft-cloud/aenode/internal/modules/iopoint"
+	"github.com/kansoft-cloud/aenode/internal/modules/user"
 	"github.com/kansoft-cloud/aenode/internal/platform/eventbus"
 	_ "modernc.org/sqlite"
 )
@@ -556,5 +559,110 @@ func TestIOPointService_ListOptionsByController(t *testing.T) {
 	}
 	if len(m) != 3 || m["id"] != "pt-opt-3" || m["name"] != "Garden Sensor" || m["code"] != "TEMP-03" {
 		t.Fatalf("expected only id/name/code in JSON, got %v", m)
+	}
+}
+
+type mockSimInjector struct {
+	err error
+}
+
+func (m *mockSimInjector) DispatchSimulatedPointValue(ctx context.Context, controllerID, controllerCode, pointCode string, rawValue any) error {
+	return m.err
+}
+
+type mockActivityRecorder struct {
+	logs []*activitylog.ActivityLog
+}
+
+func (m *mockActivityRecorder) Record(ctx context.Context, log *activitylog.ActivityLog) error {
+	m.logs = append(m.logs, log)
+	return nil
+}
+
+func TestService_SimulateValue_RecordsActivityLog(t *testing.T) {
+	db, ctrlID := setupTestDB(t)
+	defer db.Close()
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, err := db.Exec(`UPDATE controllers SET is_enabled = 1, is_online = 1, simulation_mode = 1 WHERE id = ?`, ctrlID)
+	if err != nil {
+		t.Fatalf("enable simulation on controller: %v", err)
+	}
+
+	repo := iopoint.NewRepository(db)
+	ctrlRepo := controller.NewRepository(db)
+	bus := eventbus.New()
+	store := iopoint.NewRuntimeStore(repo, bus)
+	svc := iopoint.NewService(repo, ctrlRepo, store, bus)
+
+	pt := &iopoint.IOPoint{
+		ID:           "pt-sim-1",
+		ControllerID: ctrlID,
+		Code:         "TEMP-1",
+		Name:         "Room Temp",
+		Role:         iopoint.RoleSensor,
+		DataType:     iopoint.DataTypeFloat,
+		AccessMode:   iopoint.AccessModeRead,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
+	if err := repo.Create(context.Background(), pt); err != nil {
+		t.Fatalf("Create point: %v", err)
+	}
+	store.SetWithController(pt.ID, ctrlID, 22.5, now)
+
+	injector := &mockSimInjector{}
+	recorder := &mockActivityRecorder{}
+	svc.SetSimulationInjector(injector)
+	svc.SetActivityRecorder(recorder)
+
+	ctx := context.WithValue(context.Background(), middleware.UserContextKey, &user.User{
+		ID:          "user-1",
+		Username:    "admin",
+		DisplayName: "Admin",
+	})
+
+	// 1. Success path
+	if err := svc.SimulateValue(ctx, pt.ID, 25.0); err != nil {
+		t.Fatalf("SimulateValue success path failed: %v", err)
+	}
+	if len(recorder.logs) != 1 {
+		t.Fatalf("expected 1 activity log, got %d", len(recorder.logs))
+	}
+	got := recorder.logs[0]
+	if got.SourceType != activitylog.SourceTypeManual ||
+		got.ActionType != activitylog.ActionTypePointSimulate ||
+		got.TargetType != activitylog.TargetTypeIOPoint ||
+		got.Status != activitylog.StatusSuccess {
+		t.Fatalf("unexpected activity log: %+v", got)
+	}
+	if got.Details == nil || got.Details.PreviousValue != 22.5 || got.Details.NewValue != 25.0 ||
+		got.Details.PointCode != "TEMP-1" || got.Details.ControllerName != "Test Controller" {
+		t.Fatalf("unexpected activity log details: %+v", got.Details)
+	}
+
+	// 2. Dispatch failure path
+	injector.err = errors.New("mqtt broker error")
+	if err := svc.SimulateValue(ctx, pt.ID, 26.0); err == nil {
+		t.Fatalf("expected error on dispatch failure")
+	}
+	if len(recorder.logs) != 2 {
+		t.Fatalf("expected 2 activity logs, got %d", len(recorder.logs))
+	}
+	failed := recorder.logs[1]
+	if failed.Status != activitylog.StatusFailed || failed.ErrorMessage == nil || *failed.ErrorMessage == "" || failed.ErrorCode == nil {
+		t.Fatalf("expected failed activity log with error details, got %+v", failed)
+	}
+
+	// 3. Validation failure path (simulation disabled) -> no activity log
+	_, err = db.Exec(`UPDATE controllers SET simulation_mode = 0 WHERE id = ?`, ctrlID)
+	if err != nil {
+		t.Fatalf("disable simulation: %v", err)
+	}
+	if err := svc.SimulateValue(ctx, pt.ID, 27.0); !errors.Is(err, iopoint.ErrSimulationNotEnabled) {
+		t.Fatalf("expected ErrSimulationNotEnabled, got %v", err)
+	}
+	if len(recorder.logs) != 2 {
+		t.Fatalf("expected no new activity log on validation failure, got %d", len(recorder.logs))
 	}
 }

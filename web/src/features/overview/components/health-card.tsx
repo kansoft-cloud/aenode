@@ -1,5 +1,6 @@
 import * as React from "react"
 import { ChevronRight, Clock, Cpu, Database, HardDrive, MemoryStick } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/i18n"
 import { StatusBadge, type StatusTone } from "@/shared/components/status-badge"
@@ -18,12 +19,12 @@ interface HealthCardProps {
 
 function getStatusStyle(status: string, score: number): { ring: string; tone: StatusTone } {
   if (status === "critical" || score < 50) {
-    return { ring: "text-destructive", tone: "danger" }
+    return { ring: "text-(--status-danger)", tone: "danger" }
   }
   if (status === "warning" || status === "degraded" || score < 80) {
-    return { ring: "text-amber-500", tone: "warning" }
+    return { ring: "text-(--status-warning)", tone: "warning" }
   }
-  return { ring: "text-primary dark:text-emerald-400", tone: "success" }
+  return { ring: "text-(--status-good)", tone: "success" }
 }
 
 export function useLiveUptime(uptimeSec: number): number {
@@ -72,10 +73,11 @@ export function HealthCard({
       <CardContent className="flex flex-1 flex-col justify-between gap-4">
         {/* Mobile: interactive Health summary + independent Cloud Tunnel */}
         <div className="flex flex-1 flex-col gap-3 lg:hidden">
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={onOpenDetails}
-            className="flex w-full flex-col gap-3 text-left"
+            className="h-auto w-full flex-col items-stretch gap-3 p-0 text-left font-normal hover:bg-transparent"
           >
             <div className="flex w-full items-center gap-4">
               <div className="relative flex size-16 shrink-0 items-center justify-center">
@@ -176,16 +178,10 @@ export function HealthCard({
                 </span>
               </div>
             </div>
-          </button>
-
-          <CloudTunnelSection
-            cloud={cloud}
-            canManage={canManageCloud}
-            onExpired={onCloudExpired}
-          />
+          </Button>
         </div>
 
-        {/* Desktop: Health Summary + merged Cloud Tunnel */}
+        {/* Desktop: Health Summary */}
         <div className="hidden flex-1 flex-col justify-between gap-3 lg:flex">
           <div className="flex items-center gap-4">
             <div className="relative flex size-16 shrink-0 items-center justify-center">
@@ -215,7 +211,7 @@ export function HealthCard({
               </span>
             </div>
 
-            <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold leading-tight">
                   {t.overview.nodeHealth}
@@ -231,13 +227,13 @@ export function HealthCard({
               </div>
             </div>
           </div>
-
-          <CloudTunnelSection
-            cloud={cloud}
-            canManage={canManageCloud}
-            onExpired={onCloudExpired}
-          />
         </div>
+
+        <CloudTunnelSection
+          cloud={cloud}
+          canManage={canManageCloud}
+          onExpired={onCloudExpired}
+        />
       </CardContent>
     </Card>
   )

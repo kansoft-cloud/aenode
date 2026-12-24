@@ -185,15 +185,17 @@ export function CANSignalSheet({
 
           <Collapsible open={advOpen} onOpenChange={setAdvOpen}>
             <CollapsibleTrigger asChild>
-              <button
+              <Button
                 type="button"
-                className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                variant="ghost"
+                size="xs"
+                className="px-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
               >
                 <ChevronDown
                   className={`size-3.5 transition-transform ${advOpen ? "rotate-180" : ""}`}
                 />
                 <span>{cfgT.advancedOptions}</span>
-              </button>
+              </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="pt-3">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

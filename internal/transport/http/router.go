@@ -20,6 +20,7 @@ import (
 	"github.com/kansoft-cloud/aenode/internal/modules/system/backup"
 	"github.com/kansoft-cloud/aenode/internal/modules/system/cloud"
 	"github.com/kansoft-cloud/aenode/internal/modules/system/metrics"
+	sysupdate "github.com/kansoft-cloud/aenode/internal/modules/system/update"
 	"github.com/kansoft-cloud/aenode/internal/modules/user"
 	"github.com/kansoft-cloud/aenode/internal/modules/zone"
 	"github.com/kansoft-cloud/aenode/internal/version"
@@ -50,6 +51,7 @@ type RouterConfig struct {
 	SystemMetricsHandler *metrics.Handler
 	CloudConfigHandler   *cloud.Handler
 	BackupHandler        *backup.Handler
+	SystemUpdateHandler  *sysupdate.Handler
 	OverviewHandler      *overview.Handler
 	WSHandler            http.Handler
 	CloudTokenVerifier   middleware.CloudTokenVerifier
@@ -118,6 +120,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			userRouter.With(middleware.RequirePermission("user", "read")).Get("/{id}", cfg.UserHandler.Get)
 			userRouter.With(middleware.RequirePermission("user", "manage")).Post("/", cfg.UserHandler.Create)
 			userRouter.With(middleware.RequirePermission("user", "manage")).Put("/{id}", cfg.UserHandler.Update)
+			userRouter.With(middleware.RequirePermission("user", "manage")).Put("/{id}/password", cfg.UserHandler.ResetPassword)
 			userRouter.With(middleware.RequirePermission("user", "manage")).Delete("/{id}", cfg.UserHandler.Delete)
 		})
 
@@ -303,8 +306,26 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			})
 		}
 
-		// Protected Automation Rules & Scenes API
+		// Protected Automations & Scenes API
 		if cfg.AutomationHandler != nil || cfg.SceneHandler != nil {
+			if cfg.AutomationHandler != nil {
+				api.Route("/automations", func(r chi.Router) {
+					r.Use(authMiddleware)
+					r.Use(auditMW)
+					r.With(middleware.RequirePermission("automation", "read")).Get("/", cfg.AutomationHandler.ListAutomations)
+					r.With(middleware.RequirePermission("automation", "read")).Get("/order", cfg.AutomationHandler.ListAutomationOrder)
+					r.With(middleware.RequirePermission("automation", "manage")).Put("/order", cfg.AutomationHandler.UpdateAutomationOrder)
+					r.With(middleware.RequirePermission("automation", "read")).Get("/{id}", cfg.AutomationHandler.GetAutomation)
+					r.With(middleware.RequirePermission("automation", "manage")).Post("/", cfg.AutomationHandler.CreateAutomation)
+					r.With(middleware.RequirePermission("automation", "manage")).Put("/{id}", cfg.AutomationHandler.UpdateAutomation)
+					r.With(middleware.RequirePermission("automation", "manage")).Patch("/{id}", cfg.AutomationHandler.UpdateAutomation)
+					r.With(middleware.RequirePermission("automation", "operate")).Patch("/{id}/toggle", cfg.AutomationHandler.ToggleAutomation)
+					r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/trigger", cfg.AutomationHandler.TriggerAutomation)
+					r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/stop", cfg.AutomationHandler.StopAutomation)
+					r.With(middleware.RequirePermission("automation", "manage")).Delete("/{id}", cfg.AutomationHandler.DeleteAutomation)
+				})
+			}
+
 			api.Route("/automation", func(autoRouter chi.Router) {
 				autoRouter.Use(authMiddleware)
 				autoRouter.Use(auditMW)
@@ -312,19 +333,6 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				if cfg.AutomationHandler != nil {
 					autoRouter.With(middleware.RequirePermission("automation", "read")).Get("/startup-status", cfg.AutomationHandler.GetStartupStatus)
 					autoRouter.With(middleware.RequirePermission("automation", "read")).Get("/server-time", cfg.AutomationHandler.GetServerTime)
-
-					autoRouter.Route("/rules", func(r chi.Router) {
-						r.With(middleware.RequirePermission("automation", "read")).Get("/", cfg.AutomationHandler.ListRules)
-						r.With(middleware.RequirePermission("automation", "read")).Get("/order", cfg.AutomationHandler.ListRuleOrder)
-						r.With(middleware.RequirePermission("automation", "manage")).Put("/order", cfg.AutomationHandler.UpdateRuleOrder)
-						r.With(middleware.RequirePermission("automation", "read")).Get("/{id}", cfg.AutomationHandler.GetRule)
-						r.With(middleware.RequirePermission("automation", "manage")).Post("/", cfg.AutomationHandler.CreateRule)
-						r.With(middleware.RequirePermission("automation", "manage")).Put("/{id}", cfg.AutomationHandler.UpdateRule)
-						r.With(middleware.RequirePermission("automation", "manage")).Patch("/{id}", cfg.AutomationHandler.UpdateRule)
-						r.With(middleware.RequirePermission("automation", "operate")).Patch("/{id}/toggle", cfg.AutomationHandler.ToggleRule)
-						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/trigger", cfg.AutomationHandler.TriggerRule)
-						r.With(middleware.RequirePermission("automation", "manage")).Delete("/{id}", cfg.AutomationHandler.DeleteRule)
-					})
 
 					autoRouter.Route("/logs", func(r chi.Router) {
 						r.With(middleware.RequirePermission("automation", "read")).Get("/", cfg.AutomationHandler.ListLogs)
@@ -362,6 +370,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/resume", cfg.SceneHandler.ResumeScene)
 						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/stop", cfg.SceneHandler.StopScene)
 						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/skip-step", cfg.SceneHandler.SkipSceneStep)
+						r.With(middleware.RequirePermission("automation", "operate")).Post("/{id}/reset", cfg.SceneHandler.ResetScene)
 					})
 				}
 			})
@@ -397,6 +406,11 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				sysRouter.With(middleware.RequirePermission("system", "manage")).Get("/backup/export", cfg.BackupHandler.Export)
 				sysRouter.With(middleware.RequirePermission("system", "manage")).Post("/backup/import", cfg.BackupHandler.Import)
 			}
+			if cfg.SystemUpdateHandler != nil {
+				sysRouter.With(middleware.RequirePermission("system", "read")).Get("/update/status", cfg.SystemUpdateHandler.GetStatus)
+				sysRouter.With(middleware.RequirePermission("system", "read")).Post("/update/check", cfg.SystemUpdateHandler.Check)
+				sysRouter.With(middleware.RequirePermission("system", "manage")).Post("/update/apply", cfg.SystemUpdateHandler.Apply)
+			}
 			if cfg.AuditLogHandler != nil {
 				sysRouter.Route("/audit-logs", func(auditRouter chi.Router) {
 					auditRouter.Use(middleware.RequirePermission("system", "read"))
@@ -419,7 +433,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 	})
 
-	r.NotFound(newSPAHandler(web.DistFS()))
+	r.NotFound(newSPAHandler(web.DistFS(), cfg.NodeName))
 
 	return r
 }

@@ -317,7 +317,7 @@ export function LanPairingDialog({
                       setFormZoneItem(z)
                       setFormZone(z?.id ?? "")
                     }}
-                    fetchPage={(q, cursor) => listZoneOptions(q, cursor)}
+                    fetchPage={(q, cursor, signal) => listZoneOptions(q, cursor, undefined, signal)}
                     placeholder={t.system.pairing.noZone}
                     emptyText={t.operations.control.zoneEmpty}
                   />
@@ -329,7 +329,7 @@ export function LanPairingDialog({
                     onChange={setFormType}
                     selectedItem={formTypeItem}
                     onSelectItem={setFormTypeItem}
-                    fetchPage={(q, cursor) => listControllerTypeOptions(q, cursor)}
+                    fetchPage={(q, cursor, signal) => listControllerTypeOptions(q, cursor, undefined, signal)}
                     defaultLabel={t.system.pairing.noType}
                     onCreate={(name) => createControllerType(name)}
                   />
@@ -366,7 +366,7 @@ export function LanPairingDialog({
       {step === "connecting" && (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           {isActive ? (
-            <CheckCircle2 className="size-10 text-emerald-700 dark:text-emerald-300" />
+            <CheckCircle2 className="size-10 text-primary" />
           ) : isFailed ? (
             <AlertCircle className="size-10 text-destructive" />
           ) : (

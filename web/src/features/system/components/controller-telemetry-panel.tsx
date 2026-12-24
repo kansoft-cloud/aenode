@@ -1,9 +1,12 @@
+import * as React from "react"
 import { Clock, History } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { MetricTile } from "@/shared/components/metric-tile"
 import { formatDateTimeFull } from "@/shared/lib/format"
 import type { ControllerItem, ControllerTelemetryState } from "../types"
+import { formatControllerUptime } from "./controller-card"
 
 interface ControllerTelemetryPanelProps {
   controller: ControllerItem
@@ -12,7 +15,6 @@ interface ControllerTelemetryPanelProps {
   online: boolean
   cpuText: string
   ramText: string
-  uptimeText: string
   firmwareWaiting: boolean
 }
 
@@ -23,10 +25,27 @@ export function ControllerTelemetryPanel({
   online,
   cpuText,
   ramText,
-  uptimeText,
   firmwareWaiting,
 }: ControllerTelemetryPanelProps) {
   const { t, locale } = useI18n()
+  const [nowMs, setNowMs] = React.useState(() => Date.now())
+  const shouldTickUptime = Boolean(online && telemetry?.uptimeSec != null)
+
+  React.useEffect(() => {
+    if (!shouldTickUptime) return
+    const kick = window.setTimeout(() => setNowMs(Date.now()), 0)
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => {
+      window.clearTimeout(kick)
+      window.clearInterval(id)
+    }
+  }, [shouldTickUptime])
+
+  const uptimeText = React.useMemo(() => {
+    if (!online || telemetry?.uptimeSec == null) return "-"
+    const elapsedSec = Math.max(0, Math.floor((nowMs - telemetry.receivedAtMs) / 1000))
+    return formatControllerUptime(telemetry.uptimeSec + elapsedSec)
+  }, [nowMs, online, telemetry])
   return (
     <div className="flex flex-col gap-2.5">
       <div className="grid grid-cols-2 gap-2">
@@ -88,10 +107,12 @@ export function ControllerTelemetryPanel({
       </div>
 
       {firmwareWaiting && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-950 dark:text-amber-100">
-          <Spinner className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>{t.system.controllers.firmwareUpdate.waitingReboot}</span>
-        </div>
+        <Alert>
+          <Spinner />
+          <AlertDescription>
+            {t.system.controllers.firmwareUpdate.waitingReboot}
+          </AlertDescription>
+        </Alert>
       )}
     </div>
   )

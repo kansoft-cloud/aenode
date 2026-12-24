@@ -11,6 +11,7 @@ import (
 
 	"github.com/kansoft-cloud/aenode/internal/middleware"
 	"github.com/kansoft-cloud/aenode/internal/modules/activitylog"
+	"github.com/kansoft-cloud/aenode/internal/modules/controller"
 )
 
 func (s *Service) Write(ctx context.Context, id string, val any) error {
@@ -63,85 +64,11 @@ func (s *Service) Write(ctx context.Context, id string, val any) error {
 
 	dispatchVal := ProcessWriteValue(val, point.DataType, point.Config)
 	if err := s.dispatcher.DispatchPointWrite(ctx, ctrl.Code, point.Code, point.DataType, dispatchVal, pulseMS, resetVal); err != nil {
-		if s.activityRecorder != nil {
-			if u := middleware.GetUserFromContext(ctx); u != nil {
-				var devID, devName string
-				if point.Device != nil {
-					devID = point.Device.ID
-					devName = point.Device.Name
-				}
-				errMsg := err.Error()
-				errCode := activitylog.ClassifyErrorCode(err)
-				_ = s.activityRecorder.Record(ctx, &activitylog.ActivityLog{
-					SourceType: activitylog.SourceTypeManual,
-					SourceID:   &u.ID,
-					SourceName: u.DisplayName,
-					ActionType: activitylog.ActionTypePointWrite,
-					TargetType: activitylog.TargetTypeIOPoint,
-					TargetID:   &point.ID,
-					TargetName: &point.Name,
-					Details: &activitylog.ActivityDetails{
-						User: &activitylog.UserSnapshot{
-							ID:          u.ID,
-							Username:    u.Username,
-							DisplayName: u.DisplayName,
-						},
-						PreviousValue:  currVal,
-						PreviousLabel:  ResolveValueLabel(point.Config, currVal),
-						NewValue:       val,
-						NewLabel:       ResolveValueLabel(point.Config, val),
-						PointCode:      point.Code,
-						ControllerName: ctrl.Name,
-						DeviceID:       devID,
-						DeviceName:     devName,
-					},
-					Status:       activitylog.StatusFailed,
-					ErrorCode:    &errCode,
-					ErrorMessage: &errMsg,
-					DurationMs:   time.Since(start).Milliseconds(),
-					CreatedAt:    time.Now().UTC().Format(time.RFC3339),
-				})
-			}
-		}
+		s.recordManualPointActivity(ctx, activitylog.ActionTypePointWrite, point, ctrl, currVal, val, start, err)
 		return err
 	}
 
-	if s.activityRecorder != nil {
-		if u := middleware.GetUserFromContext(ctx); u != nil {
-			var devID, devName string
-			if point.Device != nil {
-				devID = point.Device.ID
-				devName = point.Device.Name
-			}
-			_ = s.activityRecorder.Record(ctx, &activitylog.ActivityLog{
-				SourceType: activitylog.SourceTypeManual,
-				SourceID:   &u.ID,
-				SourceName: u.DisplayName,
-				ActionType: activitylog.ActionTypePointWrite,
-				TargetType: activitylog.TargetTypeIOPoint,
-				TargetID:   &point.ID,
-				TargetName: &point.Name,
-				Details: &activitylog.ActivityDetails{
-					User: &activitylog.UserSnapshot{
-						ID:          u.ID,
-						Username:    u.Username,
-						DisplayName: u.DisplayName,
-					},
-					PreviousValue:  currVal,
-					PreviousLabel:  ResolveValueLabel(point.Config, currVal),
-					NewValue:       val,
-					NewLabel:       ResolveValueLabel(point.Config, val),
-					PointCode:      point.Code,
-					ControllerName: ctrl.Name,
-					DeviceID:       devID,
-					DeviceName:     devName,
-				},
-				Status:     activitylog.StatusSuccess,
-				DurationMs: time.Since(start).Milliseconds(),
-				CreatedAt:  time.Now().UTC().Format(time.RFC3339),
-			})
-		}
-	}
+	s.recordManualPointActivity(ctx, activitylog.ActionTypePointWrite, point, ctrl, currVal, val, start, nil)
 
 	now := time.Now().UTC().Format(time.RFC3339)
 	valStr := fmt.Sprintf("%v", val)
@@ -167,6 +94,7 @@ func (s *Service) Write(ctx context.Context, id string, val any) error {
 }
 
 func (s *Service) SimulateValue(ctx context.Context, id string, val any) error {
+	start := time.Now()
 	point, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return err
@@ -189,8 +117,76 @@ func (s *Service) SimulateValue(ctx context.Context, id string, val any) error {
 		return errors.New("simulation injector unavailable")
 	}
 
+	var currVal any
+	if s.store != nil {
+		currVal, _ = s.store.Get(point.ID)
+	}
+
 	rawVal := ProcessWriteValue(val, point.DataType, point.Config)
-	return s.simInjector.DispatchSimulatedPointValue(ctx, ctrl.ID, ctrl.Code, point.Code, rawVal)
+	err = s.simInjector.DispatchSimulatedPointValue(ctx, ctrl.ID, ctrl.Code, point.Code, rawVal)
+	s.recordManualPointActivity(ctx, activitylog.ActionTypePointSimulate, point, ctrl, currVal, val, start, err)
+	return err
+}
+
+func (s *Service) recordManualPointActivity(
+	ctx context.Context,
+	actionType string,
+	point *IOPoint,
+	ctrl *controller.Controller,
+	currVal, newVal any,
+	start time.Time,
+	dispatchErr error,
+) {
+	if s.activityRecorder == nil {
+		return
+	}
+	u := middleware.GetUserFromContext(ctx)
+	if u == nil {
+		return
+	}
+
+	var devID, devName string
+	if point.Device != nil {
+		devID = point.Device.ID
+		devName = point.Device.Name
+	}
+
+	entry := &activitylog.ActivityLog{
+		SourceType: activitylog.SourceTypeManual,
+		SourceID:   &u.ID,
+		SourceName: u.DisplayName,
+		ActionType: actionType,
+		TargetType: activitylog.TargetTypeIOPoint,
+		TargetID:   &point.ID,
+		TargetName: &point.Name,
+		Details: &activitylog.ActivityDetails{
+			User: &activitylog.UserSnapshot{
+				ID:          u.ID,
+				Username:    u.Username,
+				DisplayName: u.DisplayName,
+			},
+			PreviousValue:  currVal,
+			PreviousLabel:  ResolveValueLabel(point.Config, currVal),
+			NewValue:       newVal,
+			NewLabel:       ResolveValueLabel(point.Config, newVal),
+			PointCode:      point.Code,
+			ControllerName: ctrl.Name,
+			DeviceID:       devID,
+			DeviceName:     devName,
+		},
+		Status:     activitylog.StatusSuccess,
+		DurationMs: time.Since(start).Milliseconds(),
+		CreatedAt:  time.Now().UTC().Format(time.RFC3339),
+	}
+	if dispatchErr != nil {
+		errMsg := dispatchErr.Error()
+		errCode := activitylog.ClassifyErrorCode(dispatchErr)
+		entry.Status = activitylog.StatusFailed
+		entry.ErrorCode = &errCode
+		entry.ErrorMessage = &errMsg
+	}
+
+	_ = s.activityRecorder.Record(ctx, entry)
 }
 
 func isSameValue(curr, target any, dataType string) bool {

@@ -90,7 +90,7 @@ func (r *RingBuffer) SnapshotCursorFiltered(cursor string, limit int, filter Log
 		if status != "" && !strings.EqualFold(item.Status, status) {
 			continue
 		}
-		if search != "" && !strings.Contains(strings.ToLower(item.RuleName), search) {
+		if search != "" && !strings.Contains(strings.ToLower(item.AutomationName), search) {
 			continue
 		}
 		result = append(result, item)

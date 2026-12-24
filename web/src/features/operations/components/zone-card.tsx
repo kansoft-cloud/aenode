@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import type { ZoneItem, ZoneOrderItem } from "../types"
@@ -76,43 +75,40 @@ export function ZoneCard({
         </CardAction>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-2.5">
-        <Separator />
-        <div className="flex items-center justify-between gap-2">
-          <Badge variant="outline" className="gap-1 font-normal tabular-nums">
-            <Cpu className="size-3 shrink-0 text-muted-foreground" />
-            <span>
-              {zone.device_count} {t.operations.manage.devices.toLowerCase()}
-            </span>
-          </Badge>
+      <CardContent className="flex items-center justify-between gap-2">
+        <Badge variant="outline" className="gap-1 font-normal tabular-nums">
+          <Cpu className="size-3 shrink-0 text-muted-foreground" />
+          <span>
+            {zone.device_count} {t.operations.manage.devices.toLowerCase()}
+          </span>
+        </Badge>
 
-          {!reorderMode && (onEdit || onDelete) && (
-            <div className="flex items-center gap-1.5" onClick={stop}>
-              {onEdit && (
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="outline"
-                  aria-label={t.operations.manage.editZone}
-                  onClick={() => onEdit(zone as ZoneItem)}
-                >
-                  <Pencil />
-                </Button>
-              )}
-              {onDelete && (
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="destructive"
-                  aria-label={t.common.delete}
-                  onClick={() => onDelete(zone as ZoneItem)}
-                >
-                  <Trash2 />
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
+        {!reorderMode && (onEdit || onDelete) && (
+          <div className="flex items-center gap-1.5" onClick={stop}>
+            {onEdit && (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="outline"
+                aria-label={t.operations.manage.editZone}
+                onClick={() => onEdit(zone as ZoneItem)}
+              >
+                <Pencil />
+              </Button>
+            )}
+            {onDelete && (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="destructive"
+                aria-label={t.common.delete}
+                onClick={() => onDelete(zone as ZoneItem)}
+              >
+                <Trash2 />
+              </Button>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   )

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Cpu, Eye, EyeOff } from "lucide-react"
+import { Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,6 +21,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { TopControls } from "@/shared/components/top-controls"
+import { withBasePath } from "@/shared/lib/base-path"
 import { useAuth } from "./auth-context"
 
 export function LoginPage() {
@@ -53,7 +54,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col bg-background px-4 py-6">
+    <div className="relative flex min-h-dvh flex-col bg-background px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       <header className="flex justify-end">
         <TopControls />
       </header>
@@ -61,9 +62,11 @@ export function LoginPage() {
       <main className="flex flex-1 items-center justify-center py-6">
         <Card className="w-full max-w-sm">
           <CardHeader className="items-center text-center">
-            <div className="mb-1 flex size-11 items-center justify-center rounded-lg bg-primary/20 text-primary dark:bg-emerald-500/18 dark:text-emerald-400">
-              <Cpu className="size-5" />
-            </div>
+            <img
+              src={withBasePath("/pwa-192x192.png")}
+              alt=""
+              className="mx-auto mb-1 size-12 object-contain"
+            />
             <CardTitle>{t.appName}</CardTitle>
             <CardDescription>{t.login.subtitle}</CardDescription>
           </CardHeader>

@@ -129,6 +129,17 @@ class RealtimeStore {
       for (const fn of listeners) fn()
     }
   }
+
+  reset() {
+    this.points.clear()
+    this.telemetry.clear()
+    for (const listeners of this.pointListeners.values()) {
+      for (const fn of listeners) fn()
+    }
+    for (const listeners of this.telemetryListeners.values()) {
+      for (const fn of listeners) fn()
+    }
+  }
 }
 
 export const realtimeStore = new RealtimeStore()

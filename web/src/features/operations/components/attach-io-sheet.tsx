@@ -91,7 +91,7 @@ export function AttachIOSheet({
           <InputGroupInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.operations.manage.searchIOPlaceholder}
+            placeholder={t.common.search}
           />
         </InputGroup>
 

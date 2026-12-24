@@ -159,7 +159,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
             <Input
               value={searchInput}
               onChange={(e) => updateSearch(e.target.value)}
-              placeholder={t.system.logs.searchRulePlaceholder}
+              placeholder={t.common.search}
               className="h-8 pl-8 text-sm"
             />
           </div>
@@ -367,7 +367,7 @@ export function AutomationLogsTab({ canClear = false }: AutomationLogsTabProps) 
             <Input
               value={searchInput}
               onChange={(e) => updateSearch(e.target.value)}
-              placeholder={t.system.logs.searchRulePlaceholder}
+              placeholder={t.common.search}
             />
           </Field>
 

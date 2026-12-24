@@ -349,7 +349,7 @@ export function ControllersTab({ onPendingPairingsChange }: ControllersTabProps)
             <InputGroupInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.system.controllers.searchPlaceholder}
+              placeholder={t.common.search}
             />
           </InputGroup>
         )}

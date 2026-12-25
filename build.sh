@@ -4,7 +4,6 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="${ROOT_DIR}/build"
 VERSION_FILE="${ROOT_DIR}/VERSION"
-SKIP_CHECK=0
 WEB_DEPS_INSTALLED=0
 
 resolve_version() {
@@ -38,22 +37,19 @@ TARGETS=(
 
 usage() {
 	cat <<EOF
-Usage: $(basename "$0") [--skip-check] [check|target|all]
+Usage: $(basename "$0") [check | target... | 1..7... | all]
 
 Commands:
   check          Run Go (vet, test) and Web (lint, typecheck) checks
 
-Options:
-  --skip-check   Skip Go/Web checks before building
-
-Targets:
-  darwin/arm64   macOS Apple Silicon
-  darwin/amd64   macOS Intel
-  linux/amd64    Linux x86_64
-  linux/arm64    Linux ARM64 (Raspberry Pi 4/5)
-  linux/arm      Linux ARMv7 (GOARM=7)
-  windows/amd64  Windows x86_64 (.exe)
-  all            Build all targets
+Targets (names or numbers, space-separated, e.g. '1', '2 3', 'all'):
+  1 | darwin/arm64   macOS Apple Silicon
+  2 | darwin/amd64   macOS Intel
+  3 | linux/amd64    Linux x86_64
+  4 | linux/arm64    Linux ARM64 (Raspberry Pi 4/5)
+  5 | linux/arm      Linux ARMv7 (GOARM=7)
+  6 | windows/amd64  Windows x86_64 (.exe)
+  7 | all            Build all targets
 
 Run without arguments for interactive selection.
 EOF
@@ -133,29 +129,62 @@ build_web() {
 }
 
 prepare_build() {
-	if [[ "${SKIP_CHECK}" -eq 0 ]]; then
-		run_checks
-	fi
+	run_checks
 	build_web
 }
 
-build_all() {
+resolve_target() {
+	case "$1" in
+		1) printf '%s\n' "darwin/arm64" ;;
+		2) printf '%s\n' "darwin/amd64" ;;
+		3) printf '%s\n' "linux/amd64" ;;
+		4) printf '%s\n' "linux/arm64" ;;
+		5) printf '%s\n' "linux/arm" ;;
+		6) printf '%s\n' "windows/amd64" ;;
+		7|all) printf '%s\n' "${TARGETS[@]}" ;;
+		*)
+			local target
+			for target in "${TARGETS[@]}"; do
+				if [[ "${target}" == "$1" ]]; then
+					printf '%s\n' "${target}"
+					return 0
+				fi
+			done
+			return 1
+			;;
+	esac
+}
+
+build_targets() {
+	local selected=()
+	local arg resolved item existing dup
+
+	for arg in "$@"; do
+		if ! resolved="$(resolve_target "${arg}")"; then
+			echo "Target không hỗ trợ: ${arg}" >&2
+			usage >&2
+			exit 1
+		fi
+		while IFS= read -r item; do
+			dup=0
+			for existing in "${selected[@]+"${selected[@]}"}"; do
+				if [[ "${existing}" == "${item}" ]]; then
+					dup=1
+					break
+				fi
+			done
+			if [[ "${dup}" -eq 0 ]]; then
+				selected+=("${item}")
+			fi
+		done <<< "${resolved}"
+	done
+
 	prepare_build
-	for target in "${TARGETS[@]}"; do
-		build_target "${target}"
+	for item in "${selected[@]}"; do
+		build_target "${item}"
 	done
 	echo "Done. Outputs in ${OUT_DIR}:"
 	ls -lh "${OUT_DIR}"
-}
-
-is_valid_target() {
-	local candidate="$1"
-	for target in "${TARGETS[@]}"; do
-		if [[ "${target}" == "${candidate}" ]]; then
-			return 0
-		fi
-	done
-	return 1
 }
 
 select_interactive() {
@@ -169,55 +198,37 @@ select_interactive() {
 	echo "  7) all            (Tất cả)"
 
 	local choice
-	read -r -p "Nhập số [1-7]: " choice
+	read -r -p "Nhập số [1-7] (có thể nhập nhiều số, vd: 2 3): " choice
+	if [[ -z "${choice}" ]]; then
+		echo "Lựa chọn không hợp lệ: ${choice}" >&2
+		exit 1
+	fi
 
-	case "${choice}" in
-		1) prepare_build && build_target "darwin/arm64" ;;
-		2) prepare_build && build_target "darwin/amd64" ;;
-		3) prepare_build && build_target "linux/amd64" ;;
-		4) prepare_build && build_target "linux/arm64" ;;
-		5) prepare_build && build_target "linux/arm" ;;
-		6) prepare_build && build_target "windows/amd64" ;;
-		7) build_all ;;
-		*)
-			echo "Lựa chọn không hợp lệ: ${choice}" >&2
-			exit 1
-			;;
-	esac
+	local choices=()
+	read -r -a choices <<< "${choice}"
+	build_targets "${choices[@]}"
 }
 
 main() {
-	if [[ "${1:-}" == "--skip-check" ]]; then
-		SKIP_CHECK=1
-		shift
-	fi
-
 	if [[ $# -eq 0 ]]; then
 		select_interactive
 		exit 0
 	fi
 
-	case "$1" in
-		-h|--help)
-			usage
-			;;
-		check)
-			run_checks
-			;;
-		all)
-			build_all
-			;;
-		*)
-			if is_valid_target "$1"; then
-				prepare_build
-				build_target "$1"
-			else
-				echo "Target không hỗ trợ: $1" >&2
-				usage >&2
-				exit 1
-			fi
-			;;
-	esac
+	if [[ $# -eq 1 ]]; then
+		case "$1" in
+			-h|--help)
+				usage
+				exit 0
+				;;
+			check)
+				run_checks
+				exit 0
+				;;
+		esac
+	fi
+
+	build_targets "$@"
 }
 
 main "$@"

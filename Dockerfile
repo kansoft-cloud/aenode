@@ -5,7 +5,7 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
-RUN npm run build
+RUN npm run lint && npm run typecheck && npm run build
 
 # Stage 2: Build binary (dùng native host platform để cross-compile, không bị chậm do giả lập QEMU)
 FROM --platform=$BUILDPLATFORM golang:alpine AS builder

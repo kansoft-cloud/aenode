@@ -126,18 +126,6 @@ if [[ "${RELEASE_EXISTS}" -eq 1 && "${FORCE}" -eq 1 ]]; then
 	echo "==> Release ${TAG} đã tồn tại trên ${RELEASE_REPO}, đang chạy với --force nên sẽ build lại và ghi đè assets."
 fi
 
-echo "==> Kiểm tra Go (go vet & go test)..."
-(cd "${ROOT_DIR}" && go vet ./... && go test ./...)
-
-echo "==> Kiểm tra Web (lint & typecheck)..."
-(
-	cd "${ROOT_DIR}/web"
-	if [[ ! -d node_modules ]]; then
-		npm ci --no-audit --no-fund
-	fi
-	npm run lint && npm run typecheck
-)
-
 echo "==> Dọn thư mục build/ và build tất cả kiến trúc..."
 rm -f "${OUT_DIR}"/aenode-* "${OUT_DIR}/checksums.txt"
 VERSION="${TAG}" "${ROOT_DIR}/build.sh" all

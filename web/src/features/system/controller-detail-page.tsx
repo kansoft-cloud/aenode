@@ -160,10 +160,7 @@ export function ControllerDetailPage() {
   }, [controllerId])
 
   React.useEffect(() => {
-    if (!controllerId || simulationMode) {
-      setNetworkMetrics(null)
-      return
-    }
+    if (!controllerId || simulationMode) return
     const handleNetwork = (msg: WsMessage) => {
       if (msg.type !== "event" && msg.type !== "snapshot") return
       const payload = msg.payload as ControllerNetworkMetrics | undefined
@@ -553,7 +550,7 @@ export function ControllerDetailPage() {
                       controller={controller}
                       edge={edge}
                       telemetry={telemetry}
-                      networkMetrics={networkMetrics}
+                      networkMetrics={controllerId && !simulationMode && networkMetrics?.controller_id === controllerId ? networkMetrics : null}
                       online={online}
                       cpuText={cpuText}
                       ramText={ramText}
